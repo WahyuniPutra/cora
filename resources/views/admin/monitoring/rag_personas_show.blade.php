@@ -72,14 +72,14 @@
                             <div>
                                 <label class="text-xs font-semibold text-slate-500 uppercase">Rating Kualitas</label>
                                 <div class="flex items-center text-yellow-500 mt-1">
-                                    @for ($i = 1; $i <= 5; $i++)
+                                    @for ($i = 1; $i <= 10; $i++)
                                         @if ($i <= $persona->rating)
                                             ★
                                         @else
                                             <span class="text-slate-200">★</span>
                                         @endif
                                     @endfor
-                                    <span class="ml-2 text-slate-600 font-bold">({{ $persona->rating }}/5)</span>
+                                    <span class="ml-2 text-slate-600 font-bold">({{ $persona->rating }}/10)</span>
                                 </div>
                             </div>
 
