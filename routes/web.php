@@ -131,6 +131,7 @@ Route::middleware(['auth', 'isAdmin'])
         // MONITORING & ANALYSIS
         // =======================
         Route::get('monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
+        Route::get('monitoring/{session}/export-questions', [MonitoringController::class, 'exportSessionQuestions'])->name('monitoring.export_session_questions');
         Route::get('monitoring/falsevalid', [MonitoringController::class, 'falseValid'])->name('monitoring.falsevalid');
         Route::get('monitoring/rag-knowledge', [MonitoringController::class, 'ragKnowledge'])->name('monitoring.rag_knowledge');
         Route::get('monitoring/rag-personas', [MonitoringController::class, 'ragPersonas'])->name('monitoring.rag_personas');

@@ -18,7 +18,12 @@
                     <div class="text-sm breadcrumbs text-slate-500 mb-2">
                         <ul>
                             <li><a href="{{ route('admin.dashboard') }}">Dashboard</a></li>
-                            <li><a href="{{ route('admin.monitoring.rag_personas') }}">Monitoring RAG Personas</a></li>
+                            @php
+                                $ragPersonasUrl = \Illuminate\Support\Facades\Route::has('admin.monitoring.rag_personas')
+                                    ? route('admin.monitoring.rag_personas')
+                                    : url('/admin/monitoring/rag-personas');
+                            @endphp
+                            <li><a href="{{ $ragPersonasUrl }}">Monitoring RAG Personas</a></li>
                             <li class="font-bold text-primary">Detail Persona</li>
                         </ul>
                     </div>
@@ -26,7 +31,7 @@
                     <p class="text-slate-500 mt-1">Informasi lengkap mengenai persona yang tersimpan.</p>
                 </div>
                 <div>
-                    <a href="{{ route('admin.monitoring.rag_personas') }}" class="btn btn-outline btn-sm normal-case">
+                    <a href="{{ $ragPersonasUrl }}" class="btn btn-outline btn-sm normal-case">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                         Kembali
                     </a>
