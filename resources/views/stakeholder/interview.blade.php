@@ -1,0 +1,379 @@
+@extends('layouts.public')
+
+@section('content')
+    <main class="min-h-screen bg-gradient-to-b from-white via-blue-50 to-white py-8">
+        <div class="site-container max-w-4xl mx-auto">
+
+            {{-- Flash messages --}}
+            @if(session('success'))
+                <div class="alert alert-success mb-4">
+                    <div class="flex items-start gap-3">
+                        {{-- Heroicon: CheckCircle --}}
+                        <svg aria-hidden="true" class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12l2 2l4-4m1 8a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div class="prose-sm">{!! session('success') !!}</div>
+                    </div>
+                </div>
+            @endif
+
+            @if(session('info'))
+                <div class="alert alert-info mb-4">
+                    <div class="flex items-start gap-3">
+                        {{-- Heroicon: InformationCircle --}}
+                        <svg aria-hidden="true" class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+                        </svg>
+                        <div class="prose-sm">{!! session('info') !!}</div>
+                    </div>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="alert alert-error mb-4">
+                    <div class="flex items-start gap-3">
+                        {{-- Heroicon: Exclamation --}}
+                        <svg aria-hidden="true" class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10.29 3.86l-6.4 11.14A2 2 0 005.74 18h12.52a2 2 0 001.85-2.99L13.71 3.86a2 2 0 00-3.42 0z" />
+                        </svg>
+                        <div class="prose-sm">
+                            @foreach($errors->all() as $e)
+                                <div>{{ $e }}</div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            {{-- JS Notification Container --}}
+            <div id="js-notification-container"></div>
+
+            {{-- Card --}}
+            <div class="card bg-white border border-blue-100 shadow-sm overflow-hidden">
+                <div
+                    class="card-body p-4 md:p-6 flex items-center justify-between bg-gradient-to-r from-blue-600 to-blue-500 text-white">
+                    <div>
+                        <div class="text-sm font-semibold">Room Chat - {{ $session->stakeholder->role_label }}</div>
+                        <div class="text-xs opacity-90">Proyek: {{ $session->project->name ?? '-' }}</div>
+                    </div>
+                    <div>
+                        @if($session->status === 'completed')
+                            <span class="badge badge-success">Selesai</span>
+                        @else
+                            <span class="badge badge-outline badge-lg bg-white text-slate-800">Berjalan</span>
+                        @endif
+                    </div>
+                </div>
+
+                {{-- Chat body --}}
+                <div id="chat-body" class="p-4 md:p-6 h-96 overflow-y-auto bg-gradient-to-b from-white to-blue-50">
+                    @forelse ($messages as $msg)
+                    @if ($msg->sender === 'stakeholder')
+                        {{-- Stakeholder message (right) --}}
+                        <div class="mb-4 flex justify-end">
+                            <div class="max-w-[85%]">
+                                <div class="flex items-center justify-end gap-1 mb-1">
+                                    <span class="text-xs text-slate-500 font-medium">{{ $session->stakeholder->user->name }}</span>
+                                    <span class="text-xs text-slate-400">• {{ $msg->created_at->format('H:i') }}</span>
+                                </div>
+                                <div class="rounded-lg px-4 py-3 bg-blue-600 text-white shadow-sm">
+                                    {{-- preserve simple line breaks --}}
+                                    <div class="whitespace-pre-wrap break-words text-sm">{{ $msg->content }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    @else
+                        {{-- Agent message (left) --}}
+                        <div class="mb-4 flex justify-start">
+                            <div class="max-w-[85%]">
+                                <div class="flex items-center gap-1 mb-1">
+                                    <span class="text-xs text-slate-500 font-medium">AI Assistant</span>
+                                    <span class="text-xs text-slate-400">• {{ $msg->created_at->format('H:i') }}</span>
+                                </div>
+                                <div class="rounded-lg px-4 py-3 bg-white border border-blue-100 shadow-sm text-slate-800">
+                                    <div class="whitespace-pre-wrap break-words text-sm">{{ $msg->content }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                @empty
+                        <p class="text-center text-sm text-slate-500">Belum ada percakapan. Mulailah dengan menjawab pertanyaan
+                            agen.</p>
+                    @endforelse
+
+                    {{-- Typing Indicator (Hidden by default) --}}
+                    <div id="typing-indicator" class="mb-4 flex justify-start hidden">
+                        <div class="max-w-[85%]">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="badge badge-primary">Agen</span>
+                                <span class="text-xs text-base-content/60 animate-pulse">sedang mengetik...</span>
+                            </div>
+                            <div class="rounded-lg px-4 py-3 bg-base-100 border border-base-300 shadow-sm text-base-content w-fit">
+                                <span class="loading loading-ball loading-xs"></span> 
+                                <span class="loading loading-ball loading-sm"></span> 
+                                <span class="loading loading-ball loading-md"></span> 
+                                <span class="loading loading-ball loading-lg"></span> 
+                                <span class="loading loading-ball loading-xl"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Footer: composer --}}
+                <div class="p-4 md:p-6 bg-white border-t border-blue-100">
+                    @if($canInteract)
+                                <form id="interview-form" method="POST" action="{{ route('interview.send', $session->id) }}">
+                                    @csrf
+                                    <label for="content" class="sr-only">Pesan</label>
+                                    <textarea id="content" name="content" rows="3"
+                                        class="textarea textarea-bordered w-full focus:ring-2 focus:ring-blue-300" placeholder="{{ $awaitingConfirm
+                        ? 'Silakan tuliskan apakah ringkasan tadi sudah menggambarkan kebutuhan Anda, atau tambahkan hal yang dirasa kurang.'
+                        : 'Ketik pertanyaan, klarifikasi, atau jawaban Anda di sini...' }}"></textarea>
+
+                                    <div class="mt-3 flex items-center justify-between gap-4">
+                                        <div class="text-sm text-slate-500">
+                                            @if($awaitingConfirm)
+                                                Menunggu konfirmasi ringkasan...
+                                            @else
+                                                Kirim pesan untuk melanjutkan sesi.
+                                            @endif
+                                        </div>
+
+                                        <button type="submit" class="btn btn-primary gap-2 flex items-center">
+                                            {{-- Heroicon: PaperAirplane --}}
+                                            <svg aria-hidden="true" class="w-4 h-4 -rotate-45" xmlns="http://www.w3.org/2000/svg"
+                                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M12 19l9-7-9-7-2 3-7 1 7 3 2 7z" />
+                                            </svg>
+                                            <span>{{ $awaitingConfirm ? 'Kirim Konfirmasi' : 'Kirim Pesan' }}</span>
+                                        </button>
+                                    </div>
+                                </form>
+                    @else
+                        <p class="text-sm text-slate-500">Sesi ini sudah tidak dapat menerima pesan baru.</p>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </main>
+
+    {{-- AJAX Chat Script --}}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const stakeholderName = @json($session->stakeholder->user->name);
+            const chatBody = document.getElementById('chat-body');
+            const form = document.getElementById('interview-form');
+            const indicator = document.getElementById('typing-indicator');
+            const contentInput = document.getElementById('content');
+
+            // Allow sending with Enter key
+            contentInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    // Dispatch submit event
+                    const submitEvent = new Event('submit', {
+                        bubbles: true,
+                        cancelable: true
+                    });
+                    form.dispatchEvent(submitEvent);
+                }
+            });
+
+            // Helper to scroll to bottom
+            function scrollToBottom() {
+                if (chatBody) {
+                    chatBody.scrollTop = chatBody.scrollHeight;
+                }
+            }
+
+            // Initial scroll
+            scrollToBottom();
+
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+
+                    const message = contentInput.value.trim();
+                    if (!message) return;
+
+                    // 1. Append User Message immediately
+                    appendUserMessage(message);
+
+                    // 2. Reset input & Show loading
+                    contentInput.value = '';
+                    indicator.classList.remove('hidden');
+                    scrollToBottom();
+
+                    // Disable submit button
+                    const btn = form.querySelector('button[type="submit"]');
+                    const originalBtnContent = btn ? btn.innerHTML : '';
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span> Mengirim...';
+                    }
+
+                    // 3. Send AJAX Request
+                    fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                            'Accept': 'application/json' // Tell controller we want JSON
+                        },
+                        body: JSON.stringify({ content: message })
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json().then(err => { throw err; });
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        // Hide loading
+                        indicator.classList.add('hidden');
+
+                        if (data.redirect) {
+                            // If controller says redirect (e.g. session completed), do it
+                            window.location.href = data.redirect;
+                        } else {
+                            // Handle messages
+                            if (data.messages) {
+                                // Append new agent messages
+                                data.messages.forEach(msg => {
+                                    appendAgentMessage(msg.content);
+                                });
+                                scrollToBottom();
+                            }
+
+                            // Handle notification
+                            if (data.notification) {
+                                showNotification(data.notification.type, data.notification.message);
+                            }
+                            
+                            // Re-enable button
+                            if (btn) {
+                                btn.disabled = false;
+                                btn.innerHTML = originalBtnContent;
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        
+                        // Default friendly message as requested by user
+                        let msg = 'Maaf sistem sedang sibuk, kirimkan ulang pesan.';
+                        
+                        // Use specific server error if available and safe to show
+                        if (error.error) {
+                            msg = error.error;
+                        } else if (error.message && error.message !== 'Failed to fetch' && error.message !== 'Server Error') {
+                             msg = error.message;
+                        }
+
+                        // Always show notification and allow retry (no reload)
+                        showNotification('error', msg);
+                        
+                        // Re-enable button
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = originalBtnContent;
+                        }
+                        indicator.classList.add('hidden');
+                    });
+                });
+            }
+
+            function showNotification(type, message) {
+                const container = document.getElementById('js-notification-container');
+                if (!container) return;
+
+                // Map type to DaisyUI alert class & icon
+                let alertClass = 'alert-info';
+                let iconPath = 'M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z'; // Info
+
+                if (type === 'success') {
+                    alertClass = 'alert-success';
+                    iconPath = 'M9 12l2 2l4-4m1 8a9 9 0 11-18 0 9 9 0 0118 0z';
+                } else if (type === 'error') {
+                    alertClass = 'alert-error';
+                    iconPath = 'M10.29 3.86l-6.4 11.14A2 2 0 005.74 18h12.52a2 2 0 001.85-2.99L13.71 3.86a2 2 0 00-3.42 0z';
+                }
+
+                const html = `
+                    <div class="alert ${alertClass} mb-4 shadow-lg transition-all duration-300 ease-in-out transform">
+                        <div class="flex items-start gap-3 w-full">
+                            <svg aria-hidden="true" class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${iconPath}" />
+                            </svg>
+                            <div class="prose-sm flex-1">${escapeHtml(message)}</div>
+                            <button class="btn btn-sm btn-ghost btn-circle -mt-1 -mr-2" onclick="this.closest('.alert').remove()">✕</button>
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML = html;
+                container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            function appendUserMessage(text) {
+                const now = new Date();
+                const timeString = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+
+                const div = document.createElement('div');
+                div.className = 'mb-4 flex justify-end';
+                div.innerHTML = `
+                    <div class="max-w-[85%]">
+                        <div class="flex items-center justify-end gap-1 mb-1">
+                            <span class="text-xs text-slate-500 font-medium">${escapeHtml(stakeholderName)}</span>
+                            <span class="text-xs text-slate-400">• ${timeString}</span>
+                        </div>
+                        <div class="rounded-lg px-4 py-3 bg-blue-600 text-white shadow-sm">
+                            <div class="whitespace-pre-wrap break-words text-sm">${escapeHtml(text)}</div>
+                        </div>
+                    </div>
+                `;
+                // Insert before indicator
+                chatBody.insertBefore(div, indicator);
+            }
+
+            function appendAgentMessage(text) {
+                const now = new Date();
+                const timeString = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+
+                const div = document.createElement('div');
+                div.className = 'mb-4 flex justify-start';
+                div.innerHTML = `
+                    <div class="max-w-[85%]">
+                        <div class="flex items-center gap-1 mb-1">
+                            <span class="text-xs text-slate-500 font-medium">AI Assistant</span>
+                            <span class="text-xs text-slate-400">• ${timeString}</span>
+                        </div>
+                        <div class="rounded-lg px-4 py-3 bg-white border border-blue-100 shadow-sm text-slate-800">
+                            <div class="whitespace-pre-wrap break-words text-sm">${escapeHtml(text)}</div>
+                        </div>
+                    </div>
+                `;
+                chatBody.insertBefore(div, indicator);
+            }
+
+            function escapeHtml(text) {
+                if (!text) return '';
+                const map = {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                };
+                return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+            }
+        });
+    </script>
+@endsection

@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@import "tailwindcss";
+@plugin "daisyui" {
+    /* themes: light --default, dark --prefersdark; */
+    /* themes: light --default; */
+    themes: all;
+}

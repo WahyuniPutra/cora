@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Http\Controllers\Stakeholder;
+
+use App\Http\Controllers\Controller;
+use App\Models\Ticket;
+use App\Models\Stakeholder;
+use App\Models\InterviewSession;
+use App\Services\PersonaService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class AuthTicketController extends Controller
+{
+    protected PersonaService $personaService;
+
+    public function __construct(PersonaService $personaService)
+    {
+        $this->personaService = $personaService;
+    }
+
+    /**
+     * Tampilkan form tiket + latar belakang.
+     * Route: GET /ticket  → name: ticket.form
+     */
+    public function showTicketForm()
+    {
+        $user = Auth::user();
+
+        // Ambil semua stakeholder record milik user ini (bisa beberapa project/tiket)
+        $stakeholderIds = Stakeholder::where('user_id', $user->id)->pluck('id');
+
+        // Ambil semua session wawancara terkait stakeholder-stakeholder tersebut
+        $sessions = InterviewSession::whereIn('stakeholder_id', $stakeholderIds)
+            ->with(['project', 'stakeholder.summary']) // pastikan relasi ada
+            ->orderByDesc('started_at')
+            ->get();
+
+        return view('stakeholder.ticket_form', compact('sessions'));
+    }
+
+    /**
+     * Proses tiket + latar belakang, buat Stakeholder & Session + Persona.
+     * Route: POST /ticket → name: ticket.handle
+     */
+    public function handleTicket(Request $request)
+    {
+        $request->validate([
+            'code' => 'required|string',
+            'bg_role' => 'required|string',
+            'bg_pain' => 'required|string',
+            'bg_goal' => 'required|string',
+            'bg_tech' => 'required|string',
+        ]);
+
+        // Gabungkan input terstruktur menjadi satu string background (DEPRECATED: Now saved to individual columns)
+        // $background = "Peran & Rutinitas: " . $request->bg_role . "\n\n" . ...
+        
+        // 1. Cari tiket
+        $ticket = Ticket::where('code', $request->code)->first();
+
+        if (!$ticket) {
+            return back()->withErrors(['code' => 'Tiket tidak ditemukan.'])->withInput();
+        }
+
+        // 2. Cek Validasi Waktu (Start & End Time)
+        $now = now();
+        $startTime = $ticket->start_time;
+        $endTime = $ticket->end_time ?? $ticket->expires_at; // Fallback ke expires_at jika end_time null
+
+        if ($startTime && $now->lt($startTime)) {
+            return back()->withErrors(['code' => 'Tiket belum bisa digunakan. Wawancara baru dibuka pada ' . $startTime->format('d M Y H:i') . '.'])->withInput();
+        }
+
+        if ($endTime && $now->gt($endTime)) {
+            return back()->withErrors(['code' => 'Tiket sudah kadaluarsa (berakhir pada ' . $endTime->format('d M Y H:i') . ').'])->withInput();
+        }
+
+        $user = Auth::user();
+
+        // 2b. Cek otorisasi tiket (jika tiket dibatasi untuk user tertentu)
+        if ($ticket->users()->exists()) {
+            if (!$ticket->users()->where('user_id', $user->id)->exists()) {
+                return back()->withErrors(['code' => 'Tiket ini bersifat privat dan Anda tidak terdaftar sebagai penerima tiket ini.'])->withInput();
+            }
+        }
+
+        // 3. Cek apakah user ini sudah pernah jadi stakeholder untuk tiket + project ini
+        $existingStakeholder = Stakeholder::where('user_id', $user->id)
+            ->where('project_id', $ticket->project_id)
+            ->where('ticket_id', $ticket->id)
+            ->first();
+
+        if (!$existingStakeholder) {
+            // User baru untuk tiket ini → cek kuota max_uses
+
+            // Hitung berapa stakeholder yang sudah memakai tiket ini
+            $currentUses = Stakeholder::where('ticket_id', $ticket->id)->count();
+
+            if ($currentUses >= $ticket->max_uses) {
+                return back()->withErrors([
+                    'code' => 'Tiket ini sudah mencapai batas penggunaan (max ' . $ticket->max_uses . ' pengguna).',
+                ])->withInput();
+            }
+
+            // Buat stakeholder baru (pemakaian tiket baru)
+            $stakeholder = Stakeholder::create([
+                'user_id' => $user->id,
+                'project_id' => $ticket->project_id,
+                'ticket_id' => $ticket->id,
+                'role_label' => $ticket->label ?? 'Stakeholder',
+                // 'background' => $background, // Removed
+                'daily_routine' => $request->bg_role,
+                'current_constraints' => $request->bg_pain,
+                'future_expectations' => $request->bg_goal,
+                'tech_literacy' => $request->bg_tech,
+            ]);
+        } else {
+            // User lama pakai tiket yang sama → Update data terbaru
+            $stakeholder = $existingStakeholder;
+
+            $stakeholder->update([
+                // 'background' => $background, // Removed
+                'daily_routine' => $request->bg_role,
+                'current_constraints' => $request->bg_pain,
+                'future_expectations' => $request->bg_goal,
+                'tech_literacy' => $request->bg_tech,
+            ]);
+
+            // Hapus persona lama agar digenerate ulang dengan data baru
+            $stakeholder->personas()->where('project_id', $ticket->project_id)->delete();
+        }
+
+        // 4. Generate / pastikan persona untuk stakeholder + project ini
+        try {
+            $this->personaService->ensurePersonaForStakeholderProject($stakeholder);
+        } catch (\Throwable $e) {
+            // Jangan blokir user hanya karena persona gagal, cukup log
+            \Log::warning('Gagal generate persona', [
+                'stakeholder_id' => $stakeholder->id,
+                'background_snapshot' => $stakeholder->daily_routine, // Use daily_routine as proxy for background logging
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        // 5. Cari session wawancara yang masih ongoing untuk stakeholder ini
+        $session = InterviewSession::where('stakeholder_id', $stakeholder->id)
+            ->where('project_id', $ticket->project_id)
+            ->where('status', 'ongoing')
+            ->first();
+
+        if (!$session) {
+            // Kalau belum ada session ongoing, buat baru
+            $session = InterviewSession::create([
+                'stakeholder_id' => $stakeholder->id,
+                'project_id' => $ticket->project_id,
+                'status' => 'ongoing',
+                'started_at' => now(),
+            ]);
+        }
+
+        // 6. Arahkan ke halaman interview
+        return redirect()->route('interview.show', $session->id);
+    }
+
+
+}

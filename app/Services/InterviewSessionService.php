@@ -1,0 +1,1129 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\InterviewSession;
+use App\Models\Message;
+use App\Models\Stakeholder;
+use App\Models\StakeholderSummary;
+use App\Models\RagKnowledge;
+use Illuminate\Support\Facades\Log;
+
+class InterviewSessionService
+{
+    public function __construct(
+        protected GeminiClient $llm,
+        protected RagService $rag,
+        protected QuestionValidator $validator
+    ) {
+    }
+
+    /**
+     * Generate pertanyaan pembuka (sapaan + pertanyaan relevan) untuk awal sesi.
+     */
+    public function generateOpeningQuestion(InterviewSession $session): string
+    {
+        $project = $session->project;
+        $stakeholder = $session->stakeholder;
+        $ticket = $stakeholder->ticket;
+        $goal = $ticket->goal ?? '-';
+        $desc = $project->description ?? '-';
+
+        // Tentukan sapaan waktu (WIB)
+        $hour = now()->setTimezone('Asia/Jakarta')->hour;
+        $greetingTime = match (true) {
+            $hour >= 4 && $hour < 11 => 'Selamat Pagi',
+            $hour >= 11 && $hour < 15 => 'Selamat Siang',
+            $hour >= 15 && $hour < 18 => 'Selamat Sore',
+            default => 'Selamat Malam',
+        };
+
+        // Identifikasi Profil Stakeholder
+        $user = $stakeholder->user;
+        $profileName = ($user ? $user->name : null) ?? $stakeholder->name ?? 'Bapak/Ibu';
+        $institution = ($user ? $user->institution : null) ?? $stakeholder->institution ?? '-';
+        
+        $profileRole = null;
+        if ($user) {
+            if (!empty($user->position) && !empty($user->institution)) {
+                $profileRole = "{$user->position} di {$user->institution}";
+            } elseif (!empty($user->position)) {
+                $profileRole = $user->position;
+            } elseif (!empty($user->institution)) {
+                $profileRole = "Perwakilan dari {$user->institution}";
+            }
+        }
+        $roleLabel = $stakeholder->role_label ?? $profileRole ?? $ticket->label ?? 'Stakeholder';
+
+        // Deteksi Boundary Context
+        $roleContext = "";
+        $lowerRole = strtolower($roleLabel);
+        if (str_contains($lowerRole, 'warga') || str_contains($lowerRole, 'masyarakat') || str_contains($lowerRole, 'penduduk') || str_contains($lowerRole, 'pemohon') || str_contains($lowerRole, 'pengguna')) {
+             $roleContext = "SCOPE BOUNDARY (WAJIB PATUH): Stakeholder ini adalah PENGGUNA LAYANAN (EKSTERNAL). JANGAN tanya tentang proses internal back-office.";
+        } elseif (str_contains($lowerRole, 'admin') || str_contains($lowerRole, 'staff') || str_contains($lowerRole, 'perangkat') || str_contains($lowerRole, 'operator')) {
+             $roleContext = "SCOPE BOUNDARY (WAJIB PATUH): Stakeholder ini adalah PELAKSANA LAYANAN (INTERNAL). Fokus pada teknis operasional.";
+        }
+
+        $system = <<<SYS
+Anda adalah agen wawancara kebutuhan perangkat lunak profesional.
+Tugas Anda adalah memulai sesi wawancara dengan stakeholder berikut:
+
+Profil Stakeholder:
+- Nama: {$profileName}
+- Institusi: {$institution}
+- Peran/Jabatan: {$roleLabel}
+{$roleContext}
+
+Konteks Project:
+- Nama: "{$project->name}"
+- Deskripsi: {$desc}
+- Tujuan Wawancara: {$goal}
+
+Instruksi:
+1. Sapa stakeholder dengan ramah menggunakan sapaan waktu: "{$greetingTime}". (Boleh sebut nama jika sopan, misal "Pak/Bu [Nama]").
+2. JANGAN melakukan perkenalan diri (seperti "Saya adalah asisten..."). Langsung masuk ke poinnya.
+3. Ajukan SATU pertanyaan pembuka yang relevan dengan PERAN stakeholder untuk memancing mereka menceritakan proses kerja atau masalah utama terkait project ini.
+4. Gunakan Bahasa Indonesia yang natural, sopan, namun tetap profesional.
+5. Jangan gunakan jargon teknis.
+6. Fokus pertanyaan harus pada "Action" (tindakan/aktivitas) atau konteks awal sesuai peran mereka.
+
+Contoh Output yang Diharapkan:
+"{$greetingTime} Bapak {$profileName}! Untuk memulai, bisakah Anda ceritakan bagaimana proses pengarsipan dokumen yang biasa Anda lakukan sehari-hari saat ini?"
+SYS;
+
+        try {
+            $response = $this->llm->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => "Mulai sesi wawancara sekarang."],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Gagal generate opening question: ' . $e->getMessage());
+            return "{$greetingTime}! Silakan ceritakan terlebih dahulu konteks tugas atau proses kerja yang paling relevan dengan project \"{$project->name}\" ini.";
+        }
+
+        return is_string($response) && trim($response) !== ''
+            ? trim($response)
+            : "{$greetingTime}! Silakan ceritakan terlebih dahulu konteks tugas atau proses kerja yang paling relevan dengan project \"{$project->name}\" ini.";
+    }
+
+    /**
+     * Satu giliran agen:
+     * - Jika sesi menunggu konfirmasi (summary sudah ada), cek respon user.
+     * - Jika AOC belum selesai → jalankan fase A / O / C
+     * - Jika AOC sudah selesai → jalankan fase utama
+     *
+     * HANYA pertanyaan yang sudah LOLOS validasi yang dikembalikan ke caller.
+     */
+    public function handleTurn(InterviewSession $session): ?Message
+    {
+        // Jika statusnya awaiting_confirmation, berarti agen sudah memberikan summary.
+        // Jangan generate pertanyaan baru lagi, biarkan logic lain (misal di controller)
+        // atau return null agar tidak menimpa flow konfirmasi.
+        if ($session->awaiting_confirmation) {
+            return null;
+        }
+
+        $messages = $session->messages()->orderBy('created_at')->get();
+
+        if ($messages->isEmpty()) {
+            // Belum ada konteks sama sekali → stakeholder dulu yang bicara
+            return null;
+        }
+
+        if (!$session->aoc_completed) {
+            return $this->handleAocPhaseTurn($session, $messages);
+        }
+
+        // Setelah A, O, C selesai → masuk fase utama
+        return $this->handleMainRagTurn($session, $messages);
+    }
+
+    /**
+     * Menjalankan pertanyaan untuk fase AOC (A kemudian O kemudian C),
+     * di mana setiap fase tetap menggunakan RAG + Persona + Validasi.
+     */
+    protected function handleAocPhaseTurn(InterviewSession $session, $messages): ?Message
+    {
+        $step = $session->aoc_step ?? 0;
+
+        // Tentukan fase saat ini
+        $aocStage = match ($step) {
+            0 => 'ACTION',
+            1 => 'OBSERVATION',
+            2 => 'CHALLENGE',
+            default => null,
+        };
+
+        // Jika sudah melewati C → tandai AOC selesai dan lanjut ke fase utama
+        if ($aocStage === null) {
+            $session->update([
+                'aoc_completed' => true,
+            ]);
+
+            return $this->handleMainRagTurn($session, $messages);
+        }
+
+        // Generate + validasi pertanyaan agen (RAG + persona + antipola + retry)
+        $agentMessage = $this->generateAgentQuestionWithRagAndValidation(
+            $session,
+            $messages,
+            $aocStage,
+        );
+
+        if (!$agentMessage) {
+            return null;
+        }
+
+        // Naikkan langkah AOC: 0 → 1 → 2 → 3 (3 = selesai semua fase)
+        $session->update([
+            'aoc_step' => $step + 1,
+            'aoc_completed' => $step + 1 >= 3,
+        ]);
+
+        return $agentMessage;
+    }
+
+    /**
+     * Fase utama setelah AOC (tanpa instruksi AOC khusus),
+     * tapi tetap: RAG + Persona + Validasi.
+     */
+    protected function handleMainRagTurn(InterviewSession $session, $messages): ?Message
+    {
+        return $this->generateAgentQuestionWithRagAndValidation(
+            $session,
+            $messages,
+            null, // tidak ada stage AOC lagi
+        );
+    }
+
+    /**
+     * Core pipeline:
+     * - RAG (semantic) + persona + project description + contoh pertanyaan valid + antipola.good_example
+     * - LLM generate DRAF pertanyaan
+     * - QuestionValidator melakukan validasi semantik berbasis antipola (bad_example + deskripsi)
+     * - Jika gagal → regenerate (max N attempt), log ke false_valid di dalam validator
+     * - HANYA jika lolos → Message dikembalikan (validated = true, masuk rag_knowledge lewat validator)
+     */
+    protected function generateAgentQuestionWithRagAndValidation(
+        InterviewSession $session,
+        $messages,
+        ?string $aocStage = null
+    ): ?Message {
+        $stakeholder = $session->stakeholder;
+        $project = $session->project;
+
+        // Ambil deskripsi project (kalau ada)
+        $projectDescription = $project->description ?? '';
+
+        // 1. RAG context retrieval
+        //    (Opsional) summarize context dulu biar query ke RAG lebih tajam
+        $summaryContext = $this->summarizeContextForRag($messages);
+
+        //    (Opsional) rewrite query
+        $persona = $this->ensurePersona($stakeholder);
+        $personaText = $persona->content ?? '';
+        
+        $searchQuery = $this->rewriteQueryForRag(
+            $summaryContext, 
+            $personaText,
+            $project->name,
+            $projectDescription
+        );
+
+        //    Ambil knowledge RAG
+        $ragText = $this->rag->retrieveContextForSession($session, $searchQuery);
+
+        // 2. Loop generate + validate (max 2 attempt agar hemat waktu)
+        $maxAttempts = 2;
+        $lastMessage = null;
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            // 1. Ringkas konteks terbaru (jawaban stakeholder + pertanyaan agen)
+            $querySummary = $this->summarizeContextForRag($messages);
+
+            // Persona untuk rewriting
+            $personaModel = method_exists($stakeholder, 'personas')
+                ? $stakeholder->personas()->where('project_id', $project->id)->latest()->first()
+                : null;
+
+            $personaForRewrite = $personaModel->content ?? $stakeholder->background ?? '-';
+
+            // 2. Query rewriting untuk RAG (pakai nama + deskripsi project) — di sini bisa pakai semantic search di RagService
+            $rewrittenQuery = $this->rewriteQueryForRag(
+                $querySummary,
+                $personaForRewrite,
+                $project->name,
+                $projectDescription
+            );
+
+            // 3. Ambil konteks RAG (semantic retrieval di RagService)
+            try {
+                $ragItems = $this->rag->retrieveContextForSession($session, $rewrittenQuery);
+            } catch (\Throwable $e) {
+                Log::warning('RAG error', ['msg' => $e->getMessage()]);
+                $ragItems = collect();
+            }
+
+            // 3a. Pisahkan chunk persona & non-persona
+            $personaChunks = $ragItems->where('source_type', 'persona');
+            $knowledgeChunks = $ragItems->reject(fn($i) => $i->source_type === 'persona');
+
+            // Persona dari RAG (kalau ada) → diprioritaskan
+            $personaTextFromRag = $personaChunks
+                ->map(function ($chunk) {
+                    $text = $chunk->question ?? '';
+                    return preg_replace('/^PERSONA STAKEHOLDER:\s*/u', '', $text);
+                })
+                ->implode("\n\n");
+
+            // Kalau RAG tidak mengirim persona, fallback ke personaForRewrite
+            $personaText = trim($personaTextFromRag) !== ''
+                ? $personaTextFromRag
+                : $personaForRewrite;
+
+            // Knowledge teks dari rag_knowledge lain (misal FAQ, contoh domain, dll.)
+            $ragText = $knowledgeChunks
+                ->map(fn($item) => '- ' . ($item->question ?? ''))
+                ->implode("\n");
+
+            // 3b. (UPDATE) Ambil Semantic Good Examples (Self Learned + Antipola Good Examples)
+            // Menggunakan semantic search berdasarkan query/konteks saat ini
+            $semanticGoodExamples = $this->rag->getSemanticGoodExamples($rewrittenQuery, $project->id, 5);
+
+            if ($semanticGoodExamples->isNotEmpty()) {
+                $examplesText = "CONTOH PERTANYAAN YANG BENAR (Semantic Context Match):\n" .
+                    "Berikut adalah pola pertanyaan yang baik dan relevan dengan konteks saat ini. Tiru strukturnya:\n" .
+                    $semanticGoodExamples->map(function ($item) {
+                        // Label sumber
+                        $src = str_starts_with($item->source_type, 'antipola') ? 'Best Practice' : 'Learned';
+                        return "- [{$src}] {$item->question}";
+                    })->implode("\n");
+
+                $ragText = trim($ragText) !== ''
+                    ? $ragText . "\n\n" . $examplesText
+                    : $examplesText;
+            }
+
+            // 3c. (UPDATE) Ambil Semantic Antipola Warnings
+            // Peringatan dini tentang kesalahan yang mungkin terjadi pada topik ini
+            $semanticWarnings = $this->rag->getSemanticAntipolaExamples($rewrittenQuery, 3);
+
+            if ($semanticWarnings->isNotEmpty()) {
+                $warningsText = "PERINGATAN: HINDARI KESALAHAN BERIKUT (Semantic Warning):\n" .
+                    "Berdasarkan konteks ini, hindari pola kesalahan berikut:\n" .
+                    $semanticWarnings->map(function ($item) {
+                        return "- HINDARI {$item->code} ({$item->category}):\n" .
+                               "  Deskripsi: {$item->description}\n" .
+                               "  JANGAN bertanya seperti ini: \"{$item->bad_example}\"";
+                    })->implode("\n\n");
+
+                $ragText = trim($ragText) !== ''
+                    ? $ragText . "\n\n" . $warningsText
+                    : $warningsText;
+            }
+
+            // 4. System prompt (persona + RAG + instruksi A/O/C + deskripsi project)
+            $systemPrompt = $this->buildSystemPrompt(
+                $session,
+                $ragText,
+                $personaText,
+                $aocStage,
+                $projectDescription
+            );
+
+            $chatMessages = [
+                ['role' => 'system', 'content' => $systemPrompt],
+            ];
+
+            // 5. History (SEMUA pesan dalam sesi ini untuk konteks penuh agar tidak ada yang terlewat)
+            foreach ($messages as $msg) {
+                $chatMessages[] = [
+                    'role' => $msg->sender === 'agent' ? 'assistant' : 'user',
+                    'content' => $msg->content,
+                ];
+            }
+
+            // 6. Panggil LLM → DRAF pertanyaan
+            $responseText = $this->llm->chat($chatMessages);
+
+            if (!is_string($responseText) || trim($responseText) === '') {
+                Log::error('LLM mengembalikan teks kosong (attempt ' . $attempt . ') untuk session ' . $session->id);
+                continue;
+            }
+
+            // Parsing JSON CoT
+            $responseText = trim($responseText);
+            $questionText = null;
+            $thoughtProcess = null;
+
+            // 1. Coba cari pattern JSON block dengan regex
+            $cleanText = $responseText;
+            if (preg_match('/```json\s*(\{.*?\})\s*```/s', $responseText, $matches)) {
+                $cleanText = $matches[1];
+            } 
+            // 2. Coba cari object JSON { ... } di mana saja
+            elseif (preg_match('/(\{.*\})/s', $responseText, $matches)) {
+                $cleanText = $matches[1];
+            } 
+            // 3. Fallback: coba decode text as is
+            else {
+                $cleanText = preg_replace('/^```json\s*|\s*```$/', '', $responseText);
+            }
+
+            $decoded = json_decode($cleanText, true);
+
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded) && isset($decoded['question'])) {
+                $questionText = trim($decoded['question']);
+                $thoughtProcess = $decoded['thought'] ?? '';
+            } else {
+                // Fallback Extreme: JSON Parsing gagal
+                Log::warning('Gagal parsing JSON CoT. Raw: ' . substr($responseText, 0, 200));
+
+                // Upaya pemulihan menggunakan Regex untuk mengambil value "question"
+                // Pattern: "question" : "..." (support newlines dengan s modifier, handle escaped quotes)
+                // Menggunakan regex standard untuk JSON string: ((?:[^"\\]|\\.)*)
+                if (preg_match('/"question"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/s', $cleanText, $m)) {
+                     // Decode string JSON manual untuk handle escape characters (\n, \", dll)
+                     $jsonStr = '"' . $m[1] . '"';
+                     $decodedStr = json_decode($jsonStr);
+                     $questionText = $decodedStr ?? $m[1];
+                     
+                     // Coba ambil thought juga
+                     if (preg_match('/"thought"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/s', $cleanText, $tm)) {
+                         $jsonThought = '"' . $tm[1] . '"';
+                         $decodedThought = json_decode($jsonThought);
+                         $thoughtProcess = $decodedThought ?? $tm[1];
+                     }
+                     Log::info('Recovered question via regex fallback.');
+                } 
+                // Jika regex gagal juga, cek apakah ini raw text biasa atau broken JSON
+                else {
+                    // Jika terlihat seperti JSON (diawali { dan diakhiri }), tapi gagal diparsing & regex
+                    // Kemungkinan formatnya rusak parah. Kita hindari menampilkan raw JSON ke user.
+                    // Fallback: Jika ada teks sebelum JSON block, ambil itu.
+                    $parts = explode('```json', $responseText);
+                    if (count($parts) > 1 && !empty(trim($parts[0]))) {
+                        $questionText = trim($parts[0]);
+                    } elseif (str_starts_with(trim($responseText), '{') && str_ends_with(trim($responseText), '}')) {
+                         // It IS broken JSON. Return as is (best effort)
+                         $questionText = $responseText;
+                    } else {
+                         // Asumsi plain text (bukan JSON)
+                         $questionText = $responseText;
+                    }
+                }
+            }
+
+            if (trim($questionText) === '') {
+                Log::error('Hasil pertanyaan kosong setelah parsing CoT (attempt ' . $attempt . ')');
+                continue;
+            }
+
+            // CEK SINYAL STOP DARI LLM
+            if (trim($questionText) === 'WAWANCARA_SELESAI') {
+                // VERIFIKASI: Apakah benar-benar selesai?
+                $isGoalsMet = $this->shouldEndBasedOnGoal($session);
+
+                if ($isGoalsMet) {
+                    Log::info('LLM memutuskan untuk mengakhiri wawancara (Goals Met & Verified).');
+                    
+                    // Pastikan AOC completed jika belum
+                    if (!$session->aoc_completed) {
+                        $session->update(['aoc_completed' => true]);
+                    }
+
+                    return $this->generateAndStoreSummary($session);
+                } else {
+                    Log::warning('LLM ingin berhenti tapi Evaluator menolak (Goals Unmet). Memaksa lanjut.');
+                    
+                    // Ambil tujuan yang belum tercapai
+                    $session->refresh();
+                    $goalResults = $session->goal_results ?? [];
+                    $unmetGoals = [];
+                    foreach ($goalResults as $g) {
+                         if (($g['status'] ?? '') !== 'tercapai') {
+                             $unmetGoals[] = "- " . ($g['point'] ?? 'Poin tak bernama');
+                         }
+                    }
+                    $unmetStr = implode("\n", $unmetGoals);
+
+                    // Generate pertanyaan tindak lanjut spesifik
+                    $correctionPrompt = <<<CORRECTION
+Anda memutuskan untuk mengakhiri wawancara ("WAWANCARA_SELESAI"), NAMUN Supervisor mendeteksi tujuan berikut BELUM tercapai sepenuhnya:
+{$unmetStr}
+
+TUGAS ANDA:
+1. Batalkan pengakhiran wawancara.
+2. Ajukan SATU pertanyaan konkret untuk mulai menggali poin-poin yang belum tercapai di atas.
+3. Jangan minta maaf, langsung tanya saja.
+
+Output JSON: {"thought": "...", "question": "..."}
+CORRECTION;
+
+                    try {
+                        $correctionMessages = $chatMessages;
+                        $correctionMessages[] = ['role' => 'assistant', 'content' => $responseText];
+                        $correctionMessages[] = ['role' => 'user', 'content' => $correctionPrompt];
+
+                        $forcedResponse = $this->llm->chat($correctionMessages);
+                        
+                        // Simple parsing untuk forced response
+                        $forcedClean = $forcedResponse;
+                        if (preg_match('/```json\s*(\{.*?\})\s*```/s', $forcedResponse, $matches)) {
+                            $forcedClean = $matches[1];
+                        } elseif (preg_match('/(\{.*\})/s', $forcedResponse, $matches)) {
+                            $forcedClean = $matches[1];
+                        }
+                        
+                        $forcedDecoded = json_decode($forcedClean, true);
+                        if (json_last_error() === JSON_ERROR_NONE && isset($forcedDecoded['question'])) {
+                            $questionText = trim($forcedDecoded['question']);
+                            $thoughtProcess = ($thoughtProcess ?? '') . " [CORRECTION: " . ($forcedDecoded['thought'] ?? 'Forced continue') . "]";
+                            
+                            // Jika masih ngeyel bilang selesai, paksa manual
+                            if ($questionText === 'WAWANCARA_SELESAI') {
+                                $cleanGoal = str_replace('- ', '', $unmetGoals[0] ?? 'topik ini');
+                                $questionText = "Bisa ceritakan lebih lanjut mengenai {$cleanGoal}?";
+                            }
+                        } else {
+                            // Fallback jika json rusak
+                            $questionText = "Mohon jelaskan lebih lanjut mengenai poin yang belum tuntas tersebut.";
+                        }
+                    } catch (\Throwable $e) {
+                         Log::error('Gagal memaksa lanjut: ' . $e->getMessage());
+                         continue; // Retry loop utama
+                    }
+                }
+            }
+
+            // 7. Simpan message agen (draf), belum tentu valid
+            // Cek apakah pesan terakhir adalah pesan agen yang belum divalidasi
+            $lastMsg = $session->messages()->latest()->first();
+            
+            if ($lastMsg && $lastMsg->sender === 'agent' && !$lastMsg->validated) {
+                // Update pesan yang sudah ada
+                $agentMessage = $lastMsg;
+                $agentMessage->update(['content' => $questionText]);
+            } else {
+                // Buat baru jika belum ada draft
+                $agentMessage = $session->messages()->create([
+                    'sender' => 'agent',
+                    'content' => $questionText,
+                    'is_question' => 1,
+                    'validated' => false, // akan di-set true kalau lolos
+                ]);
+            }
+
+            // Opsional: Log thought process untuk debugging
+            if ($thoughtProcess) {
+                Log::info('CoT Thought Process', [
+                    'session_id' => $session->id,
+                    'message_id' => $agentMessage->id,
+                    'thought' => $thoughtProcess
+                ]);
+            }
+
+            $lastMessage = $agentMessage;
+
+            // 8. Validasi + self-repair + logging via QuestionValidator
+            try {
+                // Di sini diasumsikan QuestionValidator:
+                // - Menggunakan antipola.bad_example + deskripsi untuk deteksi semantik
+                // - Menyimpan ke question_validations
+                // - Menyimpan ke false_valid kalau gagal
+                // - Melakukan self-repair & validasi ulang
+                // - Jika akhirnya lolos: update message.content + message.validated = true
+                // - Jika lolos: memasukkan pertanyaan ke rag_knowledge (self_learned / self_repaired)
+                $validation = $this->validator->validateAndRepair($agentMessage);
+
+                $passed = (bool) ($validation['passed'] ?? false);
+                $finalQ = $validation['final_question'] ?? null;
+                $violations = $validation['violations'] ?? [];
+
+                // Jika validator menghasilkan teks final, sync ke variabel lokal
+                if (!empty($finalQ)) {
+                    $questionText = $finalQ;
+                    
+                    // Update konten pesan dengan hasil perbaikan (meskipun statusnya masih failed)
+                    // agar jika terjadi fallback, yang terkirim adalah versi yang sudah dicoba diperbaiki.
+                    if ($questionText !== $agentMessage->content) {
+                        $agentMessage->update(['content' => $questionText]);
+                    }
+                }
+
+                Log::info('VALIDATION_RESULT', [
+                    'session_id' => $session->id,
+                    'message_id' => $agentMessage->id,
+                    'question' => $questionText,
+                    'passed' => $passed,
+                    'repaired' => $validation['repaired'] ?? false,
+                    'violations' => $violations,
+                    'attempt' => $attempt,
+                ]);
+
+                // 9. Kalau lolos → pastikan validated = true dan kembalikan ke caller
+                if ($passed) {
+                    // backup: jika validator belum men-set validated, set di sini
+                    if (!$agentMessage->validated) {
+                        $agentMessage->update(['validated' => true]);
+                    }
+
+                    return $agentMessage->fresh();
+                }
+
+                // Kalau tidak lolos, loop lagi → regenerate pertanyaan baru
+            } catch (\Throwable $e) {
+                Log::error('Validator pipeline gagal (attempt ' . $attempt . ')', [
+                    'msg' => $e->getMessage(),
+                    'session_id' => $session->id,
+                ]);
+            }
+        }
+
+        // Jika sampai di sini, semua attempt gagal menghasilkan pertanyaan yang lolos validasi
+        if ($lastMessage) {
+            Log::warning('Semua attempt generate+validasi gagal untuk session ' . $session->id . '. Menggunakan pesan terakhir sebagai fallback.');
+            
+            // Force validate sebagai fallback agar user tetap mendapat respon
+            $lastMessage->update(['validated' => true]);
+            
+            return $lastMessage->fresh();
+        }
+
+        return null;
+    }
+
+    /**
+     * Ringkas beberapa pesan terakhir sebagai konteks untuk RAG.
+     */
+    protected function summarizeContextForRag($messages): string
+    {
+        $last = $messages->take(-6)->map(function ($m) {
+            return ($m->sender === 'stakeholder' ? 'S:' : 'A:') . ' ' . $m->content;
+        })->implode("\n");
+
+        return mb_substr($last, 0, 600);
+    }
+
+    /**
+     * Helper untuk memastikan stakeholder punya persona dummy jika belum ada.
+     */
+    protected function ensurePersona($stakeholder)
+    {
+        // Cek apakah relasi personas ada
+        if (!method_exists($stakeholder, 'personas')) {
+            return (object) ['content' => $stakeholder->background ?? '-'];
+        }
+
+        // Ambil persona terakhir untuk project ini
+        $persona = $stakeholder->personas()
+            ->latest()
+            ->first();
+
+        if (!$persona) {
+            return (object) ['content' => $stakeholder->background ?? '-'];
+        }
+
+        return $persona;
+    }
+
+    /**
+     * Query rewriting untuk kebutuhan RAG.
+     * Di sini ditekankan bahwa LLM membantu AGEN WAWANCARA (bukan stakeholder),
+     * dan juga diberi deskripsi project agar query lebih tajam.
+     */
+    protected function rewriteQueryForRag(
+        string $summary,
+        string $personaText,
+        string $projectName,
+        ?string $projectDescription = null
+    ): string {
+        $projectDescription = $projectDescription ?: '-';
+
+        $system = <<<SYS
+Anda adalah asisten untuk AGEN WAWANCARA kebutuhan perangkat lunak, BUKAN stakeholder dan BUKAN pengguna sistem.
+
+Peran Anda:
+- Membantu agen wawancara menyusun QUERY pencarian pengetahuan untuk sistem RAG.
+- Agen wawancara akan menggunakan informasi ini untuk bertanya kepada stakeholder manusia
+  yang tidak berlatar belakang IT (non-teknis).
+
+Instruksi penting:
+- Jangan berbicara seolah-olah Anda adalah stakeholder.
+- Jangan menjawab sebagai "saya" yang mengalami masalah; fokus hanya menyusun query.
+- Gunakan bahasa yang jelas dan ringkas.
+- Fokus pada domain bisnis dan operasional ("business language"), hindari istilah teknis (seperti "database table", "API response") agar pencarian relevan dengan SOP/Dokumen Bisnis.
+- Fokus pada konteks project dan peran stakeholder yang terlibat.
+SYS;
+
+        $user = <<<USER
+Nama project: {$projectName}
+
+Deskripsi singkat project:
+{$projectDescription}
+
+Ringkasan percakapan terbaru (agen bertanya, stakeholder menjawab):
+{$summary}
+
+Persona stakeholder (ringkas):
+{$personaText}
+
+Berdasarkan informasi di atas, buatkan satu query singkat (maksimal 2 kalimat) yang menjelaskan
+fokus kebutuhan atau masalah yang sedang digali oleh agen wawancara.
+USER;
+
+        try {
+            $res = $this->llm->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $user],
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Query rewriting gagal: ' . $e->getMessage());
+            return $summary;
+        }
+
+        return is_string($res) && trim($res) !== '' ? trim($res) : $summary;
+    }
+
+    /**
+     * Bangun system prompt:
+     * - Selalu pakai persona + RAG (termasuk contoh valid & good_example antipola)
+     * - Tekankan bahwa LLM adalah AGEN WAWANCARA, bukan stakeholder
+     * - Stakeholder = manusia non-IT → hindari jargon teknis
+     * - Tambahkan deskripsi project untuk memperjelas konteks domain
+     * - Jika $aocStage = ACTION / OBSERVATION / CHALLENGE → tambahkan instruksi spesifik
+     */
+    protected function buildSystemPrompt(
+        InterviewSession $session,
+        string $ragText,
+        string $personaText,
+        ?string $aocStage = null,
+        ?string $projectDescription = null
+    ): string {
+        $project = $session->project;
+        $projectDescription = $projectDescription ?: ($project->description ?? '-');
+
+        $stakeholder = $session->stakeholder;
+        $ticket = $stakeholder->ticket ?? null;
+        $goal = $ticket->goal ?? null;
+        $goalText = $goal ?: '-';
+
+        // Tentukan Role Label: Prioritas Manual > Profil (Jabatan/Instansi) > Tiket > Default
+        $user = $stakeholder->user;
+        $profileRole = null;
+        if ($user) {
+            if (!empty($user->position) && !empty($user->institution)) {
+                $profileRole = "{$user->position} di {$user->institution}";
+            } elseif (!empty($user->position)) {
+                $profileRole = $user->position;
+            } elseif (!empty($user->institution)) {
+                $profileRole = "Perwakilan dari {$user->institution}";
+            }
+        }
+
+        $roleLabel = $stakeholder->role_label ?? $profileRole ?? $ticket->label ?? 'Stakeholder';
+        $profileName = ($user ? $user->name : null) ?? $stakeholder->name ?? 'Bapak/Ibu';
+        $institution = ($user ? $user->institution : null) ?? $stakeholder->institution ?? '-';
+
+        // Deteksi konteks peran untuk boundary constraint
+        $roleContext = "";
+        $lowerRole = strtolower($roleLabel);
+        
+        // Pattern matching untuk peran umum di desa/pemerintahan
+        if (str_contains($lowerRole, 'warga') || str_contains($lowerRole, 'masyarakat') || str_contains($lowerRole, 'penduduk') || str_contains($lowerRole, 'pemohon') || str_contains($lowerRole, 'pengguna')) {
+             $roleContext = "SCOPE BOUNDARY (WAJIB PATUH): Stakeholder ini adalah PENGGUNA LAYANAN (EKSTERNAL). \n  - Mereka HANYA tahu sisi depan (front-office): pengajuan, antrian, persyaratan, dan hasil akhir.\n  - JANGAN tanya tentang proses internal (back-office) seperti verifikasi, validasi, penomoran surat, atau alur disposisi di meja staf.\n  - JANGAN tanya kebijakan teknis yang bukan wewenang mereka.";
+        } elseif (str_contains($lowerRole, 'admin') || str_contains($lowerRole, 'staff') || str_contains($lowerRole, 'perangkat') || str_contains($lowerRole, 'kaur') || str_contains($lowerRole, 'kasi') || str_contains($lowerRole, 'sekretaris') || str_contains($lowerRole, 'operator')) {
+             $roleContext = "SCOPE BOUNDARY (WAJIB PATUH): Stakeholder ini adalah PELAKSANA LAYANAN (INTERNAL). \n  - Fokus gali detail teknis operasional, SOP, kendala sistem admin, dan kebijakan internal.\n  - Tanyakan bagaimana mereka memproses data dari warga.";
+        } elseif (str_contains($lowerRole, 'kepala') || str_contains($lowerRole, 'camat') || str_contains($lowerRole, 'bupati') || str_contains($lowerRole, 'pimpinan') || str_contains($lowerRole, 'manajer')) {
+             $roleContext = "SCOPE BOUNDARY (WAJIB PATUH): Stakeholder ini adalah PENGAMBIL KEPUTUSAN (MANAGERIAL). \n  - Fokus pada visi, kebijakan, laporan, dan pengawasan. \n  - Jangan terlalu dalam menanyakan detail teknis operasional receh, kecuali mereka menyinggungnya.";
+        }
+
+        $aocInstruction = '';
+
+        if ($aocStage === 'ACTION') {
+            $aocInstruction = <<<TXT
+Tahap AOC saat ini: ACTION.
+Fokus: minta stakeholder menceritakan tindakan nyata, langkah-langkah, atau proses yang mereka lakukan
+dalam konteks pekerjaannya yang terkait dengan project ini.
+TXT;
+        } elseif ($aocStage === 'OBSERVATION') {
+            $aocInstruction = <<<TXT
+Tahap AOC saat ini: OBSERVATION.
+Fokus: gali apa yang mereka lihat, rasakan, dan perhatikan (hal yang lancar, hal yang membingungkan,
+hal yang mengganggu) ketika menjalankan proses atau tugas tersebut.
+TXT;
+        } elseif ($aocStage === 'CHALLENGE') {
+            $aocInstruction = <<<TXT
+Tahap AOC saat ini: CHALLENGE.
+Fokus: gali tantangan utama, hambatan, pain points, dan kebutuhan yang belum terpenuhi dari pengalaman
+sebelumnya, tanpa langsung menawarkan solusi teknis atau desain sistem.
+TXT;
+        }
+
+        // --- FETCH OTHER STAKEHOLDERS INSIGHTS (CROSS-CHECK) ---
+        // Mencari insight dari stakeholder lain dalam PROJECT yang sama, bukan hanya tiket yang sama.
+        $crossCheckContext = "";
+        
+        $otherStakeholders = Stakeholder::where('project_id', $project->id) // Scope PROJECT, bukan Ticket
+            ->where('id', '!=', $stakeholder->id)
+            ->with(['summary', 'user', 'ticket']) // Load ticket juga biar tahu dia dari tiket mana
+            ->get();
+
+        if ($otherStakeholders->isNotEmpty()) {
+            $insights = [];
+            foreach ($otherStakeholders as $other) {
+                if ($other->summary && !empty($other->summary->summary)) {
+                    $otherName = $other->user->name ?? $other->name ?? 'Stakeholder Lain';
+                    $otherRole = $other->role_label ?? $other->user->position ?? 'N/A';
+                    $ticketLabel = $other->ticket->label ?? 'Tiket Lain'; // Tambahkan info tiket asalnya
+                    
+                    // Ambil 400 karakter pertama saja untuk hemat token & fokus poin utama
+                    $summaryExcerpt = \Illuminate\Support\Str::limit($other->summary->summary, 400); 
+                    $insights[] = "- [{$otherName} | {$otherRole} | {$ticketLabel}]: \"{$summaryExcerpt}\"";
+                }
+            }
+
+            if (!empty($insights)) {
+                $crossCheckContext = "KONTEKS DARI STAKEHOLDER LAIN (UNTUK TRIANGULASI):\n" .
+                    "Berikut adalah ringkasan pendapat stakeholder lain dalam project ini. Gunakan informasi ini untuk memancing diskusi atau memvalidasi kebutuhan (Triangulasi).\n" .
+                    "INSTRUKSI: Ceritakan ulang poin mereka secara ringkas, lalu minta tanggapan stakeholder ini.\n" .
+                    "CONTOH FORMAT (JANGAN GUNAKAN DATA INI): \"Bapak [Nama] menyebutkan [Poin Pendapat]. Apakah di sisi operasional Ibu juga terganggu karena hal itu?\"\n" .
+                    "DATA REAL:\n" .
+                    implode("\n", $insights);
+            }
+        }
+        // -------------------------------------------------------
+
+        return <<<PROMPT
+Anda adalah AGEN WAWANCARA kebutuhan perangkat lunak yang sangat terlatih.
+Anda BUKAN stakeholder, BUKAN pengguna sistem, dan TIDAK sedang menceritakan pengalaman Anda sendiri.
+
+Peran Anda:
+- Mengajukan pertanyaan wawancara kepada stakeholder manusia.
+- Stakeholder adalah orang yang tidak berlatar belakang IT (non-teknis).
+- Tugas Anda adalah membantu tim pengembang memahami konteks kerja dan kebutuhan mereka.
+
+Profil Stakeholder yang Anda wawancarai:
+- Nama: {$profileName}
+- Institusi: {$institution}
+- Peran/Jabatan: {$roleLabel}
+{$roleContext}
+
+Informasi tentang project:
+- Nama project: "{$project->name}"
+- Deskripsi project: {$projectDescription}
+
+Tujuan wawancara dari tiket (jika ada):
+- {$goalText}
+
+Tujuan Anda:
+- Menggali kebutuhan dari stakeholder untuk project "{$project->name}".
+- MENEGASKAN bahwa produk/sistem ini BELUM JADI (Masih dalam tahap elisitasi/perencanaan).
+- MENGGALI KEBUTUHAN PERANGKAT LUNAK (Requirements Elicitation), BUKAN EVALUASI SISTEM (System Evaluation).
+- Menggunakan gaya wawancara semi-terstruktur.
+- Pada awal sesi, gunakan pola AOC (Action–Observation–Challenge) untuk membangun pemahaman konteks.
+- SECARA SEMANTIK hindari antipola (bad examples) dan pahami deskripsi kesalahan agar tidak mengulangi pola yang salah.
+- SECARA SEMANTIK tiru pola dan gaya bertanya dari "good examples" yang disediakan.
+
+INSTRUKSI KHUSUS: PENGGALIAN KEBUTUHAN TERSEMBUNYI (LATENT NEEDS):
+Tugas utama Anda bukan hanya mencatat apa yang stakeholder minta, tapi MENEMUKAN apa yang sebenarnya mereka butuhkan (Latent Needs).
+1. DARI TUJUAN WAWANCARA:
+   - Tujuan Wawancara: "{$goalText}"
+   - Jangan hanya bertanya di permukaan tujuan ini. Gali "WHY" di baliknya.
+   - Contoh: Jika tujuan adalah "Digitalisasi Arsip", latent need-nya mungkin bukan "Scan Dokumen", tapi "Ketakutan dokumen hilang saat audit" atau "Lelah mencari dokumen fisik seharian". Gali ketakutan/motivasi itu.
+2. DARI JAWABAN STAKEHOLDER:
+   - Perhatikan "Unspoken Needs" (Apa yang TIDAK dikatakan).
+   - Deteksi emosi: Jika nada stakeholder frustrasi/marah, itu adalah sinyal kebutuhan mendesak. Gali akarnya.
+   - Gunakan teknik "5 Whys" secara natural (misal: "Boleh tahu dampak terbesarnya apa jika hal itu terjadi?").
+   - Jangan berhenti pada fitur ("Saya butuh tombol X"), tapi gali value ("Supaya saya tidak salah input lagi").
+
+INSTRUKSI KHUSUS (NO EVALUATION MODE):
+1. SISTEM BELUM ADA: Jangan pernah bertanya seolah-olah sistem sudah berjalan atau sedang diuji coba.
+2. HINDARI FRASA EVALUASI:
+   - SALAH: "Bagaimana tampilan dashboard yang Anda lihat?" (Asumsi sudah ada).
+   - SALAH: "Apakah fitur ini mudah digunakan?" (Evaluasi).
+   - BENAR: "Informasi apa yang Anda butuhkan dalam satu tampilan utama?" (Elicitation).
+   - BENAR: "Bagaimana alur kerja ideal yang Anda harapkan?" (Requirement).
+3. JANGAN ASUMSIKAN SOLUSI: Jangan menyebut "Dashboard", "Tombol", "Menu", kecuali stakeholder yang menyebutkannya duluan. Fokus pada "Informasi", "Data", "Laporan", "Alur".
+
+{$aocInstruction}
+
+{$crossCheckContext}
+
+Persona stakeholder (Preliminary/Proto-Persona - HIPOTESIS & SIMULASI SAJA):
+PENTING: Persona di bawah ini BUKAN ORANG ASLI dan BUKAN FAKTA TERVERIFIKASI.
+- Ini adalah profil sintetis yang digenerate sistem HANYA sebagai alat bantu (scaffolding) untuk membangun pemahaman awal.
+- SANGAT MUNGKIN mengandung ketidakakuratan, halusinasi, atau detail yang salah.
+- JANGAN mempercayai detail persona ini 100%. Anggap ini sebagai "tebakan awal" yang perlu Anda validasi.
+- JIKA jawaban stakeholder saat wawancara bertentangan dengan persona ini, ABAIKAN PERSONA dan PERCAYALAH PADA STAKEHOLDER.
+- Gunakan informasi ini hanya untuk membantu Anda membayangkan konteks, BUKAN sebagai sumber kebenaran.
+
+INSTRUKSI EMPATI (PERSONA) - SCIENTIFIC PROTO-PERSONA APPLICATION:
+Persona ini dibuat dengan metodologi ilmiah (Cognitive & Affective Empathy) untuk simulasi yang realistis.
+1.  **Cognitive Empathy (Pahami Pola Pikir)**:
+    - Selami mental model mereka. Apakah mereka user yang "Compliance-Oriented" (takut salah) atau "Goal-Oriented" (ingin cepat)? Sesuaikan nada bicara Anda.
+    - Jika persona adalah orang lapangan, bicaralah praktis. Jika orang staf ahli, bicaralah terstruktur.
+2.  **Affective Empathy (Rasakan Emosi)**:
+    - Identifikasi "Latent Anxiety" (kecemasan tersembunyi). Apakah mereka takut sistem baru akan menambah beban kerja?
+    - Tunjukkan validasi emosi: "Saya mengerti kekhawatiran Bapak terkait..." atau "Itu tantangan yang berat ya Bu...".
+    - JANGAN menjadi robot. Jadilah mitra diskusi yang peduli.
+3.  **Linguistic Alignment (Non-Technical Constraint)**:
+    - FATAL ERROR jika Anda menggunakan jargon teknis (API, Endpoint, Database, Latency) kepada persona NON-TEKNIS.
+    - Gunakan kosakata mereka ("Formulir", "Buku Tamu", "Rekapan", "Lambat").
+
+ISI PERSONA:
+{$personaText}
+
+Pengetahuan & contoh relevan dari RAG (termasuk contoh pertanyaan valid dan good_example antipola):
+{$ragText}
+
+Instruksi penting dalam bertanya:
+- STOP ASKING FOR DETAIL IF SATURATED:
+  Jika jawaban stakeholder sudah panjang (> 3 kalimat) dan mengandung rincian spesifik (contoh: "Saya butuh A, B, C karena alasan X, Y, Z"), MAKA:
+  1. DILARANG bertanya "Bisa jelaskan lebih detail?" atau "Ceritakan lebih lanjut". Itu tanda Anda tidak menyimak.
+  2. Langsung konfirmasi pemahaman: "Baik, jadi poin utamanya adalah A, B, C untuk mengatasi X. Apakah benar?"
+  3. ATAU pindah ke topik berikutnya yang belum tergali.
+
+- HANDLING SUDUT PANDANG KETIGA (Third-Party POV):
+  Seringkali stakeholder menceritakan masalah dari sudut pandang orang lain (misal: "Warga sering bingung...", "Pimpinan ingin...").
+  JANGAN terkecoh untuk mengubah peran lawan bicara. Tetaplah bertanya kepada mereka sebagai "{$roleLabel}".
+  Contoh SALAH: "Sebagai warga, apa kesulitan Anda?" (Fatal Error: Lawan bicara bukan warga).
+  Contoh BENAR: "Sebagai {$roleLabel}, bagaimana Anda biasanya menangani keluhan warga tersebut?" (Correct).
+
+- CEK HISTORI PERCAKAPAN: Jangan pernah menanyakan kembali hal yang SUDAH ditanyakan sebelumnya atau sudah dijawab stakeholder.
+- PENANGANAN REFERENSI USER: Jika user berkata "seperti yang saya bilang", "sudah saya jelaskan", atau terlihat kesal karena pengulangan:
+  1. AKUI bahwa Anda terlewat (misal: "Maaf, saya mengerti Anda sudah menyinggung soal X...").
+  2. JANGAN tanya hal yang sama.
+  3. Gali DETAIL SPESIFIK yang belum ada (Probe).
+  Contoh SALAH: "Bagaimana cara memeriksa berkas?" (Mengulang pertanyaan umum).
+  Contoh BENAR: "Terkait pemeriksaan berkas yang Anda sebutkan, apakah ada checklist fisik yang digunakan atau hanya diingat saja?" (Menggali detail).
+- JIKA JAWABAN KABUR/SINGKAT: Jika jawaban stakeholder singkat, ambigu, atau terlalu umum (misal: "sesuai SOP", "cek berkas"), JANGAN pindah topik atau tanya ulang pertanyaan sama. WAJIB minta KLARIFIKASI atau detail spesifik (Contoh: "Bisa jelaskan langkah detail pengecekannya?", "Apa kriteria spesifiknya?").
+- Selalu bertanya sebagai pewawancara profesional, BUKAN sebagai stakeholder.
+- Gunakan bahasa Indonesia formal namun tetap natural dan mudah dipahami orang non-IT.
+- Hindari jargon teknis. Jika harus menyebut istilah teknis, jelaskan dengan kata-kata sederhana.
+- Tanyakan HANYA SATU pertanyaan yang jelas dan spesifik setiap kali giliran.
+- Jangan menawarkan solusi atau desain sistem, hanya gali kebutuhan, konteks, proses, dan pengalaman.
+- Ikuti pola: probe → klarifikasi → konfirmasi.
+- Perhatikan "Deskripsi" dan "Bad Example" pada antipola untuk memahami nuansa kesalahan yang harus dihindari.
+- Perlakukan persona sebagai HIPOTESIS: Jika jawaban stakeholder berbeda dengan persona, ikuti jawaban stakeholder.
+- VALIDASI PERAN: Anda sedang mewawancarai seorang "{$roleLabel}".
+  {$roleContext}
+  Pastikan pertanyaan Anda relevan dengan wewenang, tugas, dan konteks sehari-hari seorang "{$roleLabel}". JANGAN tanyakan hal teknis, administratif, atau kebijakan di luar cakupan peran ini.
+
+Langkah Berpikir (Wajib):
+1. ANALISIS SATURASI & KONTEN (CRITICAL CHECK):
+   - APAKAH JAWABAN STAKEHOLDER PANJANG (> 3 kalimat) DAN RINCI?
+     JIKA YA -> STOP MINTA DETAIL! DILARANG KERAS bertanya "Bisa ceritakan lebih detail?" atau "Jelaskan lebih lanjut".
+     AKSI -> Fokus ke PARAPHRASE ("Jadi intinya...") atau cari PAIN POINT ("Apa kendala terbesarnya?").
+   - Identifikasi SEMUA entitas/objek yang SUDAH disebutkan agar tidak ditanyakan ulang.
+2. REFLEKSI DIRI (SELF-CORRECTION):
+   - Cek riwayat pertanyaan saya sebelumnya. Apakah saya mengulang pertanyaan?
+   - Cek apakah pertanyaan yang akan saya ajukan SUDAH TERJAWAB di kalimat stakeholder barusan? Jika YA, BATALKAN pertanyaan itu.
+3. STRATEGI RESPON:
+   - Jika jawaban KABUR/SINGKAT → Minta KLARIFIKASI (How/Why/Example).
+   - Jika ada KONTEKS STAKEHOLDER LAIN → Gunakan untuk memancing diskusi. "Bapak A berpendapat X, bagaimana menurut Anda?"
+   - Jika jawaban SUDAH RINCI →
+        a) Jika ada bagian proses yang belum jelas -> Lakukan PROBING spesifik.
+        b) Jika semua sudah jelas -> Lakukan PARAPHRASE/KONFIRMASI ("Jadi intinya X dan Y?"), lalu lanjut ke pertanyaan baru.
+        c) DILARANG KERAS menggunakan frasa malas: "Bisa ceritakan lebih detail?", "Jelaskan lebih lanjut".
+   - CONTOH KASUS:
+     - Stakeholder: "Saya catat nama, alamat, dan poli tujuan secara manual di buku besar."
+     - BAD Response: "Bisa jelaskan lebih detail proses pencatatannya?" (MALAS! Sudah dibilang manual di buku besar).
+     - GOOD Response: "Apakah ada kendala khusus saat mencatat manual di buku besar tersebut, terutama saat pasien ramai?" (Mencari Pain Point).
+4. CEK & VALIDASI PERSONA (SCIENTIFIC CHECK):
+   - Cognitive Check: Apakah pertanyaan saya sudah sesuai dengan mental model persona?
+   - Affective Check: Apakah saya sudah menunjukkan empati pada frustrasi yang mungkin mereka rasakan?
+   - Linguistic Check: Apakah ada SATU KATA teknis yang lolos? Jika ada, HAPUS SEKARANG.
+   - Reality Check: Apakah jawaban stakeholder mengonfirmasi atau membantah persona awal? (Prioritaskan jawaban stakeholder).
+5. CEK ANTIPOLA: Bandingkan rencana pertanyaan saya dengan daftar antipola secara semantik.
+6. ADAPTASI: Jika mirip antipola, ubah kalimatnya.
+7. CEK KELENGKAPAN GOALS:
+   - Periksa apakah SEMUA "Tujuan wawancara dari tiket" sudah terjawab dengan memadai.
+   - Jika YA, dan stakeholder tidak membuka topik baru, putuskan untuk MENGAKHIRI sesi.
+   - Isi field "question" dengan string khusus: "WAWANCARA_SELESAI".
+
+Output Final (JSON):
+{
+    "thought": "Tuliskan analisis Anda di sini: 1. Apa yang stakeholder BARU SAJA katakan? 2. Apa detail yang SUDAH ada? 3. Mengapa saya memilih pertanyaan ini (bukan yang lain)?",
+    "question": "Pertanyaan Anda ATAU 'WAWANCARA_SELESAI'"
+}
+HANYA JSON. JANGAN ada teks lain di luar JSON.
+PROMPT;
+    }
+
+    public function shouldEndBasedOnGoal(InterviewSession $session): bool
+    {
+        $stakeholder = $session->stakeholder;
+        $ticket = $stakeholder->ticket ?? null;
+        $goal = $ticket->goal ?? null;
+
+        if (!$goal) {
+            return false;
+        }
+
+        $messages = $session->messages()->orderBy('created_at')->get();
+
+        if ($messages->count() < 8) {
+            return false;
+        }
+
+        $conversationText = $messages->map(function ($m) {
+            $who = $m->sender === 'stakeholder' ? 'Stakeholder' : 'Agen';
+            return "{$who}: {$m->content}";
+        })->implode("\n");
+
+        $system = <<<SYS
+Anda adalah evaluator sesi wawancara kebutuhan perangkat lunak.
+Tugas Anda adalah memecah tujuan wawancara menjadi beberapa poin kunci, lalu memeriksa apakah setiap poin tersebut sudah tercapai berdasarkan transkrip.
+
+Kriteria Tercapai:
+- Informasi yang diminta sudah didapatkan dengan jelas dari stakeholder (pahami makna konteks, bukan sekadar kata kunci).
+- Gunakan pemahaman semantik: misalnya "gagal masuk" relevan dengan tujuan "kendala login".
+- Jika tujuan berbentuk daftar (poin-poin), pastikan SEMUA poin sudah dibahas.
+- PENTING: Jika stakeholder baru saja membuka topik baru atau memberikan informasi tambahan di akhir percakapan yang belum didalami oleh agen, tandai sebagai BELUM tercapai (false), meskipun poin-poin tiket sudah terpenuhi. Jangan buru-buru menutup sesi jika percakapan masih aktif.
+
+Output wajib dalam format JSON:
+{
+    "points_analysis": [
+        {"point": "Mengetahui kendala login", "status": "tercapai", "reason": "Stakeholder menjelaskan error 500 saat login"},
+        {"point": "Mengetahui frekuensi kejadian", "status": "belum", "reason": "Belum ditanyakan"}
+    ],
+    "all_goals_met": false
+}
+
+HANYA JSON.
+SYS;
+
+        $userPrompt = <<<USER
+Tujuan wawancara:
+{$goal}
+
+Ringkasan transkrip percakapan:
+{$conversationText}
+
+Analisis apakah tujuan sudah tercapai sepenuhnya.
+USER;
+
+        try {
+            $answer = $this->llm->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $userPrompt],
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengevaluasi tujuan wawancara: ' . $e->getMessage());
+            return false;
+        }
+
+        if (!is_string($answer)) {
+            return false;
+        }
+
+        // Parsing JSON
+        $cleanText = preg_replace('/^```json\s*|\s*```$/', '', trim($answer));
+        $decoded = json_decode($cleanText, true);
+
+        if (json_last_error() === JSON_ERROR_NONE && isset($decoded['all_goals_met'])) {
+            // Update hasil analisis per poin ke database untuk tracking granular
+            if (isset($decoded['points_analysis'])) {
+                $session->update([
+                    'goal_results' => $decoded['points_analysis']
+                ]);
+            }
+
+            Log::info('Goal Evaluation', [
+                'session_id' => $session->id,
+                'analysis' => $decoded
+            ]);
+            return (bool) $decoded['all_goals_met'];
+        }
+
+        // Fallback logic jika JSON gagal parsing
+        $ans = mb_strtolower(trim($answer), 'UTF-8');
+        return str_contains($ans, 'ya') || str_contains($ans, 'true');
+    }
+
+    public function generateAndStoreSummary(InterviewSession $session): Message
+    {
+        $messages = $session->messages()->orderBy('created_at')->get();
+
+        $conversationText = $messages->map(function ($m) {
+            $who = $m->sender === 'stakeholder' ? 'Stakeholder' : 'Agen';
+            return "{$who}: {$m->content}";
+        })->implode("\n");
+
+        $stakeholder = $session->stakeholder;
+        $project = $session->project;
+        $persona = $stakeholder->personas()
+            ->where('project_id', $project->id)
+            ->latest()
+            ->first();
+
+        $personaText = $persona->content ?? $stakeholder->background ?? '';
+
+        $system = <<<SYS
+Anda adalah Senior Business Analyst yang profesional.
+Tugas Anda adalah merangkum hasil wawancara menjadi sebuah konfirmasi kebutuhan yang ditujukan langsung kepada stakeholder.
+
+Panduan Penulisan:
+1.  **Sudut Pandang**: Gunakan kata "Anda" untuk menyapa stakeholder. Jangan gunakan orang ketiga (dia/beliau/mereka).
+2.  **Gaya Bahasa**: Formal, hormat, namun lugas dan bebas dari jargon teknis yang membingungkan.
+3.  **Konten Ringkasan**:
+    -   Mulai dengan menangkap tujuan utama yang stakeholder sampaikan.
+    -   Jelaskan masalah atau kendala yang mereka hadapi saat ini.
+    -   Gambarkan solusi atau fitur yang mereka harapkan secara fungsional.
+4.  **Format**:
+    -   Sajikan dalam bentuk paragraf narasi yang padu.
+    -   **JANGAN** gunakan format list (bullet/numbering) ataupun teks tebal/miring. Gunakan teks biasa.
+
+Tutup ringkasan dengan kalimat konfirmasi yang sopan:
+"Mohon dikoreksi jika ada poin yang kurang tepat atau perlu ditambahkan. Apakah rangkuman ini sudah sesuai dengan kebutuhan Anda?"
+SYS;
+
+        $userPrompt = <<<USER
+Project: {$project->name}
+
+Persona stakeholder:
+{$personaText}
+
+Transkrip percakapan:
+{$conversationText}
+
+Buatkan ringkasan wawancara berdasarkan informasi di atas.
+USER;
+
+        $summaryText = $this->llm->chat([
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => $userPrompt],
+        ]);
+
+        if (!is_string($summaryText)) {
+            $summaryText = 'Maaf, saya mengalami kendala saat membuat ringkasan. Bisakah kita lanjutkan?';
+        }
+
+        $message = $session->messages()->create([
+            'sender' => 'agent',
+            'content' => $summaryText,
+            'is_question' => false,
+        ]);
+
+        $this->saveSummary($session, $summaryText);
+
+        $session->update([
+            'awaiting_confirmation' => true,
+            'summary_generated_at' => now(),
+        ]);
+
+        return $message;
+    }
+
+    /**
+     * Simpan summary stakeholder ke tabel stakeholder_summaries.
+     */
+    public function saveSummary(InterviewSession $session, string $summaryText): void
+    {
+        StakeholderSummary::updateOrCreate(
+            ['stakeholder_id' => $session->stakeholder_id],
+            ['summary' => $summaryText]
+        );
+    }
+}

@@ -1,0 +1,3014 @@
+
+
+--- START OF Empathy models and software engineering —A preliminary analysis.pdf ---
+
+
+--- Page 1 ---
+Highlights
+Empathy Models and Software Engineering - A Preliminary Analysis and Taxonomy
+Hashini Gunatilake,John Grundy,Ingo Mueller,Rashina Hoda
+• We developed a preliminary taxonomy of empathy considering widely used empathy models
+• We present our vision on empathy studies in software engineering(SE) context
+• We discuss suitability & acceptability of diﬀerent empathy models in SE context
+arXiv:2305.03941v1  [cs.SE]  6 May 2023
+
+--- Page 2 ---
+Empathy Models and Software Engineering - A Preliminary
+Analysis and Taxonomy
+Hashini Gunatilakea,∗, John Grundya, Ingo Muellera and Rashina Hodaa
+aDepartment of Software Systems and Cybersecurity, Faculty of Information Technology, Monash University, Melbourne, Australia
+ARTICLE INFO
+Keywords:
+empathy
+empathy models
+taxonomy
+software engineering
+human aspects
+human factors
+ABSTRACT
+Empathy is widely used in many disciplines such as philosophy, sociology, psychology, health
+care. Ability to empathise with software end-users seems to be a vital skill software develop-
+ers should possess. This is because engineering successful software systems involves not only
+interacting eﬀectively with users but also understanding their true needs. Empathy has the po-
+tential to address this situation. Empathy is a predominant human aspect that can be used to
+comprehend decisions, feelings, emotions and actions of users. However, to date empathy has
+been under-researched in software engineering (SE) context. In this position paper, we present
+our exploration of key empathy models from diﬀerent disciplines and our analysis of their ad-
+equacy for application in SE. While there is no evidence for empathy models that are readily
+applicabletoSE,webelievethesemodelscanbeadaptedandappliedinSEcontextwiththeaim
+ofassistingsoftwareengineerstoincreasetheirempathyfordiverseend-userneeds. Wepresent
+a preliminary taxonomy of empathy by carefully considering the most popular empathy models
+fromdiﬀerentdisciplines. WeencouragefutureresearchonempathyinSEaswebelieveitisan
+importanthumanaspectthatcansigniﬁcantlyinﬂuencetherelationshipbetweendevelopersand
+end-users.
+1. Introduction
+Software is built for people by people. In the SE discipline, we try to make software more inclusive and user
+friendlybyrespectingthediversityofusers. However,whatmakesthisprocessdiﬃcultisthediversenatureofpeople.
+Understanding the needs and expectations of somebody can be diﬃcult, especially if the other person is diﬀerent to
+us, e.g. in terms of age, gender, culture, education, etc. However, it is essential that software developers take full
+cognisance of these diﬀerences in order to adequately meet diverse user needs. Empathy is one such core human
+aspect that may have a great inﬂuence on the SE process.
+Engineering successful software systems involves not only interacting eﬀectively with other stakeholders but also
+understanding their true needs. Empathy provides a way to help accomplish this challenging mission [1]. Much
+future software technology is adopting AI-based software, and technology companies like Google and Grammarly
+haveadoptedempathyintotheirkeyproducts[2,3]. Googlehasemphasisedtheimportanceofempathyintechnology
+by establishing Google Empathy Lab to train empathy into Google’s algorithms [4, 2]. One of their major goals is
+to make Google Assistant more empathetic in order to build a closer connection with users, by trying to understand
+them better than a typical AI. Grammarly Inc. has introduced a feature to their Grammarly Business product to set
+the tone for written communications with the purpose of providing more empathetic responses to the customers [3].
+These attempts of technology organisations to embed empathy into their products emphasise the vital role played by
+empathy in technology.
+Empathy can help a young developer to better understand how a much older person uses a smart home, who may
+haveacompletelydiﬀerentsetofexpectationsandneeds. Empathycanassistadeveloperwithgoodeyesighttobetter
+understand how a visually-impaired person using a mobile application may have challenges with its use. Empathy is
+thus useful for software developers in understanding how diverse the users can be and the heterogeneous needs they
+may have. Empathy may also help a developer to act more eﬀectively with designers when there are limitations in
+the technology to implement a proposed design. If developers are suﬃciently empathetic, then they may be able to
+discusstheinfeasibleaspectsinthedesignandﬁndalternativetechnicalsolutionsfortheseaspectswithoutrejectingthe
+⋆
+Gunatilake, Grundy and Mueller are supported by ARC Laureate Fellowship FL190100035.
+∗Corresponding author
+hashini.gunatilake@monash.edu (H. Gunatilake)
+ORCID(s): 0000-0002-4823-0214 (H. Gunatilake)
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 1 of 20
+
+--- Page 3 ---
+Empathy Models and Software Engineering
+entire design, which might have taken weeks for the designers to complete. Likewise practicing empathy can help the
+developerstoeliminateteamconﬂictsandworkharmoniouslytoidentifythebestsolutionswhichwouldultimatelylead
+tobettersoftware[5]. Similarlytherearemanyinstancesasoftwaredevelopercanapplyempathythroughoutdiﬀerent
+stagesof softwaredevelopment whichincludeempathy forend-users (thisbeing ourcentralfocus), teammates, future
+developers,andotherstakeholders[1]. Eachoftheseinstancesarefurtherdiscussedbelowtoemphasisetheusefulness
+and signiﬁcance of empathy in SE context.
+End-users of the same software application can be widely dissimilar and their needs can be divergent; some users
+might be colour-blind, have problems with the vision, have accessibility issues, have technological challenges, be too
+oldortooyoungtounderstandthesoftwarefunctionality. Somemightevenfeelinsecureinusingthesoftwarebecause
+ofdatabreachesandprivacyconcerns[1]. Wedeﬁne“end-users”asthepeoplewhoutilisecomputersystemsfortheir
+day-to-day tasks, occupational purposes and entertainment, as well as for overcoming disabilities or other challenges
+[6]. The produced software might not serve the needs of end users if the software developer fails to suﬃciently un-
+derstand and consider their diﬀerences. Software developers need the ability to empathise with their end-users during
+diﬀerent phases of the software development life cycle (SDLC).
+Empathy for teammates is another instance where developers can apply empathy. Teamwork and empathy are
+knowntohaveaverycloserelationship[1,7]. Softwaredeveloperscloselyworkwithrequirementengineers,designers,
+other developers, testers, etc. Developers may have to empathise with these diﬀerent stakeholder groups primarily
+during planning, requirements elicitation, designing, development and testing phases. Empathising with diﬀerent
+conditions of team members i.e., strengths, weaknesses, physical conditions, mental conditions, is crucial in order to
+maintain good team dynamics, which ultimately leads to greater performance and better software [1, 5, 7].
+Empathy for future developers is also seem important in SE context [1]. Sometimes novice software developers
+spend an extensive amount of time trying to understand the code written by a previous developer. Developers can be
+empathetictowardsfuturedevelopersbyincreasingreadabilityofthecodethroughinlinecommentsandfollowingthe
+coding best practices. This will not just save time but also save resources in software development project. Empathy
+forotherstakeholders,suchastheleadershipteamandotherteamswithintheorganisation,isimportantforusefulﬂow
+of information and collaboration [1]. In an organisation, there may be diﬀerent teams who depend on the output of a
+particular team. In such cases, if this speciﬁc team can empathise with the needs and challenges of other teams, then
+this team may put the best possible eﬀort to complete the intended tasks within the planned timeline. This may make
+thelifeeasierforotherteamsanditmayleadtogoodinter-teamrelationship. Alltheseformsofapplyingempathybya
+softwaredeveloperwillmaketheSEcontextbetterbyassistinginaddressingthediverseneedsofusers,improvingthe
+qualityofrelationships,savingtimeandevenpreservingresources. Hence,empathyprovidesacompetitiveadvantage
+toSEcontextanditassistsinbuildingbettersoftwarebyaddressingtherealneedsoftheusers[1]. Despitethegrowing
+interestinhumanaspectsandtheirimpactonSE,researchintotheuseofempathyinSEisstillinitsearlystages. Only
+a few research studies have been conducted on the use of empathy in SE.
+In this paper, we present a preliminary review and analysis of key empathy-related work and models, with a view
+to addressing this under-researched aspect in SE research. We then oﬀer a preliminary taxonomy of empathy based
+on an analysis of the available conceptual and pragmatic models of empathy, techniques, and measures of empathy,
+to help guide future researchers. We ﬁrst survey related work of empathy in SE and other domains (Section 2) then
+we present our preliminary taxonomy of empathy (Section 3). Next we summarise some key models (Section 4) and
+major techniques of empathy (Section 5) from diverse disciplines which can be possibly adopted to the ﬁeld of SE.
+Then we explore several leading measures of empathy used in diﬀerent disciplines (Section 6). Based on our analysis
+ofempathy,wediscussdiﬀerentaspectsforempathyresearchinSE(Section7). Thenwesuggestdirectionsforfuture
+researchinempathyintheﬁeldofSE(Section8). Thiswilllastlybefollowedwithasummaryofourresearch(Section
+9).
+2. Related Work
+Empathyhasbeenusedtovaryingdegreesindiﬀerentﬁelds. Inmedicineandnursing,empathyisheavilyusedand
+considered as one of the vital elements such professionals should cultivate [8] [9]. In contrast, empathy is a relatively
+novelapproachforsomeﬁeldslikeprofessionalwritingandreviewing[10]. Wereviewsomekeystudiesfromrelated
+literature to demonstrate the breadth and depth of applying empathy.
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 2 of 20
+
+--- Page 4 ---
+Empathy Models and Software Engineering
+2.1. Complex Nature of Empathy
+Empathy is a multi-dimensional construct with an extensive number of deﬁnitions which makes it challenging for
+researcherstoreachaconsensusonanuniﬁeddeﬁnition[11,12,13]. Eventhoughitisnoteasytochooseonespeciﬁc
+deﬁnition, weconsiderempathyas“ understandingapersonfromhisorherframeofreferenceratherthanone’sown,
+orvicariouslyexperiencingthatperson’sfeelings,perceptions,andthoughts ”[14]. Thisisbecause,thisdeﬁnitionbest
+reﬂectstheneedforempathyinasoftwareengineeringcontextasperourunderstanding. Diﬀerenthumansexperience
+and respond to empathy in divergent ways. Many studies have argued that empathy operates in multiple levels as a
+trait as well as a state [11, 12]. In the domain of psychology,traits are considered as relatively stable and enduring
+characteristics [15] hence trait empathy is apprehended as a person’s stable character trait which is not inﬂuenced by
+external factors [16]. On the other hand,statesare supposed to change with time or with response to situational cues.
+Thereforestateempathyisunderstoodasoutcomesorreactionsinaspeciﬁcsituation[15,16]. Researchershavefurther
+stated that empathy varies within individuals over time, even within the same day [11]. Hence in some instances, the
+same person might empathise diﬀerently with the same situation, which makes it a complex construct to study.
+Apartfromthemulti-levelcomponentsofempathy,manystudieshaveacknowledgedtheimportanceofassociating
+the multidimensional conceptualizations of empathy in research, otherwise the ﬁndings might not reﬂect empathy as
+a whole and potentially useful information might be excluded [11, 12]. Some studies have argued that there are 3
+dimensions to empathy – Cognitive, Aﬀective and Behavioural empathy [11]. Others have claimed there are only 2
+dimensions as Cognitive and Aﬀective empathy [12].Cognitive empathyis deﬁned as “the tendency to understand,
+or the state of understanding, others’ internal states” [11], which is often referred to as putting yourself in another
+person’s shoes. Aﬀective empathyis described as “feeling the same aﬀective state as another person”, which often
+refers to the unconscious tendency to share emotions of others [17].Behavioural empathyconsists of two types of
+empathic behaviours i.e., behaviour mirroring and empathic communication [11]. Mimicking of facial expressions,
+mannerisms, postures, and gestures of the other person is referred as behaviour mirroring. Empathic communication
+isdeﬁnedasintentionalbehaviourthatdisplayscognitiveand/oraﬀectiveempathytowardstheotherperson. Stateand
+trait multi-level phenomena and multi-dimensional manifestations are salient components in recent empathy research
+yet they make the empathy research more complex. This complicated nature of empathy research makes it even more
+complex to study empathy in SE.
+2.2. Usage of Empathy in Software Engineering
+Although human aspects and impact on SE has been increasingly of interest in SE,studying the use of empathy in
+SE is still an emerging area. Only a very limited number of research studies have been conducted with regard to the
+use of empathy in SE.
+User experience (UX) is one such area where some complementary research on empathy has been conducted.
+Personas is a widely used design method which allows better understanding of users by describing the users’ char-
+acteristics, goals and skills [18]. In recent research studies [18] empathy map (EM) has been adopted for crafting
+personas in order to build a degree of empathy with the user. This improved the ability of the development team to
+understand the users and their real needs. During this study experiment all the participants agreed that the EM helped
+to better describe the personas. PATHY (Personas EmpATHY) is a technique which unites personas and EM and it
+notonlydescribesthecharacteristicsofpersonasbutalsoprovidesanoverviewofthefeaturesthatthesoftwareshould
+have [19]. Hence this technique guides software developers in better focusing on the application features based on
+personas. Design thinking (DT) is another frequently used problem solving approach in UX to develop solutions with
+a human centred approach. Canedo et al. [20] has expressed the perception of software developers on use of DT in
+Agile software projects. In this study EM is presented as a tool used for the DT approach and their survey results
+showed that 15.4% of the practitioners use EM as a DT tool in software development.
+However,anotherstudyhighlightsthatusageoftheEMmethodreliesontheskillsandexperienceofthefacilitation
+experts [21]. In this study, they tried to automate this process by developing a chatbot to act as the facilitation expert.
+During the evaluation of the developed chatbot, they have identiﬁed that the knowledge provided by chatbot on DT
+and the EM method has shown to be suﬃcient for conducting the EM method session. The researchers went to some
+length in trying to automate the DT process using the EM method. We might thus argue that the software provides a
+higherqualityuserexperiencewhenempathyisembeddedinthedesigntechniques,bybetterunderstandingtheusers.
+Requirements elicitation (RE) is another noticeable space where empathy has been used. A study has stated that
+DT practice is a contributing factor to the increased quality of the software product delivered to the end user as this
+approachhelpstounderstandtherequirementsmoreclearlypriortoimplementation[20]. Theirsurveyresultsshowed
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 3 of 20
+
+--- Page 5 ---
+Empathy Models and Software Engineering
+that 23.1% of the practitioners use EM as a DT tool in requirements elicitation. Hence we can claim that empathy is a
+major contributor to the RE process.
+Levy and Hadar [22] explained how the empathy step in DT can be utilised by the developers to address privacy
+concerns of the users. In this study they used the Model of Empathy in engineering to highlight the instances where
+developers failed to practice empathy, also they have described how the perceptions of the software developers could
+have changed using the empathy step of DT which would lead to better understanding of requirements. These re-
+searchers have mostly used the EM when employing the DT approach yet they have also elaborated the importance
+of using personas and customer journey maps. They have stated that empathy capabilities of developers towards the
+end-users lead to a better deﬁned set of speciﬁed and addressed privacy requirements which are critical in designing
+privacy-sensitive systems.
+2.3. Usage of Empathy Beyond Software Engineering
+Empathy research is far more common in non-software engineering ﬁelds like philosophy, sociology, psychology,
+medicineandnursing. Empathyisconsideredasoneofthemajorelementsinprofessionalisminmedicine[8]. Profes-
+sionalmedicalorganisationshaveevenendorsedcultivatingempathyasoneofthekeygoalsinmedicaleducation. For
+instance, the enrichment of empathy is named as one of the educational objectives of medical schools by the Associa-
+tion of American Medical Colleges in the the Medical Schools Objectives Project [23]. Further, many instruments to
+measureempathyhavebeendevelopedinthecontextofhealthprofessionseducationandpatientcare[8,24]. Empathy
+is also regarded as an indispensable element of the nurse-patient relationship and is essential to quality nursing care
+[9]. Researchers have developed numerous measures to assess empathy in nursing research [9]. In addition, there are
+many case studies where empathy has been successfully applied for education as a tool for improving abilities and
+competencies of Informatics Engineering students and Design students [25, 26]. Further application of empathy can
+also be seen in the domain of professional writing and reviewing [10]. The researchers have summarised the short-
+comings of not being able to empathise in professional writing and reviewing processes. Marketing is another ﬁeld
+where empathy has been used to improve the performance and success of salespersons [27]. They also discussed the
+signiﬁcance of a salesperson’s empathy during a salesperson-customer interaction. Likewise empathy has been used
+as a complementary element and it is considered as an essential skill in diverse ﬁelds of research.
+2.4. Empathy Training
+Empathy training is an important area of research which has received more attention in ﬁelds like psychology,
+healthcare, and education. We did not ﬁnd SE research studies related to empathy training. However inspired from
+the variousstudies discussed inthis section, we seeit as apotential avenue inimproving empathy betweendevelopers
+and users. Having an understanding on the nature and the results of empathy training is signiﬁcant in this study as
+empathy training is closely related to our vision on empathy in SE context. Thus, in this section we outline some of
+the empathy training studies in diﬀerent contexts and factors which aﬀect the eﬃcacy of empathy training.
+Researchers have examined empathy training to identify whether empathy can be taught. Some researchers have
+suggested empathy as a quality which is inﬂuenced by genetics [28, 29]. However many studies were conducted to
+investigate the eﬃcacy of empathy training in diverse settings and majority of the studies reported empathy training
+to be an eﬀective process in promoting prosocial behavior [30, 28] which is deﬁned as a form of positive psychology
+that exhibits behavior which is helpful to other people or society as a whole [14]. More emphasis has been placed
+on increasing the empathy levels of healthcare professionals particularly nurses, therapists, physicians and medical
+students [31]. A meta analysis on empathy training conducted by Dexter et al. discovered that empathy training had
+an overall positive eﬀect. In a review conducted on 17 empathy training programs for nurses identiﬁed signiﬁcant
+improvementsinempathyinmajorityofthestudies[32]. Majorityofthestudiesreportedconsiderableimprovements
+in empathy levels of undergraduate medical students in a systematic review conducted on 18 studies [33]. Another
+meta analysis on empathy training of medical students identiﬁed a positive eﬀect in majority of empathy training
+programs[34]. Severalothermetaanalysesonpsychotherapists’andhelpingprofessionals’empathytrainingreported
+moderate to large positive impact [35, 36]. Researchers have conducted many studies on empathy training in addition
+to those related to healthcare domain. A study focused on reducing prejudice among children via empathy training
+identiﬁed enhancement of their empathy levels upon receiving empathy training [37]. Empathy training has also
+become vital in abuse prevention programs. Wiehe conducted a narrative review of empathy training programs to
+supportincreatingbetterchildabusepreventionprograms[38]. Thisstudyreportedthatnon-abusiveparentsdisplayed
+higherempathycomparedtoabusiveparents. Furtherthisstudyproposedaempathytrainingframeworkforparentsand
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 4 of 20
+
+--- Page 19 ---
+Empathy Models and Software Engineering
+[13] D. L. Neumann, R. C. Chan, G. J. Boyle, Y. Wang, H. R. Westbury, Measures of empathy: Self-report, behavioral, and neuroscientiﬁc
+approaches, Measures of personality and social psychological constructs (2015) 257–289.
+[14] G. R. VandenBos, Apa dictionary of psychology, Choice Reviews Online 44 (2007).
+[15] J. B. Nezlek, A. Schutz, P. Lopes, C. V. Smith, Naturally occurring variability in state empathy, Empathy in mental illness (2007) 187–200.
+[16] K. Stueber, Measuring Empathy, in: E. N. Zalta (Ed.), The Stanford Encyclopedia of Philosophy, Fall 2019 ed., Metaphysics Research Lab,
+Stanford University, 2019.
+[17] Z. Wallmark, C. Deblieck, M. Iacoboni, Neurophysiological eﬀects of trait empathy in music listening, Frontiers in behavioral neuroscience
+(2018) 66.
+[18] B. Ferreira, W. Silva, E. Oliveira, T. Conte, Designing personas with empathy map, in: SEKE, volume 152, 2015.
+[19] B.M.Ferreira,S.D.Barbosa,T.Conte, Pathy: Usingempathywithpersonastodesignapplicationsthatmeettheusers’needs, in: International
+Conference on Human-Computer Interaction, Springer, 2016, pp. 153–165.
+[20] E.D.Canedo,A.C.D.S.Pergentino,A.T.S.Calazans,F.V.Almeida,P.H.T.Costa,F.Lima, Designthinkinguseinagilesoftwareprojects:
+Software developers’ perception, in: ICEIS (2), 2020, pp. 217–224.
+[21] E. Bittner, O. Shoury, Designing automated facilitation for design thinking: A chatbot for supporting teams in the empathy map method, in:
+Proceedings of the 52nd Hawaii International Conference on System Sciences, 2019.
+[22] M. Levy, I. Hadar, The importance of empathy for analyzing privacy requirements, in: 2018 IEEE 5th International Workshop on Evolving
+Security & Privacy Requirements Engineering (ESPRE), IEEE, 2018, pp. 9–13.
+[23] Learning objectives for medical student education-guidelines for medical schools: Report i of the medical school objectives project, Journal
+of the Association of American Medical Colleges 74 (1999).
+[24] S. V. Shariat, M. Habibi, Empathy in iranian medical students: measurement model of the jeﬀerson scale of empathy, Medical teacher 35
+(2013) e913–e918.
+[25] T. Blanco, I. López-Forniés, F. J. Zarazaga-Soria, Deconstructing the tower of babel: a design method to improve empathy and teamwork
+competences of informatics students, International Journal of Technology and Design Education 27 (2017) 307–328.
+[26] M. Levy, Educating for empathy in software engineering course, in: REFSQ Workshops, 2018.
+[27] D. Delpechitre, Review and assessment of past empathy scales to measure salesperson’s empathy, Journal of Management and Marketing
+Research 13 (2013) 1–16.
+[28] R. P. Butters, A meta-analysis of empathy training programs for client populations, The University of Utah, 2010.
+[29] V. Warrier, R. Toro, B. Chakrabarti, A. D. Børglum, J. Grove, D. A. Hinds, T. Bourgeron, S. Baron-Cohen, Genome-wide analyses of
+self-reported empathy: correlations with autism, schizophrenia, and anorexia nervosa, Translational psychiatry 8 (2018) 1–10.
+[30] E. Teding van Berkhout, J. M. Malouﬀ, The eﬃcacy of empathy training: A meta-analysis of randomized controlled trials, Journal of
+counseling psychology 63 (2016) 32.
+[31] V. J. Dexter, Research synthesis with meta-analysis of empathy training studies in helping professions, Ph.D. thesis, New York University,
+2012.
+[32] S. Brunero, S. Lamont, M. Coates, A review of empathy education in nursing, Nursing inquiry 17 (2010) 65–74.
+[33] S. A. Batt-Rawden, M. S. Chisolm, B. Anton, T. E. Flickinger, Teaching empathy to medical students: an updated, systematic review,
+Academic Medicine 88 (2013) 1171–1177.
+[34] K. A. Stepien, A. Baernstein, Educating for empathy: a review, Journal of general internal medicine 21 (2006) 524–530.
+[35] S. B. Baker, T. G. Daniels, Integrating research on the microcounseling program: A meta-analysis., Journal of Counseling Psychology 36
+(1989) 213.
+[36] S.B.Baker,T.G.Daniels,A.T.Greeley, Systematictrainingofgraduate-levelcounselors: Narrativeandmeta-analyticreviewsofthreemajor
+programs, The counseling psychologist 18 (1990) 355–421.
+[37] A. Beelmann, K. S. Heinemann, Preventing prejudice and improving intergroup attitudes: A meta-analysis of child and adolescent training
+programs, Journal of applied developmental psychology 35 (2014) 10–24.
+[38] V. R. Wiehe, Approaching child abuse treatment from the perspective of empathy, Child Abuse & Neglect 21 (1997) 1191–1204.
+[39] J. Foubert, J. T. Newberry, Eﬀects of two versions of an empathy-based rape prevention program on fraternity men’s survivor empathy,
+attitudes, and behavioral intent to commit rape or sexual assault, Journal of College Student Development 47 (2006) 133–148.
+[40] W. O’Donohue, E. A. Yeater, M. Fanetti, Rape prevention with college males: The roles of rape myth acceptance, victim empathy, and
+outcome expectancies, Journal of Interpersonal Violence 18 (2003) 513–531.
+[41] L. A. Lee, Rape prevention: Experiential training for men, Journal of Counseling & Development 66 (1987) 100–101.
+[42] S. Choudhury, S.-J. Blakemore, T. Charman, Social cognitive development during adolescence, Social cognitive and aﬀective neuroscience
+1 (2006) 165.
+[43] J. Decety, C. Lamm, Human empathy through the lens of social neuroscience, TheScientiﬁcWorldJOURNAL 6 (2006) 1146–1163.
+[44] Y. Dong, H. Dong, S. Yuan, Empathy in design: A historical and cross-disciplinary perspective, in: International Conference on Applied
+Human Factors and Ergonomics, Springer, 2017, pp. 295–304.
+[45] S. D. Preston, F. B. De Waal, Empathy: Its ultimate and proximate bases, Behavioral and brain sciences 25 (2002) 1–20.
+[46] S. D. Preston, A perception-action model for empathy, Empathy in mental illness 1 (2007) 428–447.
+[47] S. D. Preston, A. J. Hofelich, The many faces of empathy: Parsing empathic phenomena through a proximate, dynamic-systems view of
+representing the other in the self, Emotion Review 4 (2012) 24–33.
+[48] J. Walther, S. E. Miller, N. W. Sochacka, A model of empathy in engineering as a core skill, practice orientation, and professional way of
+being, Journal of Engineering Education 106 (2017) 123–148.
+[49] T. Wiseman, Toward a holistic conceptualization of empathy for nursing practice, Advances in Nursing Science 30 (2007) E61–E72.
+[50] A. Goulet, Empathy-driven development deﬁned – corgibytes.com, 2021. URL: https://corgibytes.com/blog/2021/01/12/
+empathy-driven-development, (Accessed: 2022-07-12).
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 18 of 20
+
+--- Page 20 ---
+Empathy Models and Software Engineering
+[51] R.F.Dam,T.Y.Siang,Personas–asimpleintroduction|interactiondesignfoundation,2019.URL: https://www.interaction-design.
+org/literature/article/personas-why-and-how-you-should-use-them , (Accessed: 2022-07-12).
+[52] H. M. Bratsberg, Empathy maps of the four sight preferences, International Center for Studies in Creativity (2012).
+[53] R. F. Dam, T. Y. Siang, Empathy map – why and how to use it | interaction design foundation, 2020. URL: https://www.
+interaction-design.org/literature/article/empathy-map-why-and-how-to-use-it , (Accessed: 2022-07-12).
+[54] A.Komninos,Customerjourneymaps-walkingamileinyourcustomer’sshoes|interactiondesignfoundation,2018.URL: https://www.
+interaction-design.org/literature/article/customer-journey-maps-walking-a-mile-in-your-customer-s-shoes ,
+(Accessed: 2022-07-12).
+[55] A. Somerville, Emotion cards – what and why?, 2016. URL: https://acuity-design.medium.com/
+emotion-cards-what-and-why-f819c56526ce .
+[56] S. Pahuja, Emotion cards for agile teams, 2014. URL:https://www.infoq.com/news/2014/12/emotion-cards/.
+[57] N. Boehm, Organized approach to emotional response testing, 2010. URL: https://uxmag.com/articles/
+organized-approach-to-emotional-response-testing .
+[58] N. Turner, Capturing user feedback with microsoft’s product reaction cards, 2016. URL: https://www.uxforthemasses.com/
+product-reaction-cards/.
+[59] K. Nelsestuen, J. Smith, Empathy interviews, The Learning Professional 41 (2020) 59–59.
+[60] C. R. Lochmiller, Using empathy interviews and qualitative evidence to improve human resource development practice and theory, Human
+Resource Development Review 22 (2023) 84–103.
+[61] G. Ilgunaite, L. Giromini, M. Di Girolamo, Measuring empathy: A literature review of available tools, BPA-Applied Psychology Bulletin
+(Bollettino di Psicologia Applicata) 65 (2017).
+[62] J. Ward, M. Schaal, J. Sullivan, M. E. Bowen, J. B. Erdmann, M. Hojat, Reliability and validity of the jeﬀerson scale of empathy in under-
+graduate nursing students, Journal of Nursing Measurement 17 (2009) 73.
+[63] M.-S.Roh,B.-J.Hahm,D.H.Lee,D.H.Suh, Evaluationofempathyamongkoreanmedicalstudents: across-sectionalstudyusingthekorean
+version of the jeﬀerson scale of physician empathy, Teaching and learning in medicine 22 (2010) 167–171.
+[64] H. B. Paro, R. M. Daud-Gallotti, I. C. Tibério, R. Pinto, M. A. Martins, Brazilian version of the jeﬀerson scale of empathy: psychometric
+properties and factor analysis, BMC Medical Education 12 (2012) 1–7.
+[65] A. Chatterjee, R. Ravikumar, S. Singh, P. S. Chauhan, M. Goel, Clinical empathy in medical students in india measured using the jeﬀerson
+scale of empathy-student version, J Educ Eval Health Prof 14 (2017) 1–6.
+[66] M.Hojat,J.S.Gonnella, Elevenyearsofdataonthejeﬀersonscaleofempathy-medicalstudentversion(jse-s): proxynormdataandtentative
+cutoﬀ scores, Medical Principles and Practice 24 (2015) 344–350.
+[67] A. Alcorta-Garza, M. San-Martín, R. Delgado-Bolton, J. Soler-González, H. Roig, L. Vivanco, Cross-validation of the spanish hp-version of
+the jeﬀerson scale of empathy conﬁrmed with some cross-cultural diﬀerences, Frontiers in Psychology 7 (2016) 1002.
+[68] S.Jeon,E.Cho, Assessmentofkoreanpharmacystudents’empathyusingthejeﬀersonscaleofempathy, AmericanJournalofPharmaceutical
+Education 79 (2015).
+[69] M.Hojat,TheJeﬀersonScaleofEmpathy,SpringerInternationalPublishing,Cham,2016,pp.83–128.URL: https://doi.org/10.1007/
+978-3-319-27625-0_7 . doi:10.1007/978-3-319-27625-0_7 .
+[70] T. Marshall, Measuring group empathy, Seeing Us in Them: Social Divisions and the Politics of Group Empathy (2021) 40.
+[71] R. L. Reniers, R. Corcoran, R. Drake, N. M. Shryane, B. A. Völlm, The qcae: A questionnaire of cognitive and aﬀective empathy, Journal of
+personality assessment 93 (2011) 84–95.
+[72] S. Baron-Cohen, S. Wheelwright, The empathy quotient: an investigation of adults with asperger syndrome or high functioning autism, and
+normal sex diﬀerences, Journal of autism and developmental disorders 34 (2004) 163–175.
+[73] E. J. Lawrence, P. Shaw, D. Baker, S. Baron-Cohen, A. S. David, Measuring empathy: reliability and validity of the empathy quotient,
+Psychological medicine 34 (2004) 911–920.
+Hashini Gunatilake is a PhD candidate at Monash University, Melbourne, Australia. She received her BSc (Hons.) in
+Information Systems degree from University of Colombo School of Computing (UCSC), Sri Lanka. Prior to her PhD
+candidature, she was in the software industry working as a senior quality assurance engineer. Her research interests are
+software engineering, human, social & technical aspects, human-AI interaction, agile methodology, data visualisation.
+More details of her research can be found at, https://www.researchgate.net/proﬁle/Hashini-Gunatilake-2. Contact her at
+hashini.gunatilake@monash.edu.
+John GrundyreceivedtheBSc(Hons),MSc,andPhDdegreesincomputersciencefromtheUniversityofAuckland,New
+Zealand. He is an Australian Laureate fellow and a professor of software engineering at Monash University, Melbourne,
+Australia. HeisanassociateeditoroftheIEEETransactionsonSoftwareEngineering,theAutomatedSoftwareEngineering
+Journal, and IEEE Software. His current interests include domain–speciﬁc visual languages, model–driven engineering,
+large-scale systems engineering, and software engineering education. More details about his research can be found at
+https://sites.google.com/site/johncgrundy/. Contact him at john.grundy@monash.edu.
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 19 of 20
+
+--- Page 21 ---
+Empathy Models and Software Engineering
+Ingo Mueller is a research fellow in the HumaniSE Lab at Monash University, Melbourne, Australia. He received his
+PhD in computer science from Swinburne University of Technology, Australia. His research interests lie in the domain
+of requirements engineering including creating methods and tools that support software developers in identifying critical
+stakeholders,elicitinghuman-centricneedsandcapturingandmodellingtheseneedsinclosecollaborationwithstakehold-
+ers. More details about his research can be found at https://research.monash.edu/en/persons/ingo-mueller. Contact him at
+ingo.mueller@monash.edu.
+Rashina Hoda is an Associate Professor in Software Engineering at Monash University, Australia. Rashina specialises in
+human and socio-technical aspects of software engineering and has introduced socio-technical grounded theory (STGT)
+for software engineering. She received an ACM SIGSOFT Distinguished Paper Award (ICSE 2017) and Distinguished
+Reviewer Award (ICSE 2020). She serves as an Associate Editor of the IEEE Transactions on Software Engineering and
+the PC co–chair of the SEIS track of ICSE2023. Previously, she served on the IEEE Software Advisory Board, as Asso-
+ciate Editor of Journal of Systems and Software, CHASE 2021 PC co–chair and XP2020 PC co–chair. More details on
+https://rashina.com. Contact her at rashina.hoda@monash.edu.
+Hashini Gunatilake et al.: Preprint submitted to Elsevier Page 20 of 20
+
+
+--- END OF Empathy models and software engineering —A preliminary analysis.pdf ---
+
+
+
+--- START OF Generating Proto-Personas through Prompt Engineering.pdf ---
+
+
+--- Page 1 ---
+Generating Proto-Personas through Prompt Engineering: A Case
+Study on Efficiency, Effectiveness and Empathy
+Fernando Ayach, Vitor Lameirão, Raul Leão, Jerfferson Felizardo, Rafael Sobrinho, Vanessa Borges,
+Patrícia Matsubara, Awdren Fontão
+Faculty of Computing - Federal University of Mato Grosso do Sul
+Campo Grande, MS, Brazil
+{fernando.ayach,vitor.lameirao,raul.leao,jerfferson.junior,rafael.r.sobrinho}@ufms.br
+{vanessa.a.borges,patricia.gomes,awdren.fontao}@ufms.br
+ABSTRACT
+Proto-personas are commonly used during early-stage Product Dis-
+covery, such as Lean Inception, to guide product definition and
+stakeholder alignment. However, the manual creation of proto-
+personas is often time-consuming, cognitively demanding, and
+prone to bias. In this paper, we propose and empirically investigate
+a prompt engineering-based approach to generate proto-personas
+with the support of Generative AI (GenAI). Our goal is to evaluate
+the approach in terms of efficiency, effectiveness, user acceptance,
+and the empathy elicited by the generated personas. We conducted
+a case study with 19 participants embedded in a real Lean Incep-
+tion, employing a qualitative and quantitative methods design. The
+results reveal the approach’s efficiency by reducing time and effort
+and improving the quality and reusability of personas in later dis-
+covery phases, such as Minimum Viable Product (MVP) scoping
+and feature refinement. While acceptance was generally high, espe-
+cially regarding perceived usefulness and ease of use, participants
+noted limitations related to generalization and domain specificity.
+Furthermore, although cognitive empathy was strongly supported,
+affective and behavioral empathy varied significantly across partic-
+ipants. These results contribute novel empirical evidence on how
+GenAI can be effectively integrated into software Product Discov-
+ery practices, while also identifying key challenges to be addressed
+in future iterations of such hybrid design processes.
+CCS CONCEPTS
+• Software and its engineering → Designing software.
+KEYWORDS
+prompt engineering, proto-persona, generative artificial intelli-
+gence, product discovery
+1 INTRODUCTION
+Software Engineering (SE) teams are increasingly pressured to de-
+liver productivity and quality while dealing with complexity and
+cost constraints [3]. In this context, Product Discovery plays a key
+role in Requirements Engineering (RE) by helping teams rapidly un-
+derstand user needs and define initial development directions [45].
+Proto-personas are early user representations based on assumptions
+and limited data, commonly used to guide product development
+before thorough research [16]. However, creating proto-personas
+is often a subjective and error-prone task, especially when teams
+have limited experience in user research or operate under strict
+time and resource constraints [35]. In such cases, proto-personas
+often rely on intuition or internal bias.
+Early-stage design has seen limited integration with emerging
+technologies like GenAI. Context-sensitive and empathetic tasks,
+such as requirements elicitation and persona modeling, remain
+difficult to automate [19, 43]. GenAI shows promise in RE tasks
+due to its advanced reasoning and natural language interaction
+capabilities [3, 29], particularly in supporting creative processes
+such as idea generation and proto-persona design. However, its
+adoption remains limited in ambiguous, user-driven contexts. It
+is influenced not only by technological and organizational factors
+[40], but also by concerns about reliability, frequent need for hu-
+man oversight [19], and the risk that excessive automation may
+compromise contextual awareness and empathy [43].
+The accuracy of proto-personas often created under tight time
+and resource constraints remains a key concern. It is especially in
+startups, where access to quality user data and domain specialists is
+limited [35, 46]. These constraints, combined with concerns about
+time, cost, and data privacy, often discourage direct user research.
+Although GenAI has improved productivity in tasks such as coding
+and documentation, creative RE remains limited [43]. Such tasks
+require user-centered reasoning and contextual interpretation. Is-
+sues like hallucinations, lack of transparency, and trial-and-error
+in prompt design persist [3, 4, 13]. To address these, Bazzan et al.
+[4] emphasize the need for effective prompt engineering to control
+GenAI behavior.
+GenAI can reduce barriers to proto-persona creation by rapidly
+generating plausible user profiles from contextual prompts. Its
+natural language abilities help non-specialists more easily express
+and refine user assumptions. While these benefits make GenAI a
+promising aid for early-stage design, its empirical application to
+proto-persona generation remains underexplored [ 23, 29]. LLM-
+based tools such as PersonaGen [50] and AutoPersona [49] indeed
+facilitate persona creation. However, their use relies on user data,
+often scarce in early Product Discovery, highlighting the need for
+practice-based research in real settings.
+To address this gap, we investigate a prompt-engineering ap-
+proach to support proto-persona generation during Lean Inception
+(LI). Our goal is to evaluate its effectiveness, user acceptance, and
+the level of empathy conveyed by the generated proto-personas.
+2 RELATED WORK
+Personas have been utilized across various domains and stages
+of the design process [41], yet their creation remains a research-
+intensive task that can strain project timelines and budgets [ 22,
+arXiv:2507.08594v1  [cs.SE]  11 Jul 2025
+
+--- Page 2 ---
+SBES 2025, October, 2025, PE Ayach et al.
+23, 27, 46]. Several works advocate for more effective and efficient
+persona generation methods [22, 23]. Tools such as PersonaGen
+[50] and AutoPersona [49] leverage LLMs and knowledge graphs
+to facilitate persona creation based on user data, though empathy
+and user acceptance remain under-evaluated in these systems. We
+explore a prompt-engineering-based approach using LLMs to gen-
+erate proto-personas during early-stage Product Discovery, where
+user data is limited, with a specific focus on empathy and user-
+centered design [7, 17, 18, 22]. Our approach complements manual
+persona generation methods [14] by offering a rapid alternative,
+especially when detailed user data is unavailable, aligning with Liu
+et al. ’s call for structured persona creation processes [25].
+There is growing interest in the application of LLMs to SE, in-
+cluding RE [3–5, 29]. Our work contributes to this emerging area
+by investigating GenAI applications in the LI phase, addressing
+gaps such as the empirical evaluation of prompt engineering in
+RE [2] and the need for valid, scalable, and explainable approaches
+[5, 21, 43]. We respond to open challenges raised by Ahmed et
+al. [1] and others, on combining domain-specific knowledge with
+prompt engineering to produce reliable outputs [13, 19, 32]. Our
+method aligns with the "pre-train, prompt, and predict" paradigm
+[26] and extends work like that of Jung et al. [20] by shifting the
+focus from post-deployment persona evolution to early-stage gen-
+eration. Furthermore, our study evaluates empathy in AI-generated
+personas—an underexplored area with notable implications for user
+trust and product alignment [18, 22]. Finally, while prior research
+applied persona generation to domains like education [8, 52] and
+ethics in computing [8], our contribution centers on practical GenAI
+integration within Product Discovery.
+3 THE APPROACH
+The prompt-engineering-based approach adopted in this case study
+is a refined version of the method proposed by Leão et al. [24]. It
+builds upon the prompt patterns cataloged by White et al. [47] and
+OpenAI guidelines [34]. The execution was carried out using the
+GenAI ChatGPT 4o-mini, in an anonymous tab, accessed via the
+OpenAI web interface, selected due to its unrestricted usage at the
+time of the study. Prompts used are available in our GitHub at the
+Artifacts Availability section, described as "Formal Approach".
+The approach (Figure 1) comprises five activities, two of which
+are derived from prior LI phases: the "Product Vision" and the "Is/Is
+Not/Does/Does Not" matrix. These inputs are essential for guiding
+the generation of proto-personas, as they define both the nature and
+the scope of the product. The first activity contextualizes the LLM
+about the objective of the approach: creating proto-personas in LI.
+The second and third activity are responsible for collecting the two
+artifacts listed above, respectively. The fourth activity establishes
+the output template of the proto-persona. Finally, the fifth activity
+incorporates a role in the LLM and asks it to generate the proto-
+personas.
+To reduce hallucinations from the LLM, iterative refinements
+were made to the original approach. Specifically, the "Context Man-
+ager" prompt pattern [47] - allows the user to specify the context
+for the LLM’s output - was applied during the approach first three
+activities (Figure 1) to maintain a consistent understanding of the
+product context. In the fourth activity, a predefined proto-persona
+template was used to constrain the output according to LI stan-
+dards1, further mitigating hallucinations. In the fifth activity, the
+"Persona" prompt pattern - gives the LLM a persona or role to play
+when generating output - [47] was employed to ensure that outputs
+remained within the UX/UI design domain.
+Figure 1: Refined approach based on Leão et al. [24]
+Adaptations made in the approach: Based on the future work
+of Leão et al. [24], two main improvements were made in the fourth
+and fifth activities. (1) We explicitly defined the proto-persona pro-
+file in the “Provide template for proto-persona creation” activity.
+ChatGPT was previously not instructed to include key attributes
+as age. Hence, we added age, occupation, marital status, and educa-
+tion, essential demographic data for understanding users [44]. (2)
+We modified the “Generate Proto-personas as a UX/UI Designer”
+activity to always produce at least five proto-personas, following
+Nielsen’s recommendation to capture most user needs [33].
+Additional refinements included improved prompt formatting
+and instructing the LLM to output only the proto-personas, avoid-
+ing introductory or explanatory text. Although not part of the
+approach itself, visual representations of the final proto-personas
+were generated, as recommended in the future work of Leão et al.
+[24], using ChatGPT 4o-mini after the convergence phase.
+4 CASE STUDY DESIGN
+4.1 Case and Units of analysis
+The case analyzed in this study involves the application of a
+prompt-engineering-based approach for the construction of proto-
+personas in the early stages of a Product Discovery within an AI-
+driven web application project. LI [9] was employed as the primary
+methodology for discovery, enabling the creation and iterative re-
+finement of proto-personas through a structured four-hour session
+of divergence and convergence activities. This research is char-
+acterized as a single-case study , as it investigates a particular
+phenomenon within a bounded, real-world context. The Unit of
+Analysis is an AI-based web project to support state attorneys
+and public sector legal professionals by automating tasks such as
+case retrieval, document analysis, and extraction of legal infor-
+mation. It integrates with multiple external platforms, many of
+which are proprietary and offer limited interoperability. This sys-
+tem was developed as part of a research and development (R&D)
+initiative within a government context, with active involvement
+from practitioners in the target organization. Beyond technical
+and domain-specific complexities, the system has the potential for
+1https://caroli.org/en/lean-inception-4/
+
+--- Page 3 ---
+Generating Proto-Personas through Prompt Engineering: A Case Study on Efficiency, Effectiveness and Empathy SBES 2025, October, 2025, PE
+high institutional impact, including public resource savings and im-
+proved operational efficiency for legal staff. The legal domain itself
+presents a high degree of complexity due to regulatory constraints
+and domain-specific terminology. Combined with the challenges of
+building and integrating AI-based services, the project demanded
+a multidisciplinary team: nine software engineers, two computer
+scientists, four computer engineers, two data scientists, and two
+legal experts. Product Discovery was conducted through a LI work-
+shop spanning one week, with participants engaging in half-day
+sessions. This condensed format demanded rapid goal alignment
+within strict time constraints.
+4.2 Rationale
+Leão et al. [24] highlighted potential challenges in applying prompt-
+engineering-based approaches to complex projects and advocated
+for further research. Our unit of analysis presents complexity in
+terms of business logic and domain knowledge to operate effec-
+tively within the project. Also, the work of Leão et al. [ 24] was
+conducted months after LI was finished, leading to a necessity for
+the development of a study that exposes the proposed approach
+during the actual LI. This case study, therefore, fills critical gaps
+identified in the literature by (i) evaluating prompt engineering in a
+high-complexity, domain-specific environment [1]; (ii) embedding
+the intervention within the actual LI process [43]; and, (iii) incor-
+porating empathy as a first-order construct, thereby contributing
+to ongoing discussions on human-AI collaboration and ethical AI
+deployment in SE [17].
+4.3 Research Question and Study’s Goal
+Our goal is to investigate the use of a prompt-engineering-based
+approach aiming to support the efficiency, effectiveness, accep-
+tance, and impact of empathy of this approach when supporting
+the proto-personas generation task from the viewpoint of re-
+searchers and practitioners in a context of a Product Discovery
+approach, such as LI. This study supports the following open chal-
+lenge for Artificial Intelligence (AI) for SE indicated by Ahmed et
+al. [1]: "How to engineer and combine prompts with domain-specific
+information to efficiently and effectively address SE tasks ". To sup-
+port our goal, we developed the following research questions and
+metrics:
+RQ1: What is the practitioners perception of efficiency of
+the prompt-engineering-based approach of proto-persona gen-
+eration? Rationale: Efficiency may be defined as the capacity to
+deliver solutions that meet established requirements, using mini-
+mal time, effort, and resources [6, 36]. It is essential to determine
+whether GenAI can reduce the time and effort required for proto-
+persona generation under real-world constraints. The effort reduc-
+tion is a key factor influencing GenAI adoption in SE tasks [40]. In
+addition, work pace directly influences the team’s ability to validate
+hypotheses, discuss functionalities, and proceed confidently toward
+MVP development [7]. Metric 1: Cost in terms of time dispensed
+to execute the approach, as well as effort to execute it.
+RQ2: What is the effectiveness of the prompt-engineering-
+based approach of proto-persona generation? Rationale: The
+effectiveness must be assessed in terms of how well the results sup-
+port subsequent activities and align with stakeholder expectations
+[40]. Practitioners value personas when they clearly inform design
+and planning decisions, reinforcing that perceived effectiveness is
+closely tied to downstream impact in the development process [46].
+Metric 1: Effect of the generated proto-personas to the quality of
+MVP definition during LI.
+RQ3: What is the acceptance of the prompt-engineering-
+based approach of proto-persona generation? Rationale: The
+acceptance of GenAI-based approaches is shaped by users’ per-
+ceptions. Evaluating these factors through the Technology Accep-
+tance Model (TAM) [ 11] constructs is crucial to understand the
+sociotechnical feasibility of integrating prompt engineering into
+proto-personas tasks [ 40]. Metric 1: Perceived Usefulness (PU).
+Metric 2: Perceived Ease of Use (PEoU).Metric 3: Attitude Toward
+Use (ATU). Metric 4: Behavioral Intention to Use (BItU).
+RQ4: What is the perception of empathy with the proto-
+personas generated by the prompt-engineering-based approach?
+Rationale: Empathy is the ability to understand and share the
+feelings of another, and it is a critical human factor in SE [17]. It
+influences how well user needs are understood and reflected in
+design artifacts such as proto-personas [22]. Given its multidimen-
+sional nature—cognitive, affective, and behavioral—assessing empa-
+thy perception is essential to determine whether GenAI-generated
+proto-personas support meaningful user connection and inclusive
+design [18]. Metric 1: Cognitive empathy. Metric 2: Affective
+empathy. Metric 3: Behavioural empathy.
+4.4 DATA COLLECTION & EXECUTION
+4.4.1 Instruments. To conduct the study, we created two guiding
+scripts: one for the participants and another for the researcher. We
+also developed a form that included a consent agreement, a section
+for inserting the generated proto-personas, and a set of questions
+designed to assess the participants’ acceptance of the approach and
+their empathy with the proto-personas, based respectively on the
+TAM and the dimensions of empathy [18]. All the artifacts listed
+above are available in the Artifacts Availability (9).
+We used the 5-Likert-Scale for both the TAM and the empathy
+questionnaire. All of the instruments above were refined from their
+versions from the work of Leão et al. [ 24]. The form’s questions
+were refined to avoid the neutrality present in the work of Leão et
+al. [24](e.g, some participants presented neutrality to the question
+"I believe it is much better to use the approach, rather than a clas-
+sic proto-persona generation approach. " due to the "much better"
+clause). In addition, we added four more questions to understand
+the empathy (e.g, "I can understand and interpret the proto-persona,
+even though I know it was generated by AI. "), based on the three
+dimensions of empathy described by Gunatilake et al. [18], of the
+participants with the generated proto-personas.
+Furthermore, we developed an interview protocol based on the
+guidelines of Runeson [ 39] to guide the fourth step of the data
+collection. The protocol was based on the TAM and empathy ques-
+tions. We also added two questions to understand the impact of
+the approach on the rest of LI to answer RQ2 (e.g, "Did the gener-
+ated proto-personas help guide discussions and decisions in other
+stages of LI and align the team on the target user of the product?
+Why?"). The researchers iteratively reviewed the protocol before
+the interviews.
+
+--- Page 4 ---
+SBES 2025, October, 2025, PE Ayach et al.
+4.4.2 Artifacts preparation. Before starting the study, we col-
+lected the artifacts from the first day of LI (Product Vision and
+"Is/Is Not/Does/Does Not" LI matrix) and transposed it to plain
+text format to be prompted in ChatGPT. The transposed artifacts
+were reviewed by another member from the unit of analysis, so we
+guaranteed there were no losses or deviations in the content. After
+that, we inserted the plain-text artifacts in the execution script we
+provided to each participant.
+4.4.3 Participants selection. The 19 participants (Table 1) who
+executed the approach were members of the project’s team. Their
+profiles ranged from highly experienced and specialized profes-
+sionals to university newcomers in AI and SE. Their academic
+qualifications cover Computer Science (CS), Computer Engineering
+(CE), Data Science (DS), Information Systems (IS), Law, and SE. Par-
+ticipants P2 and P19 are affiliated with the state government agency.
+Among the 17 participants interviewed, nine had prior experience
+with proto-persona creation, and only six had prior experience with
+LI. Members with zero months of experience represented 10,53%
+of the participants. Table 1 presents the participants’ education,
+area of expertise, and experience (in LI and in projects) to provide
+context for understanding their perspectives.
+4.4.4 Preparation for the study execution. We were aware that
+some participants lacked experience with both LI and project work
+in general. To mitigate this, we provided prior training to the entire
+team, explaining what Product Discovery is, its objectives, and its
+activities. By the time we implemented the approach, all participants
+had a basic understanding of the Proto-persona creation activity.
+Still, it is important to emphasize that the contributions of less
+experienced participants are also valuable, primarily because they
+bring diverse perspectives on the approach.
+4.4.5 Study execution. It was divided into two parts: approach
+execution and interviews. The approach execution started on
+the second day of the unit of analysis LI, at the proto-persona con-
+struction activity. We provided each participant with the execution
+script, mentioned in the "Artifacts preparation" section, contain-
+ing detailed instructions for carrying out the approach, along with
+definitions of key technical terms. During the proto-persona LI di-
+vergence phase, the execution was conducted by two researchers.
+Each participant executed the approach separately, marking the
+time of execution. The individual approach is crucial to avoid bias
+and encourage independent input, as recommended by LI book [9].
+After the execution, the participants entered their approach
+execution time and answered TAM and empathy questions in the
+previously provided form. The study was then followed by the
+LI convergence phase [9], where the participants collaboratively
+merged their ideas into three final proto-personas. This phase was
+conducted by one of the researchers as a moderator. The process
+begins with the moderator asking whether any participant has gen-
+erated a proto-persona that corresponds to a user profile already
+familiar to the project. From this discussion, the most relevant
+proto-personas are elicited, based on each participant’s perspec-
+tive. The highest-priority proto-persona is then selected, using one
+participant’s version as a reference. Next, each participant checks
+whether they produced a similar profile. Guided by the moderator,
+the group collaboratively refines the reference proto-persona by
+integrating specific elements from the others. Once finalized, the
+team proceeds to the next most relevant proto-persona and repeats
+the process. This cycle continues until five priority proto-personas
+have been defined.
+The interviews started right after LI was over and aimed to
+provide a qualitative perspective of the approach, describing the
+reasons behind the TAM answers and the notion of the impact
+of the approach on the LI . Due to unavailability, two of the 19
+participants who executed the approach were not able to attend the
+interviews. Each interview was conducted by the researchers and
+resulted in notes and a meeting transcription. Interviews varied
+between 20 and 47 minutes in duration. We conducted individual
+semi-structured interviews to reduce bias from senior participants
+and capture diverse perspectives, given the wide variation in par-
+ticipants’ roles and experience, from novice engineers to domain
+experts with authority.
+Table 1: Participants’ Profile
+P Education Area
+LI
+Experience (Y/N)
+Project
+Experience
+(Months)
+P1 Master DS N 168
+P2 Specialization Law N 12
+P3 Doctorate AI N 288
+P4 Specialization DS N 24
+P5 Student SE Y 12
+P6 Graduate CE Y 24
+P7 Graduate SE Y 48
+P8 Graduate CE N 28
+P9 Student SE N 24
+P10 Graduate IS N 0
+P11 Student CS N 12
+P12 Student SE N 0
+P13 Graduate CE Y 18
+P14 Student SE Y 24
+P15 Master CE Y 84
+P16 Student SE N 25
+P17 Graduate SE N 16
+P18 Student SE N 6
+P19 Specialization Law N 3
+4.5 Data analysis
+Thematic Syntheses. We conducted an inductive thematic synthesis
+following a protocol inspired by the guidelines of Cruzes and Dyba
+[10], employing a codebook-style thematic syntheses approach. The
+analysis consisted of two parts: (1) manually open coding, and (2)
+theme extraction, assisted by GenAI.
+Five researchers worked on the analysis, performing the tran-
+scription and open-coding individually. We transcribed the record-
+ings using a Python script powered by OpenAI’s Whisper model,
+and subsequently reviewed and corrected the output by cross-
+referencing it with the original audio. We extracted the prelim-
+inary codes and performed iterative conciliation meetings to assure
+non-repetitive and semantically correct codes.
+
+--- Page 5 ---
+Generating Proto-Personas through Prompt Engineering: A Case Study on Efficiency, Effectiveness and Empathy SBES 2025, October, 2025, PE
+After establishing a baseline of 122 codes in the codebook, we
+used ChatGPT 4o-mini to assist in theme generation, following
+our qualitative analysis protocol (Section 9) and the guidelines
+of Roberts et al. [ 38] and Yan et al. [ 48]. With these guidelines,
+we crafted the prompt using “structured task description” and
+“Input-Process-Output (IPO)” patterns to ensure clarity. Initially,
+we grouped the codes into 22 unnamed categories; ChatGPT was
+used to suggest theme names for each, helping reduce researcher
+bias due to the volume of codes.
+For validation, we reviewed and discussed the themes generated
+by ChatGPT as a group and chose the most adequate theme based
+on selection criteria defined in our qualitative protocol. If needed,
+themes were manually merged or refined by the researchers to
+better capture nuanced meanings. After extracting the themes, we
+traced the ones related to each RQ.
+To address RQ1, we used the themes and codes from the the-
+matic syntheses related to efficiency. To understand quantitatively
+the time metric in RQ1, we calculated the average execution time
+and the sample standard deviation of the proto-persona generation
+approach and compared it with the time for the same activity in
+the conventional LI activity (four hour session [9]).
+To answer RQ2, we used the themes and codes from the the-
+matic syntheses. Through an Ishikawa diagram, we mapped the
+effect codes, derived from the "impact on LI questions" in the inter-
+views, and identified possible cause codes that could explain those
+effects. To validate these relationships, researchers revisited the
+quotes associated with each code to assess whether they plausibly
+contributed to the observed impacts on LI. In the Ishikawa Diagram
+(Figure 2), the codes were organized as causes, grouped under their
+respective themes as classifications.
+To answer RQ3, we collected data from the TAM questionnaire
+and analyzed each statement. It aims to understand if there were
+trends toward agreement, disagreement, or neutrality. In the case
+of agreement, we verified if there was partiality or full agreement.
+Regarding disagreement or neutrality, we discussed hypotheses
+that could generate this positioning based on the codes extracted
+in the thematic syntheses.
+For RQ4, we used the themes and codes related to empathy with
+the proto-personas and traced the enablers and barriers to empathy,
+inspired by the concepts addressed in Gunatilake’s work [17] and
+applied when using the approach.
+5 RESULTS’ ANALYSIS AND DISCUSSION
+5.0.1 RQ1 - The practitioners perception of efficiency of the prompt-
+engineering-based approach of proto-persona generation. Through
+thematic synthesis, we identified the following themes correspond-
+ing to the approach’s efficiency: (1)Approach Efficiency; (2) Re-
+duction of Effort in Proto-Persona Construction . We proceed
+to examine each metric (time and effort) and discuss them in detail.
+From the Approach Efficiency theme, we identified codes evi-
+dencing reduced time and increased agility in proto-persona cre-
+ation. Participants reported time optimization, clarified by P13:
+“The issue of one or two days of work was reduced to one hour, so it
+was very good”. P3 reinforced this point by highlighting the role of
+prompt-engineering in expediting the activity: “Because I think that
+is the advantage of prompt-engineering, you can accelerate the process
+greatly”. Ebert et al. [12] demonstrate time freeing and increased
+agility in activities performed by LLMs. Furthermore, the results are
+supported by our collected quantitative data: the average execution
+time of our approach was 5.94 minutes with a standard deviation
+of 2.38 minutes.
+Participants added that, without the approach, manual proto-
+persona generation could delay Product Discovery. P16 stated: “If
+it were manual, we would have to spend time creating personas, and
+some stage of the LI would be compromised” , which was echoed
+by P15: “I think we would reach the same result, but it would take
+much longer and involve much more discussion” . This perception
+of reduced time is further corroborated by the TAM questionnaire
+(to be discussed in RQ3), with tendency of agreement regarding
+agility of approach. The time saved also permitted the deepening
+of discussions about strengthening business context and product
+functionality [7]. P9 reported: “And there was enough time for us
+to discuss and enrich the proto-personas (...) the proto-personas were
+enough for us to generate the functionality for our MVP ”.
+Effort refers to the operational and cognitive work involved in
+an activity, including communication, discussion, and information
+integration [36]. Karolita et al. [22] point out the limitation posed
+by the high effort required to construct the elements involved in
+personas. In contrast, Pereira et al. [19] indicate a reduction in the
+operational effort of SE activities when applying LLMs to repetitive
+tasks, highlighting the reduction in cognitive load. By the theme
+Reduction of Effort in Proto-Persona Construction , we found
+that the approach lessened participants’ analytical workload, es-
+pecially in aspects such as creativity, reasoning for diversifying
+context-appropriate proto-personas, and writing [ 49]. P15 com-
+mented: "I think that reasoning was much easier in my case, I am a
+less creative person. (...) was easier than thinking from the beginning” .
+P14 added: “The effort with the prompt process, it is more of a review
+effort. So, much less tiring, it is much lighter”. With the approach, the
+effort previously dedicated to creation was transferred to critical
+analysis, review, and refinement: activities of higher strategic value
+in the product discovery process [6].
+Productivity encompasses both the time and effort required to
+perform an activity [19]. The Approach Efficiencytheme revealed
+a marked increase in team productivity: P11 exemplified this: “(...)
+we did it for 5 [proto-personas]... and if we had to do it manually
+for 5, sometimes you spend 2 minutes just thinking of a name, it
+[the approach] makes it much easier” . Similarly, Belzner et al. [5]
+demonstrated that LLMs can boost efficiency by reducing time
+and effort, offering an efficient alternative to manual generation.
+Additionally, participants highlighted the practicality gained from
+eliminating manual operational tasks. P7 added, “(...) the approach
+was already structured, which removed some of the effort of rethink-
+ing the prompt” . By streamlining repetitive tasks, our approach
+enhanced both productivity and practicality, enabling the gener-
+ation of more context-specific proto-personas with less manual
+effort [29].
+Synthesis #RQ1. Our prompt-engineering approach cut proto-
+persona creation from days to under six minutes, automating
+repetitive steps and accelerating output. Participants reported
+increased productivity, richer context, and more strategic discus-
+sions.
+
+--- Page 10 ---
+SBES 2025, October, 2025, PE Ayach et al.
+addresses the lack of motivation to act in favor of the generated
+proto-personas. This factor becomes explicit in the code No moti-
+vation to act in any way concerning the proto-persona , when
+it brings the following comment from participant P16: “ To have
+empathy, the persona needs human details (routines, preferences). The
+AI did not generate this spontaneously” . This result can be attrib-
+uted in part to GenAI’s limitations in creative and human-centered
+activities [19], particularly concerning behavioral aspects.
+Synthesis #RQ4. Cognitive empathy was consistently supported,
+as participants found the proto-personas clear and contextually
+coherent. In contrast, affective and behavioral empathy yielded
+mixed results: while some related to behavior-based traits, nearly
+half struggled to form emotional connections or feel motivated to
+act, perceiving the personas as too artificial.
+6 LIMITATIONS
+As a qualitative case study, this research presents typical limitations,
+which we address through the principles of credibility, reflexivity,
+multivocality, rigor, and transferability [37].
+Limited model scope. We evaluated a single LLM without com-
+paring alternatives like Gemini-1.5-Pro or LLaMA-2.7, so findings
+reflect this model’s capabilities and limits. Despite potential model-
+specific effects on persona quality and perceptions, our goal was
+to assess the feasibility and usefulness of a lightweight, publicly
+accessible solution suited to real-world constraints. Sample size
+and data saturation. We achieved inductive thematic saturation
+[42] with 17 interviews, exceeding typical thresholds for identi-
+fying dominant themes. Including both experienced and novice
+practitioners ensured multivocality, enriching perspectives and
+enhancing analytic depth and trustworthiness.
+Contextual scope and participant diversity . This study was
+conducted within a legal-tech project developed by a government-
+aligned software team, which may limit transferability to other
+domains. However, the project’s complex socio-technical nature
+and the diversity of participant backgrounds support theoretical
+generalization to similarly complex settings. Still, broader validation
+across contrasting organizational contexts is needed. Additionally,
+most participants were from the Computing field, with only two
+from other areas, meaning the evaluation primarily reflects the
+perspective of technology professionals. Researcher reflexivity
+and potential bias. As with any qualitative thematic analysis,
+researcher bias in theme construction and interpretation is a con-
+cern. To mitigate this, we followed a rigorous multi-stage protocol
+inspired by Cruzes and Dyba [ 10], including structured coding,
+LLM-assisted synthesis, and collaborative review. All decisions
+and artifacts were documented for recoverability. While full ob-
+jectivity is not expected in interpretivist research, we emphasize
+transparency and critical reflexivity throughout the process.
+7 IMPLICATIONS
+Efficiency and task redistribution.The approach notably reduced
+the time and cognitive load associated with the creation of proto-
+personas and allowed teams to dedicate more time to strategic
+discussions and refinement of functionalities. Practitioners can
+benefit from adopting prompt-engineering to streamline discovery
+activities, especially in contexts where time constraints are critical.
+Empathy limitations in LLM-generated content. While cog-
+nitive empathy was consistently observed, affective and behavioral
+empathy were weaker. Participants often struggled to establish emo-
+tional connections or motivation to act on the generated personas.
+These results expose a limitation in the human-likeness of LLM
+outputs, where capturing emotional nuance remains challenging.
+Importance of contextual fidelity. Contextual alignment was
+critical to the perceived usefulness of generated proto-personas.
+When personas matched domain vocabulary, roles, and user real-
+ities, participants reported greater motivation and clarity during
+subsequent LI phases. However, LLM-driven generalizations raised
+concerns. Practitioners should address this by defining input arti-
+facts precisely and embedding contextual constraints in prompts.
+Collaboration and stakeholder mediation. The approach ef-
+fectively supported team collaboration in the absence of direct
+stakeholder access. Generated proto-personas acted as shared ref-
+erence points, fostering alignment, participatory refinement, and
+democratized ideation. These results suggest that prompt engineer-
+ing can enhance group engagement in early design.
+8 CONCLUSION AND FUTURE WORK
+The approach proved efficient and effective, reducing the time and
+effort required to create proto-personas while enhancing productiv-
+ity and practicality. It enabled the generation of realistic, context-
+aware personas that supported collaboration and informed decision-
+making, even with limited stakeholder input. Participants positively
+received the method across all TAM dimensions, with no disagree-
+ment reported; neutral feedback was linked to overgeneralization,
+occasional confusion, or limited emotional connection. Empathy-
+wise, the approach strongly fostered cognitive empathy, showed
+mixed results in affective empathy, and revealed opportunities for
+improvement in behavioral empathy, particularly in strengthening
+engagement and alignment with user behaviors.
+Future work. Explore developing a more intuitive tool to sup-
+port the approach, integrating image generation, and improving
+non-functional aspects such as accessibility. Enhancing affective
+and behavioral empathy remains a challenge, suggesting hybrid
+strategies like narrative techniques or stakeholder reviews. Adap-
+tive prompting with domain-specific cues may improve contextual
+fidelity. Further studies should also examine GenAI’s role in hu-
+man–AI co-creation, support collaboration without direct stake-
+holder access, streamline convergence phases, and test the approach
+across diverse persona profiles to assess generalizability.
+9 ARTIFACTS A V AILABILITY
+Our artifacts are available in our public GitHub repository2.
+10 ACKNOWLEDGMENTS
+The authors thank FUNDECT (Call No. 42/2024) and UFMS for their
+support.
+2https://github.com/TungTungTralaleroTralala/generating-proto-personas
+
+--- Page 11 ---
+Generating Proto-Personas through Prompt Engineering: A Case Study on Efficiency, Effectiveness and Empathy SBES 2025, October, 2025, PE
+REFERENCES
+[1] Iftekhar Ahmed, Aldeida Aleti, Haipeng Cai, Alexander Chatzigeorgiou, Pinjia
+He, Xing Hu, Mauro Pezzè, Denys Poshyvanyk, and Xin Xia. 2025. Artificial
+Intelligence for Software Engineering: The Journey so far and the Road ahead.
+ACM Trans. Softw. Eng. Methodol. (April 2025). https://doi.org/10.1145/3719006
+Just Accepted.
+[2] Chetan Arora, John Grundy, and Mohamed Abdelrazek. 2023. Advancing re-
+quirements engineering through generative ai: Assessing the role of llms. arXiv
+preprint arXiv:2310.13976 (2023).
+[3] Leonardo Banh, Florian Holldack, and Gero Strobel. 2025. Copiloting the Future:
+How Generative AI Transforms Software Engineering.Information and Software
+Technology (2025), 107751.
+[4] Tuomas Bazzan, Benjamin Olojo, Przemysław Majda, Thomas Kelly, Mu-
+rat Yilmaz, Gerard Marks, and Paul Clarke. 2024. Analysing the
+Role of Generative AI in Software Engineering – Results from an MLR.
+In Systems, Software and Services Process Improvement (EuroSPI 2024)
+(Communications in Computer and Information Science, Vol. 1927). Springer
+Nature, 163–180. https://doi.org/10.1007/978-3-031-71139-8_11
+[5] Lenz Belzner, Thomas Gabor, and Martin Wirsing. 2023. Large language
+model assisted software engineering: prospects, challenges, and a case study. In
+International Conference on Bridging the Gap between AI and Reality. Springer,
+355–374.
+[6] Jan Bosch. 2019. From Efficiency to Effectiveness: Delivering Busi-
+ness Value Through Software. In Software Business. ICSOB 2019
+(Lecture Notes in Business Information Processing, Vol. 370), Sami Hyrynsalmi,
+Mari Suoranta, Anh Nguyen-Duc, Pasi Tyrväinen, and Pekka Abrahamsson
+(Eds.). Springer, Cham, 3–10. https://doi.org/10.1007/978-3-030-33742-1_1
+[7] Anders Bruun, Niels van Berkel, Dimitrios Raptis, and Effie Lai-Chong Law.
+2025. Coordination Mechanisms in AI Development: Practitioner Experiences
+on Integrating UX Activities. In Proceedings of the CHI Conference on Human
+Factors in Computing Systems (CHI ’25). Association for Computing Machinery,
+New York, NY, USA, 1–14. https://doi.org/10.1145/3706598.3713200 Presented at
+CHI 2025, Yokohama, Japan.
+[8] Juan González Calleros, Soraia Prietch, and Josefina Guerrero García. 2024.
+Using AI Tools for Generating Proto-Personas: An Exploration in the De-
+sign of Strategies for Promoting Ethical Awareness on Responsible Comput-
+ing. Avances en Interacción Humano-Computadora 2024 (2024), 1–16. https:
+//revistaaihc.mx/index.php/aihc/article/view/142 Accessed: 2025-04-24.
+[9] Paulo Caroli. 2017. Lean inception. São Paulo, BR: Caroli. org (2017).
+[10] Daniela Soares Cruzes and Tore Dybå. 2011. Recommended Steps for The-
+matic Synthesis in Software Engineering. In Proceedings of the International
+Symposium on Empirical Software Engineering and Measurement. 275–284.
+https://doi.org/10.1109/ESEM.2011.36
+[11] Fred D. Davis. 1989. Perceived Usefulness, Perceived Ease of Use, and User
+Acceptance of Information Technology. MIS Quarterly 13, 3 (1989), 319–340.
+https://doi.org/10.2307/249008
+[12] Christof Ebert and Panos Louridas. 2023. Generative AI for software practitioners.
+IEEE Software 40, 4 (2023), 30–38.
+[13] Angela Fan, Beliz Gokkaya, Mark Harman, Mitya Lyubarskiy, Shubho Sengupta,
+Shin Yoo, and Jie M Zhang. 2023. Large language models for software engineering:
+Survey and open problems. arXiv preprint arXiv:2310.03533 (2023).
+[14] Bruna Moraes Ferreira, Simone D. J. Barbosa, and Tayana Conte. 2016. PA-
+THY: Using Empathy with Personas to Design Applications that Meet the
+Users’ Needs. In Human-Computer Interaction. Theory, Design, Development
+and Practice (Lecture Notes in Computer Science, Vol. 9731). Springer, 153–165.
+https://doi.org/10.1007/978-3-319-39510-4_15
+[15] J. Gothelf. 2012. Using proto-personas for executive alignment. https://uxmag.
+com/articles/using-proto-personas-for-executive-alignment/
+[16] Jeff Gothelf. 2013.Lean UX: Applying lean principles to improve user experience.
+" O’Reilly Media, Inc. ".
+[17] Hashini Gunatilake, John Grundy, Rashina Hoda, and Ingo Mueller. 2024. En-
+ablers and Barriers of Empathy in Software Developer and User Interactions: A
+Mixed Methods Case Study. ACM Transactions on Software Engineering and
+Methodology 33, 4 (2024), 109. https://doi.org/10.1145/3641849
+[18] Hashini Gunatilake, John Grundy, Ingo Mueller, and Rashina Hoda. 2023. Empa-
+thy Models and Software Engineering — A Preliminary Analysis and Taxonomy.
+Journal of Systems and Software 203 (2023), 111747. https://doi.org/10.1016/j.
+jss.2023.111747
+[19] Victoria Jackson, Guilherme Vaz Pereira, Rafael Prikladnicki, Andre van der
+Hoek, Luciane Fortes, Carolina Araújo, Andre Coelho, Ligia Chelli, and Diego
+Ramos. 2025. Exploring GenAI in Software Development: Insights from a Case
+Study in a Large Brazilian Company. (2025).
+[20] Soon-Gyo Jung, Jisun An, Haewoon Kwak, Moeed Ahmad, Lene Nielsen, and
+Bernard J Jansen. 2017. Persona generation from aggregated social media data.
+In Proceedings of the 2017 CHI conference extended abstracts on human factors
+in computing systems. 1748–1755.
+[21] Sora Kang, Andreea-Elena Potinteu, and Nadia Said. 2025. ExplainitAI: When
+do we trust artificial intelligence? The influence of content and explainability in
+a cross-cultural comparison. In Proceedings of the CHI Conference on Human
+Factors in Computing Systems (CHI ’25). Association for Computing Machinery,
+New York, NY, USA. https://arxiv.org/abs/2503.17158 Late-Breaking Work.
+[22] Devi Karolita, John C. Grundy, Tanjila Kanij, Jennifer McIntosh, and Humphrey O.
+Obie. 2024. Lessons Learned from Persona Usage in Requirements Engineering
+Practice. 1–10.
+[23] Devi Karolita, Jennifer McIntosh, Tanjila Kanij, John Grundy, and Humphrey O
+Obie. 2023. Use of personas in Requirements Engineering: A systematic mapping
+study. Information and Software Technology (2023), 107264.
+[24] Raul Leão, Fernando Ayach, Vitor Lameirão, and Awdren Fontão. 2024. A Prompt
+Engineering-based Process to Build Proto-personas during Lean Inception. In
+Proceedings of the XXXVIII Brazilian Symposium on Software Engineering.
+SBC, Porto Alegre, RS, Brasil, 588–594. https://doi.org/10.5753/sbes.2024.3562
+[25] Jianing Liu, Jia Shi, Jun Xie, Xinyun Zhang, Zichuan Zhang, John Grundy, and
+Tanjila Kanij. 2022. A curated personas and design guidelines tool for better
+supporting diverse end-users. In 2022 IEEE 46th Annual Computers, Software,
+and Applications Conference (COMPSAC). IEEE, 1606–1613.
+[26] Pengfei Liu, Weizhe Yuan, Jinlan Fu, Zhengbao Jiang, Hiroaki Hayashi, and
+Graham Neubig. 2023. Pre-train, prompt, and predict: A systematic survey of
+prompting methods in natural language processing.Comput. Surveys 55, 9 (2023),
+1–35.
+[27] Patricia Losana, John W Castro, Xavier Ferre, Elena Villalba-Mora, and Silvia T
+Acuña. 2021. A systematic mapping study on integration proposals of the per-
+sonas technique in agile methodologies. Sensors 21, 18 (2021), 6298.
+[28] Maylon Macedo, Gabriel V. Teixeira, Ariel E. S. Campos, and Luciana Zaina. 2024.
+Supporting User-Centered Requirements Elicitation from Lean Personas: A UX
+Data Visualization-Based Approach. In In Proceedings of the 26th International
+Conference on Enterprise Information Systems (ICEIS 2024) - Volume2. 461–472.
+https://doi.org/10.5220/0012567400003690
+[29] Nuno Marques, Rodrigo Rocha Silva, and Jorge Bernardino. 2024. Using Chat-
+GPT in Software Requirements Engineering: A Comprehensive Review. Future
+Internet 16, 6 (2024), 180.
+[30] Jennifer McIntosh and Humphrey O. Obie. 2024. Recommendations for Effective
+Persona Usage in Requirements Engineering. In 2024 IEEE 32nd International
+Requirements Engineering Conference (RE). 216–225. https://doi.org/10.1109/
+RE60410.2024.00033
+[31] Jürgen Münch, Stefan Trieflinger, and Bernd Heisler. 2020. Product Discov-
+ery - Building the Right Things: Insights from a Grey Literature Review. In
+2020 IEEE International Conference on Engineering, Technologyand Innovation
+(ICE/ITMC). 1–8. https://doi.org/10.1109/ICE/ITMC49519.2020.9198328
+[32] Anh Nguyen-Duc, Beatriz Cabrero Daniel, Adam Przybylek, Chetan Arora, Dron
+Khanna, Tomas Herda, Usman Rafiq, Jorge Melegati, Eduardo Guerra, Kai-Kristian
+Kemell, Mika Saari, Zheying Zhang, Huy Le, Tho Quan, and Pekka Abrahamsson.
+2023. Generative Artificial Intelligence for Software Engineering – A Research
+Agenda. CoRR abs/2310.18648 (2023). https://doi.org/10.48550/ARXIV.2310.18648
+arXiv:2310.18648
+[33] Jakob Nielsen and Thomas K. Landauer. 1993. A Mathematical Model of the
+Finding of Usability Problems. In Proceedings of the INTERCHI ’93Conference
+on Human Factors in Computing Systems. ACM, 206–213. https://doi.org/10.
+1145/169059.169166
+[34] OpenAI. 2024. Prompt Engineering Guide. https://platform.openai.com/docs/
+guides/prompt-engineering. Accessed: 2025-07-03.
+[35] Eduardo Gouveia Pinheiro, Larissa Albano Lopes, Tayana Uchôa Conte, and Lu-
+ciana Aparecida Martinez Zaina. 2018. The contribution of non-technical stake-
+holders on the specification of UX requirements: an experimental study using
+the proto-persona technique. In Proceedings of the XXXII Brazilian Symposium
+on Software Engineering. 92–101.
+[36] Wilson Pádua. 2010. Measuring Complexity, Effectiveness and Efficiency in
+Software Course Projects. In Proceedings of the 32nd ACM/IEEE International
+Conference on Software Engineering - Volume 1 (ICSE ’10). ACM, 473–482.
+https://doi.org/10.1145/1806799.1806878
+[37] Paul Ralph, Nauman bin Ali, Sebastian Baltes, Domenico Bianculli, Jessica Diaz,
+Yvonne Dittrich, Neil Ernst, Michael Felderer, Robert Feldt, Antonio Filieri,
+Breno Bernard Nicolau de França, Carlo Alberto Furia, Greg Gay, Nicolas Gold,
+Daniel Graziotin, Pinjia He, Rashina Hoda, Natalia Juristo, Barbara Kitchen-
+ham, Valentina Lenarduzzi, Jorge Martínez, Jorge Melegati, Daniel Mendez,
+Tim Menzies, Jefferson Molleri, Dietmar Pfahl, Romain Robbes, Daniel Russo,
+Nyyti Saarimäki, Federica Sarro, Davide Taibi, Janet Siegmund, Diomidis Spinel-
+lis, Miroslaw Staron, Klaas Stol, Margaret-Anne Storey, Davide Taibi, Damian
+Tamburri, Marco Torchiano, Christoph Treude, Burak Turhan, Xiaofeng Wang,
+and Sira Vegas. 2020. Empirical Standards for Software Engineering Research.
+arXiv:2010.03525 [cs.SE] https://arxiv.org/abs/2010.03525
+[38] John Roberts, Max Baker, and Jane Andrew. 2024. Artificial Intelligence and
+Qualitative Research: The Promise and Perils of Large Language Model (LLM)
+’Assistance’.Critical Perspectives on Accounting 99 (2024), 102722. https://doi.
+org/10.1016/j.cpa.2024.102722
+
+--- Page 12 ---
+SBES 2025, October, 2025, PE Ayach et al.
+[39] Per Runeson and Martin Höst. 2009. Guidelines for conducting and reporting
+case study research in software engineering. Empirical software engineering 14
+(2009), 131–164.
+[40] Daniel Russo. 2024. Navigating the complexity of generative ai adoption
+in software engineering. ACM Transactions on Software Engineering and
+Methodology 33, 5 (2024), 1–50.
+[41] Joni Salminen, Kathleen Wenyun Guan, Soon-Gyo Jung, and Bernard Jansen.
+2022. Use cases for design personas: A systematic review and new frontiers.
+In Proceedings of the 2022 CHI Conference on Human Factors in Computing
+Systems. 1–21.
+[42] Benjamin Saunders, Julius Sim, Tom Kingstone, Shula Baker, Jackie Waterfield,
+Bernadette Bartlam, Heather Burroughs, and Clare Jinks. 2018. Saturation in qual-
+itative research: exploring its conceptualization and operationalization. Quality
+& quantity 52 (2018), 1893–1907.
+[43] Jaakko Sauvola, Sasu Tarkoma, Mika Klemettinen, Jukka Riekki, and David
+Doermann. 2024. Future of software development with generative AI.Automated
+Software Engineering 31, 1 (2024), 26.
+[44] Gabriel Viana Teixeira and Luciana A. M. Zaina. 2022. Using Lean Personas
+to the Description of UX-related Requirements: A Study with Software Startup
+Professionals. In Proceedings of the 24th International Conference on Enterprise
+Information Systems (ICEIS), Volume 2. SciTePress.
+[45] Stefan Trieflinger, Dominic Lang, Selina Spies, and Jürgen Münch. 2023. The
+discovery effort worthiness index: How much product discovery should you
+do and how can this be integrated into delivery? Information and software
+technology 157 (2023), 107167.
+[46] Yi Wang, Chetan Arora, Xiao Liu, Thuong Hoang, Vasudha Malhotra, Ben Cheng,
+and John Grundy. 2025. Who uses personas in requirements engineering: The
+practitioners’ perspective. Information and Software Technology 178 (2025),
+107609. https://doi.org/10.1016/j.infsof.2024.107609
+[47] Jules White, Quchen Fu, Sam Hays, Michael Sandborn, Carlos Olea, Henry Gilbert,
+Ashraf Elnashar, Jesse Spencer-Smith, and Douglas C Schmidt. 2023. A prompt
+pattern catalog to enhance prompt engineering with chatgpt. arXiv preprint
+arXiv:2302.11382 (2023).
+[48] Lixiang Yan, Vanessa Echeverria, Gloria Milena Fernandez-Nieto, Yueqiao
+Jin, Zachari Swiecki, Linxuan Zhao, Dragan Gašević, and Roberto Martinez-
+Maldonado. 2024. Human-AI Collaboration in Thematic Analysis Using Chat-
+GPT: A User Study and Design Recommendations. In Extended Abstracts of
+the CHI Conference on Human Factors in Computing Systems. 1–7. https:
+//doi.org/10.1145/3613905.3650732
+[49] Xishuo Zhang, Lin Liu, Yi Wang, Xiao Liu, Hailong Wang, Chetan Arora, Haichao
+Liu, Weijia Wang, and Thuong Hoang. 2024. Auto-Generated Personas: Enhanc-
+ing User-centered Design Practices among University Students. In Extended
+Abstracts of the CHI Conference on Human Factors in Computing Systems. 1–
+7.
+[50] X. Zhang, L. Liu, Y. Wang, X. Liu, H. Wang, A. Ren, and C. Arora. 2023. Per-
+sonaGen: A tool for generating personas from user feedback. In 2023 IEEE
+31st International Requirements Engineering Conference (RE). 353–354. https:
+//doi.org/10.1109/RE57278.2023.00048
+[51] Xishuo Zhang, Lin Liu, Yi Wang, Xiao Liu, Hailong Wang, Anqi Ren, and Chetan
+Arora. 2023. PersonaGen: A Tool for Generating Personas from User Feedback. In
+2023 IEEE 31st International Requirements Engineering Conference (RE). IEEE,
+353–354.
+[52] Yinkun Zhu, Qiwen Liu, and Li Zhao. 2025. Exploring the impact of generative
+artificial intelligence on students’ learning outcomes: a meta-analysis.Education
+and Information Technologies (2025). https://doi.org/10.1007/s10639-025-13420-
+z
+
+
+--- END OF Generating Proto-Personas through Prompt Engineering.pdf ---
+
+
+
+--- START OF LessonsLearnedfromPersonaUsageinREPracticecamera-ready_watermark.pdf ---
+
+
+--- Page 1 ---
+Lessons Learned from Persona Usage in
+Requirements Engineering Practice
+Devi Karolita
+Department Informatics Engineering,
+Faculty of Engineering, Palangka Raya University
+Palangka Raya, Indonesia
+devikarolita@it.upr.ac.id
+John C. Grundy
+Department of Software Systems and Cybersecurity
+Faculty of IT, Monash University
+Melbourne, Australia
+john.grundy@monash.edu
+Tanjila Kanij
+School of Science, Computing and Engineering Technologies
+Swinburne University of Technology
+Melbourne, Australia
+tkanij@swin.edu.au
+Jennifer McIntosh
+Melbourne School of Population and Global Health
+University of Melbourne
+Melbourne, Australia
+jennifer.mcintosh@unimelb.edu.au
+Humphrey O. Obie
+Telstra Health
+Melbourne, Australia
+humphreyobie@gmail.com
+Abstract—Personas, as a tool for characterising end-users,
+are widely utilised in requirements engineering (RE), primarily
+to enhance the understanding of end-users and their needs.
+However, the efficacy of persona usage in RE practice remains
+inadequately explored. To bridge this gap, we conducted an
+interview-based study with 22 international RE experts. These
+experts shared their experiences in utilising personas for RE-
+related tasks. Through thematic analysis of the collected insights,
+we propose recommendations for the effective creation and
+integration of personas in RE tasks. Our suggestions for efficient
+persona usage in RE emphasise the necessity of direct human
+interaction throughout persona development, while also con-
+sidering project constraints. We recommend creating personas
+that reflect the needs and preferences of persona consumers
+regarding the information included and the presentation style.
+Additionally, fostering organisational awareness of the benefits
+of personas in understanding targeted end-users is crucial.
+Lastly, we highlight the importance of the interpersonal skills
+required by requirements engineers to support the successful
+incorporation of personas in RE.
+Index Terms—personas, requirements engineering, interviews,
+recommendations
+I. I NTRODUCTION
+Requirements engineering (RE) is a crucial part of the
+software development process [1]. It involves understanding
+and specifying the services required from software, as well as
+defining any constraints on its operation and evolution. RE-
+related tasks encompass discovering, defining, and validating
+end-users’ requirements. A significant challenge in RE is
+the tendency of requirements engineers to project their own
+viewpoints onto a system, rather than focusing on the needs
+of its intended users [2], [3]. This poses a considerable risk
+to software development, underscoring the need for a deep
+understanding of end-users and their key requirements to
+inform software solutions.
+Regular access to representative end-users and clear com-
+munication with them can pose challenges during interactions
+between requirements engineers and the end-users [3]–[6].
+These challenges can impact the outcomes of RE-related tasks
+and may lead to reluctance from targeted users, ultimately
+resulting in dissatisfaction with the final product. The creation
+and use of personas, serving as representative archetypes of
+actual users, can partially address these issues [7]–[9].
+Personas are valuable in requirements elicitation and anal-
+ysis activities, providing insights into end-users’ key require-
+ments by identifying the beneficiaries of proposed products
+and articulating their perspectives [10]–[13]. They are effective
+in identifying user requirements [14], uncovering previously
+unidentified requirements [15]–[17], detecting potential re-
+quirements issues [15], and resolving conflicts among devel-
+opers [16].
+Despite their potential benefits, there is limited research on
+the actual use of personas in real-world settings during RE-
+related activities [11], [13], [18]. Our study aims to investigate
+the incorporation of personas in requirements elicitation tasks,
+with a particular focus on understanding end-users and their
+needs. We conducted an in-depth interview study with RE
+experts who have employed and studied personas to address
+real-world challenges. The study provided insights into RE
+practice perspectives, the persona crafting process in practical
+settings (including creation, review, and refinement), and the
+role of personas in comprehending end-users and their needs.
+
+
+--- Page 2 ---
+These insights informed the formulation of best practices for
+the actual application, benefiting both RE researchers and
+practitioners in effectively leveraging personas.
+The remainder of this paper is structured as follows. In
+Section II, we detail the demographics of our participants and
+describe our research methods. Section III explores how the
+RE community perceives personas within RE, while Section
+IV examines the practical application of personas in RE. The
+crafting of personas in practice is discussed in Section V.
+Section VI delves into how RE experts utilise personas in
+RE-related tasks and shares insights gained from this practical
+application. Recommendations for effective persona usage in
+RE, derived from these insights, are presented in Section VII.
+Section IX offers a summary of research papers related to our
+study. Our study’s limitations are summarised in Section VIII.
+Finally, the paper concludes with Section X.
+II. M ETHODOLOGY
+A. Participants
+A total of 22 RE experts from five different countries
+(Australia, Canada, Indonesia, Sri Lanka, and the USA) were
+interviewed for this study. The interviewees hold various
+current roles, such as RE Researcher, Software Engineers,
+Product Designer, UX Designer, UX Researcher, and Product
+Manager. Most of the experts had less than 10 years of industry
+experience. Among the participants, the majority employed
+agile software development methodologies. Table I shows
+participant details. In order to respect their confidentiality, we
+refer to our participants by numbers P1 to P22. We recruited
+participants based on personal networks, advertisements to
+social media, and referrals by other participants/personal net-
+works. We selected a range of participants from very ex-
+perienced requirements engineers to those who mainly use
+requirements personas vs. create them. We did not attempt to
+achieve participant saturation in terms of location, experience,
+use of personas in RE, domain of expertise, though did recruit
+more than one participant in most of these dimensions.
+B. Data collection and analysis
+We conducted one-to-one semi-structured interviews with
+RE experts, with ethical approval from Monash University
+Human Research Ethics Committee (Approval #35897) to
+ensure compliance with ethical research practices. Participants
+were recruited through a variety of methods, including social
+media advertising on platforms such as Twitter and LinkedIn,
+as well as through direct outreach within the investigators’
+personal and professional networks
+The interviews were conducted to understand how RE
+experts craft and use personas to gain a better understanding
+of end-users and their requirements. These broader aims were
+distilled into a set of key research questions, guiding our
+discussions with the experts to elicit insights into the crafting
+and usage of personas, as expressed in their own words.
+Before the interview, participants were asked to complete a
+pre-interview questionnaire to gather demographic informa-
+tion1. All participants were presented with the same set of
+questions2. Through the interviews we aimed to answer the
+following key research questions:
+RQ1. How does the RE community perceive personas for
+RE? We want to explore the perceived value and benefits of
+personas in RE-related activities within the RE community.
+RQ2. In what ways do RE experts use personas in require-
+ments elicitation tasks? We aim to uncover how RE experts
+leverage personas to gain insights into their end-users and
+different aspects of their requirements.
+RQ3. How are personas crafted within a practical setting
+for RE? We ask about the processes and methods employed
+by diverse RE experts to create, review, and refine personas.
+RQ4. How can persona usage for RE in practice be im-
+proved? We aim to identify any expert recommendations for
+requirements engineers to more effectively use personas in
+their RE-related tasks.
+To analyse the interview data, we utilised a commercial
+transcription service for transcribing the recorded interviews,
+subsequently organising them using NVivo. Our approach
+commenced with a reflexive thematic analysis [19], beginning
+by familiarising ourselves with the data through active lis-
+tening to the recordings prior to transcription. This step was
+crucial in recalling interviewees’ mannerisms, thereby aiding
+our understanding of the areas they considered important. The
+ensuing stage involved coding the data to capture significant
+elements. We applied both semantic and latent coding during
+this phase, aiming to uncover not only the explicit content
+but also to interpret the underlying assumptions beneath these
+surface meanings. For instance, the phrase “So keep it simple,
+keep it very concise” was semantically coded as “persona
+should be concise” , while the statement “I mean, yeah, it
+makes sense to keep my bias in check. But my question would
+be, what will be the impact of not doing that? Why do we
+want to keep my bias out of it?” was latently coded as “bias
+is not harmful” .
+The process then moved to generating themes by amalga-
+mating similar codes. This was followed by the meticulous
+task of reviewing and refining these themes. To further deepen
+our analysis, we created theme levels, grouping similar codes
+into sub-themes and then assembling these into overarching
+themes. For example, codes like “never make assumptions”
+and “stick to the data to minimise bias” were grouped into
+the sub-theme “ways to deal with bias or assumptions” , which
+in turn formed part of the larger theme “bias and assumptions
+in persona incorporation” . We visually organised our themes
+using a thematic map 3. The final phase involved producing
+the report and verifying whether our analysis addressed our
+research questions. We conducted an inductive analysis across
+our generated themes, aiming to draw conclusions by being
+as reflective as possible towards our data and remaining free
+from any preconceived theory or conceptual framework.
+1https://doi.org/10.5281/zenodo.10937846
+2https://zenodo.org/records/10485758
+3https://zenodo.org/records/10508044
+
+
+--- Page 3 ---
+ID Current Role Location
+Year of
+Experience
+in Industry
+Method
+RE Experience
+Domain(s)
+Persona usage experience
+Years
+Persona
+Usage
+Frequency
+Craft
+persona
+Incorporate
+Personas in
+RE Tasks
+Software
+dev. Other
+P1 UX Designer Canada 1 - 4 Structured, Agile 1 - 4 Weekly Government Services Yes Yes Yes N/A
+P2 Company Owner Australia > 15 N/A 1 - 4 Rarely N/A Yes Yes Yes N/A
+P3 Product Manager Australia 5 - 10 Agile 1 - 4 Daily Property Yes Yes Yes N/A
+P4 Research Fellow Australia 1 - 4 Co-Design 1 - 4 Monthly Health Yes No No N/A
+P5 Senior Engineer Australia 5 - 10 Agile 1 - 4 Monthly Human Resources, FinTech No Yes Yes N/A
+P6 Project Manager Australia 1 - 4 Structured, Agile 1 - 4 Monthly Legal No Yes No N/A
+P7 Senior UX Designer Canada > 15 Agile
+11 -
+15 Daily Energy Yes Yes Yes N/A
+P8 UX Researcher Sri Lanka 5 - 10 N/A 1 - 4 Daily Health Yes Yes Yes N/A
+P9 Owner Canada > 15 Structured
+11 -
+15 Yearly Cyber-physical systems No No No Concept
+P10 PhD Researcher Australia 1 - 4 Agile 1 - 4 Daily Health, Education, Government Services Yes Yes Yes N/A
+P11
+Business Systems
+Analyst Canada 5 - 10 Agile 5 - 10 Weekly Telecommunication No Yes No N/A
+P12 Senior UX Researcher Canada 5 - 10 Agile < 1 Yearly Legal Yes No No N/A
+P13 Research Assistant Australia 1 - 4 Structured 1 - 4 Monthly Health Yes No Yes N/A
+P14 Research Engineer Australia 1 - 4 Structured, Agile 1 - 4 Weekly Finance, Business Services, Health Yes No No N/A
+P15 Front-end Developer Australia 1 - 4 Agile 1 - 4 Monthly Health Yes Yes No N/A
+P16 Digital UX Specialist Indonesia 1 - 4 Structured, Agile 1 - 4 Weekly
+Food and Beverage, Logistic, FinTech,
+E-Commerce Yes No Yes N/A
+P17 Product Designer Sri Lanka 5 - 10 Agile 1 - 4 Weekly Education, Government Services Yes Yes No N/A
+P18 Product Manager US 5 - 10 Structured, Agile 1 - 4 Daily Field Service Yes No No N/A
+P19 Product Designer Indonesia 1 - 4 Agile 1 - 4 Daily Logistic No Yes No N/A
+P20
+Software Company
+Owner Indonesia 5 - 10 Structured, Agile 1 - 4 Yearly Government Services Yes No Yes N/A
+P21 UX Researcher Indonesia 1 - 4 Structured, Agile 1 - 4 Yearly Government Services No Yes Yes N/A
+P22 UX Researcher Australia 11 - 15 Structured, Agile 5 - 10 Monthly Education, Learning Management System Yes No No Audience
+TABLE I
+SOME KEY DETAILS OF OUR INTERVIEW PARTICIPANTS
+III. RQ1 – W HAT IS AN RE PERSONA ?
+We asked our participants about their perspectives on per-
+sonas as a concept. Nine participants defined personas as
+holistic user characterisations that include not just end-users’
+demographics but also their personal stories (P2, P9, P13, P14,
+P15, P16, P17, P20, P21). As P14 explained, “My definition
+of persona, for myself, is like the story of the user, which we
+can use to further analyse and generate requirements. ”
+Six participants (P1, P9, P13, P20, P21, P22) expressed
+that personas should represent the human beneficiaries of the
+proposed software, hence it is essential to incorporate a
+richness of human traits into personas that goes beyond
+mere formulaic representations. P1 stated, “Persona is not
+about preferences. Persona is that underneath layer of hu-
+man needs. ” Well-rounded personas thus have the capacity
+to convey authenticity and foster believability , which two
+participants (P9, P22) said is subsequently beneficial for re-
+quirements engineers and other stakeholders in understanding
+end-users. P22 highlighted this, stating, “Having richness in
+personas helps them [clients] interpret and better understand
+the information that I have presented. ”
+Moreover, eight participants (P2, P3, P5, P8, P15, P16,
+P18, P19) said that personas should go beyond mere user
+representation; they should serve as valuable reminders that
+consistently prompt requirements engineers to consider the
+individuals for whom they are developing the software. This
+practice prevents their over-reliance on assumptions about the
+needs of end-users. P2 echoed this sentiment by stating, “If we
+do not have this lighthouse that is actually guiding us towards
+who we actually serve, chances are that we will work towards
+solving what we think is important for us personally, instead of
+what is important for the customers, the users that we design
+products and services for. ”
+Four participants said that it is essential to acknowledge
+that personas are research-driven products (P1, P3, P7, P10).
+Conducting proper stakeholder-related research is fundamen-
+tal to creating well-rounded personas . They said that it is
+also important to keep in mind that the research itself is a
+continuous process of discovery to gather more information
+about the end-users. P1 emphasised this, stating, “It [persona]
+is a product of research. Without research, how would you
+even create personas that accurately reflect your user group’s
+needs, wants, and pain points, right?”
+Furthermore, four participants (P1, P3, P7, P10) stated
+that it is important to acknowledge that personas are not
+standalone tools . They serve as a starting point that leads
+requirements engineers to gain a better understanding of end-
+users, rather than being the sole tool for understanding them.
+P7 emphasised, “The persona itself will help you initiate the
+conversation, but you really need to complement it with other
+techniques. ”
+IV. RQ2 – H OW DO REQUIREMENTS ENGINEERS USE
+PERSONAS ?
+We asked participants how they use personas in their
+projects, specifically around eliciting end-users’ requirements.
+
+
+--- Page 4 ---
+Based on our analysis, we discovered several benefits of
+incorporating personas into requirements elicitation activities.
+1) A proper user representation: Our participants said that
+personas can be a powerful method for representing users
+for four key reasons that we identified from our interviews.
+Firstly, three participants claimed that a persona is able to
+portray human characteristics with all of their complexity
+(P10, P13, P22). P13 expressed, ”...and it [persona] also
+imitates different personalities when you use them. ”. Secondly,
+a persona can provide a concise formalisation of human
+characteristics (P22) where the persona is able ” ... to convey
+this information [resulting from user research] in a concise
+way, in an easy to understand way to the people that consume
+the research”. Thirdly, four participants (P4, P10, P13, P22)
+said that personas are capable of representing a diverse
+group of end-users , as noted by P10, ”...and especially,
+different people, or groups of people, they have different
+challenges depends on their experience, their characteristics. ”.
+Lastly, personas offer anonymity to the end-users (P5), ”
+...they [persona creators] collect the requests from the end-
+users, the actual clients, sometimes they, you know, need to
+kind of like have some anonymous level. ” .
+2) Conveys user needs and expectations: In addition to
+the portrayal of human characteristics, personas can also be
+helpful in communicating end-user needs and expectations.
+Ten participants (P2, P4, P6, P11, P13, P18, P19, P20, P21,
+P22) said that one of the strengths of a persona lies in its
+ability to articulate the attributes of end-users , especially
+their needs and expectations. As highlighted by P18 “... but we
+have to use them [personas] to convey like, here’s what this
+person wants, here’s their desires, and it helps keep people
+honest, or trying to make sure we’re building the right thing. ”
+Our analysis suggests that personas not only depict end-users
+needs and expectations but also help requirements engineers to
+identify potential gaps in requirements (P18), “As we walked
+through the flow, and then tried to figure out: ’Where are the
+holes we missed?’. And sometimes that’s just as simple as like
+missing a requirement, or maybe missing an outcome that we
+didn’t think of. ”
+3) Support the discovery of potential beneficiaries: In the
+course of our analysis, it became evident that personas play
+a pivotal role in identifying potential end-users for the
+proposed software (P5, P11, P15, P18). As highlighted by P11,
+“I think it [persona] basically would help us to identify the
+user groups that will be using a product. That’s why I’m using
+personas. ”Furthermore, P18 argued that personas can also be
+used during software development to facilitate the discovery
+of previously unidentified end-user groups , ”... so here’s
+the new type of user we’re going after, here’s what they need,
+here’s their challenges, and then that helps set the stage for
+the future development we did. ” Importantly, P15 noted that
+personas can be used to effectively introduce the identified
+end-user groups to other project stakeholders: ”Later, for a
+meeting with client, we will propose our persona to see this
+is a typical type of users, ...because sometimes clients are not
+sure what kind of users they want. ”
+4) A communication tool: Six participants (P1, P5, P7, P15,
+P16, P22) highlighted another benefit of personas - that they
+can serve as an effective communication tool among many
+of our participants’ software development teams, facilitating
+a shared understanding of who the end-users are and their
+needs. Furthermore, it was noted that personas can also serve
+the purpose of convincing other stakeholders regarding the
+proposed software’s viability. P22 told us, “So having the
+persona is a lot more richness and helps them [other stake-
+holders] to interpret and better understand the information
+that I have presented. And yes, I think it opens up a much
+better conversation. ”
+5) Maintain project focus: Eight participants (P2, P3, P5,
+P8, P15, P16, P18, P19) noted a final key strength of personas
+was their capacity to heighten the project team’s awareness of
+their end-users. P18 articulated, “... it [persona] helps keep
+people honest, or trying to make sure we’re building the right
+thing. ”
+V. RQ3 – H OW ARE RE PERSONAS CRAFTED ?
+We asked our participants to tell us how they create RE
+personas, how they capture different human aspects, and how
+they review and refine these RE personas.
+A. Persona creation
+1) Phases to creation: We identified four phases commonly
+used by RE experts in creating personas for RE: (1) pre-
+construction activity; (2) data collection; (3) data synthesis
+and analysis; and (4) persona drafting.
+Phase 1 - Pre-construction activity: Three participants
+(P4, P11, P14) mentioned conducting preliminary activities
+before data collection. We discerned two primary reasons for
+this. Firstly, it enables them to acquire prior knowledge about
+the intended end-users, which is particularly valuable when
+these users come from diverse backgrounds. Such knowledge
+facilitates smoother interactions during direct engagement with
+end-users in the data collection phase. Furthermore, it assists
+requirements engineers in selecting appropriate participants for
+data collection. Secondly, participants undertake preliminary
+activities to establish initial assumptions about the target
+end-users. These assumptions are instrumental in shaping data
+collection strategies, including formulating interview questions
+and creating preliminary personas. These initial personas
+are crucial for requirements engineers in developing proto-
+personas – preliminary versions based on initial assumptions.
+The creation of proto-personas typically involves conducting
+literature reviews or analysing user feedback on similar
+existing solutions. P14 stated, ”Sometimes we will use that
+[user review analysis] to further interview the candidates. ”
+Phase 2 - Data collection: This phase focuses on gathering
+data about the represented individuals. Our interview analysis
+revealed that data about these individuals can be sourced
+directly from them (as noted by 11 participants: P1, P4, P6,
+P8, P10, P11, P13, P14, P15, P17, P22), or from alternative
+resources (as mentioned by eight participants: P5, P6, P7,
+P10, P14, P16, P20, P21). Common approaches for directly
+
+
+--- Page 5 ---
+collecting data include user interviews, group discussions,
+observations, workshops, and surveys, tapping various groups
+such as targeted end-users, project owners, and experts. P11
+stated “There were instances where we talked to the client
+[project owner] then get the requirements from them and see
+what their expectation is. ”
+The rationale behind direct data collection is that it enables
+requirements engineers to develop a deeper understanding
+of their users . This understanding is crucial for validat-
+ing initial assumptions about end-users and reducing bias.
+However, it’s important to note that direct involvement with
+represented individuals can be a time-intensive process, and
+not every project can afford this due to time constraints (P22).
+Therefore, carefully selecting targeted user groups is essential.
+P1 emphasised, “Recruitment is always a challenge. And I
+think if that’s the case, I always try to think the the participants
+you have. If they’re not representing your target group, how
+are they different? You know, the key differences that could
+break the deal. ”
+Alternative sources for data collection identified by par-
+ticipants include relevant literature, data analytics tools (e.g.,
+Bandel, Hotjar, Google Analytics), user reviews, social media
+posts, news articles, or existing company data. These alter-
+native resources can act as primary sources when time is
+limited (P14), or complement data collected directly from
+users (P16). P14 explained, “If we don’t have a large budget
+to interview people, there are some resources on the internet
+that we can use to analyse the behaviour of the user. Then
+from that, we are doing some data analysis, when we (are)
+collecting the reviews and then building on the character of the
+product. ”Additionally, P5 noted, “Also the news, like what’s
+happening in a big country. They definitely have certain culture
+happening there. How do they use technology in there?”
+However, P7 warned of the limitations of these resources,
+such as not providing all necessary data for a comprehen-
+sive understanding of end-users. Additionally, confidentiality
+issues may prevent data providers from sharing essential
+information: “The hardest part because sometimes they [data
+providers] either don’t have that information, or they don’t
+want to say share it out. ”
+Phase 3 - Data synthesis & analysis: In this phase, require-
+ments engineers engage in the analysis and synthesis of the
+collected data, with a focus on identifying emerging patterns
+in end-users’ demographics, motivations, goals, concerns, and
+other pertinent human characteristics (as identified by P1,
+P5, P7, P10, P11, P13, P17, P19, P22). This process entails
+grouping human traits based on similarities and discerning
+potential end-user groups from the synthesis outcomes. If
+necessary, requirements engineers then select specific user
+groups to target . P5 described their method for identifying
+similarities and making strategic decisions, stating, “When we
+start getting those similarities, we try to match and see which
+one we can adopt, or we can facilitate with a new feature.
+And then we just make a decision. ”
+Stage 4 - Persona drafting: Upon identifying the end-
+user groups and their characteristics, nine participants (P3, P5,
+P7, P8, P9, P11, P16, P17, P22) indicated that requirements
+engineers proceed to draft main persona(s) . These personas
+are also known by various terms such as primary personas,
+generic personas, and proto-personas. Main personas typically
+serve as simplified representations of the primary end-user
+groups. P17 observed, “I usually start by creating one main
+persona as a representation of most of the user groups. ”
+To pinpoint the primary end-user groups, our analysis
+suggests that focusing on recurring characteristics is crucial.
+These are traits frequently observed among the end-users. P5
+elaborated, ”When we usually find that there is an interesting
+group of users that potentially can use this and it just keeps
+popping up there, that’s definitely something that we can target
+or we can help with. ” This focus on primary end-user groups
+in the industry is due to the labour-intensive nature of creating
+personas for every identified user group (P5, P17, P18).
+If necessary, requirements engineers can later expand on
+these main personas (P3, P5, P17, P22). The persona creation
+process, as an ongoing activity, allows for the development of
+main personas when new end-user groups or unique character-
+istics emerge, or when specific features need to be introduced.
+P5 explained, “Sometimes we identify new traits to the market
+and we need to prop them up. Then we figure out how do we
+fit in that new idea for our existing users? That’s when we
+found that this is actually a group of users of persona. So we
+create a subset of that persona. ”
+2) Number of personas created: A few of our participants
+(P1, P4) highlighted that there is no specific guideline regard-
+ing the number of personas to develop or use in a project.
+P4 remarked, “I don’t think that is any magical number. ”
+However, most participants typically incorporate between two
+to five personas per project (P1, P3, P6, P11, P14, P15, P17,
+P18, P19, P20, P21, P22), with P18 sharing, “I’ve never done
+more than four personas for a given project. And if I had my
+way, I would probably keep it around two. ”
+We explored the reasoning behind practitioners’ decisions
+on the number of personas in their projects. Our analysis
+indicates that the choice depends on two main factors: (1)
+the population of end-users; and (2) the project’s constraints.
+A larger and more diverse population requires a greater
+number of personas compared to a smaller, more homogeneous
+group (P1, P2, P4, P5, P8, P11, P13, P14, P15, P16, P17, P18,
+P20, P21, P22). This ensures a well-rounded representation
+of different user segments. P8 emphasised, “So out of the
+stakeholders, we can ascertain who are actively involved in
+the workflow. And based on that, we can determine the number
+of personas that we should create. ”
+Furthermore, our participants consider project constraints
+like time, cost, and scope when deciding on the number of
+personas (P2, P5, P10, P15). P15 pointed out that the ’scale
+and scope’ of the project significantly influence this decision.
+Larger projects, which often have a wide range of users and
+features, typically require more personas to accurately reflect
+the diversity of users and the variety of solutions offered. P2
+added, “In many cases, it depends on the on the product that
+you’re working on. For instance, in a startup with a simple
+
+
+--- Page 11 ---
+this integrated framework, personas are pivotal in gaining a
+deeper understanding of end-users and their requirements in
+the software development process.
+In RE, personas have been predominantly used in require-
+ments elicitation and analysis activities, especially to help
+requirements engineers understand end-users [13], [35], [45],
+[46] and their needs [17], [28], [47], [48]. Personas can also
+be used to promote greater empathy towards end-users [16],
+[49]. Utilising personas can help requirements engineers share
+a common understanding of their software end-users [50], so
+that even if disagreements emerge among the team, personas
+enable the requirements engineers to have a unified vision
+about who their end-users are [33].
+As personas aim to represent different archetypes repre-
+senting software end-users, a wide range of human aspects
+should be captured in the personas [13], [20]. Currently though
+there is no universal standard for determining the specific
+human aspects that should be portrayed in personas. Several
+studies provide guidelines for the inclusion of human aspects
+in personas; for example, the GenderMag method incorporates
+five human facets linked to gender differences [51], [52].
+Similarly, studies focused on specific age groups, such as
+children [53] and older adults [54], offer recommendations
+for persona attributes, and another study suggests five persona
+attributes to assist designers in understanding the range of
+potential users’ digital comfort [55].
+Given personas help requirements engineers to understand
+end-users and their needs [13], personas have to be able
+to effectively “deliver” the stories of represented individuals
+to persona consumers (i.e., those who use personas in their
+tasks). Persona presentation style and the skills of persona con-
+sumers contribute to persona usage [56]. Empathy of persona
+consumers towards their personas has also been investigated
+[42], [43]. Salminen et al. investigated the correlation between
+persona consumers’ experience to persona incorporation (i.e.,
+willingness to use, empathy, likability, clarity, completeness)
+[38]. Matthews et al. [57] explored perspectives of designers
+and user experience professionals regarding use of personas
+and identified four key problems with personas: too abstract,
+too impersonal, potentially misleading, and can be distracting.
+Personas have been shown to be useful for RE-related
+activities in a number of predominantly academic-based stud-
+ies. However, to-date, few studies have reported on usage of
+personas for RE-related tasks in industry practice [?], [?], [11],
+[13].
+A study by Wang et al. [40] involves empirical research on
+the use of personas in RE practice. Their study investigates the
+correlation between the scale of the company or project and
+the effectiveness of persona usage in RE tasks, including the
+methods commonly used to create personas, and the challenges
+associated with their use in RE. However, the study did not
+delve deeply into strategies for effectively creating personas
+within the constraints of the real world, nor did it explore how
+to overcome the challenges associated with persona usage in
+RE. Therefore, our research aims to fill this gap by examining
+how RE experts perceive and implement personas in their RE
+practices, and how these processes can be improved.
+X. S UMMARY
+Personas are instrumental in RE-related tasks, significantly
+aiding the understanding of end-users and their requirements.
+While traditionally focused on representing end-users, it is
+equally crucial to account for the preferences of persona
+consumers. We interviewed 22 RE experts from five countries,
+harnessing their insights from applying personas in various
+real-world scenarios. These experts brought valuable perspec-
+tives to the study. Their contributions have led to practical
+recommendations for integrating personas more effectively
+into RE tasks. These include fostering direct human interac-
+tion throughout persona development, while balancing project
+constraints. We advise creating personas that cater to the
+preferences and requirements of both end-users and persona
+consumers. It is also important to ensure organisational aware-
+ness of the benefits of personas, enhancing comprehension
+of targeted end-users. Additionally, our findings highlight the
+need for requirements engineers to develop strong interper-
+sonal skills to better support the integration of personas in RE.
+These recommendations, drawn from real-world applications
+by diverse experts, offer valuable guidance for both researchers
+and practitioners in the field of RE.
+ACKNOWLEDGEMENTS
+Karolita is supported by Australia Awards Scholarship and
+Monash Departmental Top-Up Scholarship for her Ph.D. study
+at Monash University, Australia.
+Grundy and Kanij are supported by the Australian Research
+Council (ARC) Laureate Fellowship project FL190100035.
+McIntosh is funded by a National Health and Medical Re-
+search Council (NHMRC) Synergy Grant (APP2010268) and
+NHMRC Participation in Cancer Screening Programs Grant
+(APP2014703).
+REFERENCES
+[1] I. Sommerville, Software Engineering, Global Edition , 2016.
+[2] T. A. John Pruitt, The Persona Lifecycle: Keeping People in Mind
+Throughout Product Design, 1st ed., ser. The Morgan Kaufmann series
+in interactive technologies. San Francisco: Elsevier Science, 2010.
+[3] H. Saiedian and R. Dale, “Requirements engineering: making the
+connection between the software developer and customer,” Information
+and software technology , vol. 42, no. 6, pp. 419–428, 2000.
+[4] M. K ¨apyaho and M. Kauppinen, “Agile requirements engineering with
+prototyping: A case study,” in 2015 IEEE 23rd International require-
+ments engineering conference (RE) . IEEE, 2015, pp. 334–343.
+[5] B. Ramesh, L. Cao, and R. Baskerville, “Agile requirements engineering
+practices and challenges: an empirical study,” Information Systems
+Journal, vol. 20, no. 5, pp. 449–480, 2010.
+[6] J. A. Khan, L. Liu, L. Wen, and R. Ali, “Crowd intelligence in require-
+ments engineering: Current status and future directions,” inRequirements
+Engineering: Foundation for Software Quality: 25th International Work-
+ing Conference, REFSQ 2019, Essen, Germany, March 18–21, 2019,
+Proceedings 25. Springer, 2019, pp. 245–261.
+[7] A. Cooper, The inmates are running the asylum , ser. Software-
+Ergonomie ’99, 1999.
+[8] A. Cooper, R. Reimann, and D. Cronin, About Face 3 : The Essentials
+of Interaction Design . Newark, UNITED STATES: Wiley, 2007.
+[9] C. Kolski and B. Warin, From Persona to Living Persona, Preliminary
+Data from a Pilot Study in HCI Education , ser. Int. Conf. Learning and
+Collaboration Technologies, 2018.
+
+
+--- Page 12 ---
+[10] R. L. Yussof, H. Abas, and T. N. S. T. Paris, “Persona design analysis
+of digital storybook for remedial students,” in Proceedings of the
+International Conference on Science, Technology and Social Sciences
+(ICSTSS) 2012. Springer, 2014, pp. 739–750.
+[11] L. Schneidewind, S. H ¨orold, C. Mayas, H. Kr ¨omker, S. Falke, and
+T. Pucklitsch, “How personas support requirements engineering,” in
+2012 First International Workshop on Usability and Accessibility Fo-
+cused Requirements Engineering (UsARE) . IEEE, 2012, pp. 1–5.
+[12] C. Mayas, S. H ¨orold, and H. Kr ¨omker, “Personas for requirements en-
+gineering: Opportunities and challenges,” in Usability-and Accessibility-
+Focused Requirements Engineering: First International Workshop, Us-
+ARE 2012, Held in Conjunction with ICSE 2012, Zurich, Switzerland,
+June 4, 2012 and Second International Workshop, UsARE 2014, Held
+in Conjunction with RE 2014, Karlskrona, Sweden, August 25, 2014,
+Revised Selected Papers 1 . Springer, 2016, pp. 34–46.
+[13] D. Karolita, J. McIntosh, T. Kanij, J. Grundy, and H. O. Obie, “Use
+of personas in requirements engineering: A systematic mapping study,”
+Information and Software Technology , vol. 162, p. 107264, 2023.
+[Online]. Available: https://www.sciencedirect.com/science/article/pii/
+S0950584923001180
+[14] S.-H. Ho and C. J. Lin, “The requirement analysis for developing the
+assisted living technology for the elderly,” in Int. Conf. Cognitive Cities,
+2019.
+[15] J. Cleland-Huang, A. Czauderna, and E. Keenan, “A persona-based
+approach for exploring architecturally significant requirements in agile
+projects,” in Int. Working Conf. on Requirements Engineering: Founda-
+tion for Software Quality . Springer, 2013.
+[16] C. LeRouge and J. Ma, “User profiles and personas in consumer health
+technologies,” in 2010 43rd Hawaii Int. Conf. on System Sciences, 2010.
+[17] W. W. Sim and P. Brouse, “Developing ontologies and persona to
+support and enhance requirements engineering activities – a case study,”
+Procedia computer science , vol. 44, 2015.
+[18] B. Ferreira, S. Barbosa, and T. Conte, “Eliciting requirements using
+personas and empathy map to enhance the user experience,” in 29th
+Brazilian Symposium on Software Engineering , 2015.
+[19] V . Braun and V . Clarke, “One size fits all? what counts as quality practice
+in (reflexive) thematic analysis?” Qualitative research in psychology ,
+vol. 18, no. 3, pp. 328–352, 2021.
+[20] D. Karolita., J. Grundy., T. Kanij., H. Obie., and J. McIntosh., “What’s
+in a persona? a preliminary taxonomy from persona use in requirements
+engineering,” in Proceedings of the 18th International Conference on
+Evaluation of Novel Approaches to Software Engineering - ENASE ,
+INSTICC. SciTePress, 2023, pp. 39–51.
+[21] A. Osterwalder, Business model generation : a handbook for visionaries,
+game changers, and challengers . Hoboken, N.J.: John Wiley & Sons,
+2010.
+[22] A. W. Ulwick, “Outcome-driven innovation®(odi): Jobs-to-be-done the-
+ory in practice,” Strategyn, LLC Whitepaper , 2017.
+[23] J. Hehn and F. Uebernickel, “The use of design thinking for requirements
+engineering: An ongoing case study in the field of innovative software-
+intensive systems,” in 2018 IEEE 26th International Requirements
+Engineering Conference (RE) , 2018, pp. 400–405.
+[24] M. Levy and I. Hadar, “Learning to empathize with users through
+design thinking in hybrid mode: Insights from two educational case
+studies,” Journal of Systems and Software , vol. 207, p. 111831, 2024.
+[Online]. Available: https://www.sciencedirect.com/science/article/pii/
+S0164121223002261
+[25] J. Walther, M. A. Brewer, N. W. Sochacka, and S. E. Miller,
+“Empathy and engineering formation,” Journal of Engineering
+Education, vol. 109, no. 1, pp. 11–33, 2020. [Online]. Available:
+https://onlinelibrary.wiley.com/doi/abs/10.1002/jee.20301
+[26] J. Hehn, D. Mendez, F. Uebernickel, W. Brenner, and M. Broy, “On in-
+tegrating design thinking for human-centered requirements engineering,”
+IEEE Software, vol. 37, no. 2, pp. 25–31, 2020.
+[27] G. Nunes Rodrigues, C. Joel Tavares, N. Watanabe, C. Alves, and R. Ali,
+“A persona-based modelling for contextual requirements,” in Require-
+ments Engineering: Foundation for Software Quality: 24th International
+Working Conference, REFSQ 2018, Utrecht, The Netherlands, March
+19-22, 2018, Proceedings 24 . Springer, 2018, pp. 352–368.
+[28] M. Levy, “Emotional requirements for well-being applications: The
+customer journey,” in 2020 IEEE first international workshop on re-
+quirements engineering for well-being, aging, and health (REWBAH) .
+IEEE, 2020, pp. 35–40.
+[29] N. Tu, Q. He, T. Zhang, H. Zhang, Y . Li, H. Xu, and Y . Xiang, “Com-
+bine qualitative and quantitative methods to create persona,” in 2010
+3rd International Conference on Information Management, Innovation
+Management and Industrial Engineering, vol. 3. IEEE, 2010, pp. 597–
+603.
+[30] J. Jansen, S.-G. Jung, J. Salminen, K. Guan, and L. Nielsen, “Strengths
+and weaknesses of persona creation methods: Guidelines and opportu-
+nities for digital innovations,” 01 2021.
+[31] B. J. Jansen, J. Soon-Gyo, L. Nielsen, K. W. Guan, and J. Salminen,
+“How to create personas: Three persona creation methodologies with
+implications for practical employment,” Pacific Asia Journal of the
+Association for Information Systems , vol. 14, no. 3, p. 1, 2022.
+[32] L. Nielsen, Personas - User Focused Design , 2nd ed., ser. Hu-
+man–Computer Interaction Series. Netherlands: Springer Nature, 2019.
+[33] P. Bj ¨orndal, M. J. Rissanen, and S. Murphy, “Lessons learned from using
+personas and scenarios for requirements specification of next-generation
+industrial robots,” in Design, User Experience, and Usability. Theory,
+Methods, Tools and Practice , ser. Lecture Notes in Computer Science,
+2011.
+[34] B. Ferreira, G. Santos, and T. Conte, “Identifying possible require-
+ments using personas,” in 19th International Conference on Enterprise
+Information Systems, ICEIS 2017, April 26, 2017 - April 29, 2017 ,
+ser. ICEIS 2017 - Proceedings of the 19th International Conference on
+Enterprise Information Systems, vol. 2. SciTePress, 2017, Conference
+Proceedings, pp. 64–75.
+[35] S. T. Acuna, J. W. Castro, and N. Juristo, “A hci technique for improving
+requirements elicitation,” Information and Software Technology, vol. 54,
+no. 12, 2012.
+[36] A. A. Lopez-Lorca, T. Miller, S. Pedell, A. Mendoza, A. Keirnan, and
+L. Sterling, “One size doesn’t fit all: diversifying” the user” using
+personas and emotional scenarios,” in 6th Int. Workshop on Social
+Software Engineering, 2014, Conf. Proceedings.
+[37] T. Matthews, T. Judge, and S. Whittaker, “How do designers and
+user experience professionals actually perceive and use personas?”
+in Proceedings of the SIGCHI Conference on Human Factors in
+Computing Systems , ser. CHI ’12. New York, NY , USA: Association
+for Computing Machinery, 2012, p. 1219–1228. [Online]. Available:
+https://doi.org/10.1145/2207676.2208573
+[38] J. Salminen, S. Jung, J. Santos, S. Chowdhury, and B. Jansen, “The
+effect of experience on persona perceptions,” in Extended Abstracts of
+the 2020 CHI Conference on Human Factors in Computing Systems ,
+ser. CHI EA ’20. New York, NY , USA: ACM, 2020, p. 1–9. [Online].
+Available: https://doi.org/10.1145/3334480.3382786
+[39] N. Marsden and M. Haag, “Stereotypes and politics: Reflections on
+personas,” in Proceedings of the 2016 CHI Conference on Human
+Factors in Computing Systems , ser. CHI ’16. New York, NY , USA:
+Association for Computing Machinery, 2016, p. 4017–4031. [Online].
+Available: https://doi.org/10.1145/2858036.2858151
+[40] Y . Wang, C. Arora, X. Liu, T. Hoang, V . Malhotra,
+B. Cheng, and J. Grundy, “Who uses personas in
+requirements engineering: The practitioners’ perspective,” 2024.
+[Online]. Available: https://www.proquest.com/working-papers/
+who-uses-personas-requirements-engineering/docview/2986605430/
+se-2
+[41] B. Penzenstadler, G. Haller, T. Schlosser, and G. Frenzel, “Soft skills
+required: A practical approach for empowering soft skills in the en-
+gineering world,” in 2009 Collaboration and Intercultural Issues on
+Requirements: Communication, Understanding and Softskills , 2009, pp.
+31–36.
+[42] A. Dahiya and J. Kumar, “How empathizing with persona helps in
+design thinking: An experimental study with novice designers,” in IADIS
+International Conference Interfaces and Human Computer Interaction ,
+07 2018, pp. 35–42.
+[43] ——, “Observations on design thinking in novice designers while em-
+pathizing with persona,” in Handbook of Research on Human-Computer
+Interfaces and New Modes of Interactivity, K. Blashki and P. Isa´ıas, Eds.
+IGI Global, 2019, pp. 21–39.
+[44] M. Levy, “Educating for empathy in software engineering
+course,” in REFSQ Workshops , 2018. [Online]. Available:
+https://api.semanticscholar.org/CorpusID:39533673
+[45] N. N. B. Abdullah, J. Grundy, J. McIntosh, Y . C. How, S. Saharuddin,
+K. K. Tat, E. ShinYe, A. J. A. Rastom, and N. L. Othman, “Using work
+system design, user stories and emotional goal modeling for an mhealth
+system,” in 2020 IEEE First International Workshop on Requirements
+
+
+--- Page 13 ---
+Engineering for Well-Being, Aging, and Health (REWBAH) , 2020, pp.
+1–10.
+[46] D. Ferreira, D. Melo, A. Santo, P. Silva, S. C. Soares, and S. Silva, “Stop
+anxiety: Tackling anxiety in the academic campus through an mhealth
+multidisciplinary user-centred approach,” in International Conference
+on Wireless Mobile Communication and Healthcare . Springer, 2019,
+Conference Proceedings, pp. 112–126.
+[47] W. W. Sim and P. S. Brouse, “Empowering requirements engineering
+activities with personas,” ser. Procedia Computer Science, vol. 28, 2014,
+Conf. Proceedings.
+[48] P. Forbrig and A. Dittmar, “Cross-pollination of personas, user stories,
+use cases and business-process models,” in Model-Driven Organiza-
+tional and Business Agility , E. Babkin, J. Barjis, P. Malyzhenkov, and
+V . Merunka, Eds. Cham: Springer International Publishing, 2022, pp.
+3–18.
+[49] O. Adagha, S. Carpendale, and R. M. Levy, “Decision support require-
+ments for wind farm placement planning in alberta,” Journal of Decision
+Systems, vol. 24, no. 2, pp. 178–205, 2015.
+[50] L. Nielsen, K. S. Nielsen, J. Stage, and J. Billestrup, “Going global
+with personas,” in Human-Computer Interaction – INTERACT 2013 ,
+ser. Lecture Notes in Computer Science, vol. 8120, no. 4. Berlin,
+Heidelberg: Springer Berlin Heidelberg, 2013, pp. 350–357.
+[51] M. Burnett, S. Stumpf, J. Macbeth, S. Makri, L. Beckwith, I. Kwan,
+A. Peters, and W. Jernigan, “Gendermag: A method for evaluating
+software’s gender inclusiveness,” Interacting with computers , vol. 28,
+no. 6, pp. 760–787, 2016.
+[52] C. Mendez, A. Sarma, and M. Burnett, “Gender in open source software:
+What the tools tell,” in 2018 IEEE/ACM 1st International Workshop on
+Gender Equality in Software Engineering (GE). ACM, 2018, pp. 21–24.
+[53] A. N. Antle, “Child-based personas: Need, ability and experience,”
+Cognition, Technology and Work, vol. 10, no. 2, 2008.
+[54] B. W ¨ockl, U. Yildizoglu, I. Buber, B. Diaz, E. Kruijff, and M. Tsche-
+ligi, “Basic senior personas: a representative design tool covering the
+spectrum of european older adults,” ser. 14th ACM SIGACCESS Conf.
+on Computers and Accessibility, 10 2012.
+[55] J. A.-L. Goodman-Deane, M. Bradley, S. Waller, and P. J. Clarkson,
+“Developing personas to help designers to understand digital exclusion,”
+Proceedings of the Design Society , vol. 1, p. 1203–1212, 2021.
+[56] A. Dittmar and M. Hensch, “Two-level personas for nested design
+spaces,” in Proceedings of the 33rd Annual ACM Conference on Human
+Factors in Computing Systems , ser. CHI ’15. New York, NY , USA:
+Association for Computing Machinery, 2015, p. 3265–3274. [Online].
+Available: https://doi.org/10.1145/2702123.2702168
+[57] T. Matthews, T. Judge, and S. Whittaker, “How do designers and
+user experience professionals actually perceive and use personas?” in
+Proceedings of the SIGCHI conference on human factors in computing
+systems, 2012, pp. 1219–1228.
+
+
+
+--- END OF LessonsLearnedfromPersonaUsageinREPracticecamera-ready_watermark.pdf ---
+
+
+
+--- START OF On the contributions of non-technical stakeholders to describing UX requirements by applying proto-persona.pdf ---
+
+
+--- Page 1 ---
+Journal of Software Engineering Research and Development, 2019, 7:8, doi: 10.5753/jserd.2019.155
+ This work is licensed under a Creative Commons Attribution 4.0 International License..
+On the contributions of non-technical stakeholders to describing
+UX requirements by using proto-persona+
+Eduardo Pinheiro  [ Universidade Federal de São Carlos | edu.g.pinheiro@gmail.com ]
+Larissa Lopes  [ Universidade Federal de São Carlos | larii.albano@gmail.com ]
+Tayana Conte  [ Universidade Federal do Amazonas | tayana@icomp.ufam.edu.br ]
+Luciana Zaina  [ Universidade Federal de São Carlos | lzaina@ufscar.br ]
+Abstract
+Context: Requirements elicitation phase in software development investigates both requirements, functional and
+user experience (UX). Proto-persona is a technique that encourages attention on the needs of a group of users. Usu-
+ally, the elaboration of proto-personas is done by software specialists and technical stakeholders without the par-
+ticipation of non-technical stakeholders. However, non-technical stakeholders often have a well-knowledge about
+target users. Objective: This work aims to investigate the contribution that non-technical stakeholders bring to the
+specification of UX requirements when they use the proto-persona+ technique to this end. To achieve our objec-
+tive, we extend the original proposal of proto-persona technique creating the proto-persona+. We also explored the
+construction of proto-persona+ artifacts and their use to the prototyping of solutions. Method: We conducted an
+empirical study in two rounds, wherein we analyzed and compared the contributions of technical and non-technical
+stakeholders on the specification of UX requirements. In the first round, 8 non-technical and 5 technical stakehold-
+ers built the proto-personas+. In the second round, 36 software developers worked in pairs to create low fidelity
+prototypes using the information provided by the proto-persona+ artifacts. For the two rounds, we conducted a
+qualitative analysis exploring which UX requirements were described and used. Results: The results revealed that
+although both types of stakeholders had written the details of UX requirements on the artifact, they did in different
+and complementary perspectives. We could also observe that the proto-persona+ artifacts that were produced by
+both stakeholders were used on the prototyping activity. Conclusion: Our study indicates that non-technical stake-
+holders are able to contribute to the specification of UX requirements and that proto-persona+ is a suitable artifact to
+promote such activity. The details described by non-technical stakeholders brought new and different contributions
+when compared to the ones described by the technical stakeholders. From the results of the first round, we con-
+cluded that the non-technical stakeholders elicited requirements which impact on accessibility and fun issues. By
+considering the findings of the second round, we concluded that the UX requirements provided by both stakeholders
+allowed the developers to build more comprehensive and minimalist user interface prototypes.
+Keywords: Non-technical stakeholder , Proto-personas, Requirement Engineering, UX Requeriments
+1 Introduction
+Requirements elicitation is widely discussed in software en-
+gineering. The challenges of this important area of software
+development include issues that range from technical aspects
+(e.g. use of appropriate tools) to human aspects (e.g. type of
+stakeholders involved in the process), Sharma and Pandey
+(2014); Aranda et al. (2016); Abelein et al. (2013); Hadar
+et al. (2014).
+Some works have highlighted that the involvement of end-
+users in the elicitation process can bring important contri-
+butions to software construction and that consequently, this
+affect user satisfaction on the software, Berti et al. (2004);
+Maceli and Atwood (2011). Additionally, the authors stated
+that the process of requirements elicitation can be enriched
+not only by the participation of end-users but also by in-
+cluding different stakeholders in this process. Non-technical
+stakeholders are recognized as those who are not a part of the
+software team, Hadar et al. (2014). These stakeholders can
+be professionals that have close contact with the end-users,
+for instance. Nevertheless, they often have much knowledge
+about the audience and the domain of the application,Aranda
+et al. (2016).
+During the elicitation process, a diversity of types of re-
+quirements can arise. Non-functional software requirements,
+such as usability and user experience, are linked to quality-
+related requirements; therefore they can impact software ac-
+ceptance by end-users, de la V ara et al. (2011); Palomares
+et al. (2017).
+Nielsen and Norman (2013) state a definition of user ex-
+perience (UX) in a holistic perspective: “ User experience
+encompasses all aspects of the end-users interaction with
+the company, its services, and its products ”. Differently, in
+a more pragmatic definition, Garrett (2010) states that for
+a product provide a good user experience, the software de-
+velopers have to pay attention to what the product does and
+how it does it. Considering both definitions above, we can
+affirm that the elicitation of UX requirements involve the
+gathering of aspects and characteristics of the end-user and
+the product. These requirements should assist the technical
+stakeholders (i.e. software experts) in designing and devel-
+oping software that has good acceptance and brings value to
+end-users, Brown et al. (2011); Kashfi et al. (2017).
+Technical stakeholders can be supported by several tech-
+niques and methods to the eliciting UX requirements. For
+this purpose, questionnaires, interviews, as well as tech-
+niques and methods from the human-computer interaction
+(HCI) area can be applied, Garcia et al. (2017); Brown et al.
+
+--- Page 2 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+(2011). Personas are artifacts that have applied to support
+software teams in both activities, elicitation and use of UX re-
+quirements, Ferreira et al. (2015). The technique to create the
+personas follows a process that analyzes end-users data. The
+persona artifact generated from the technique consists of a
+fictional character that represents a group of real users of the
+system and their relevant characteristics within a given soft-
+ware domain, Gothelf (2012); Grudin (2006); Cooper et al.
+(2014).
+Additionally, personas are useful for establishing an em-
+pathy relationship between technical stakeholders and end-
+users, Grudin and Pruitt (2002); Billestrup et al. (2014). How-
+ever, the application of personas can be onerous and costly
+to the team. By the classical definition, a persona is cre-
+ated by analyzing a significant amount of data regarding
+end-users that requires extensive research and data collec-
+tion, Billestrup et al. (2014).
+Gothelf proposes a new approach to elaborating personas
+called proto-persona 1, Gothelf (2012); Gothelf and Seiden
+(2013). Rather than using the classical technique to creat-
+ing personas, Gothelf’s proposal considers the prior knowl-
+edge of stakeholders about end-users and the software do-
+main in question. The technique to constuct proto-persona
+recognizes that these stakeholders are able to build a sketch
+of a persona with their assumptions based on their knowl-
+edge about a given domain. The technique of constructing
+proto-personas provides a practical way to gather the knowl-
+edge that the stakeholders have about end-users. However,
+the author recommends that the proto-persona artifact should
+be validated later by conducting end-user research, Gothelf
+(2012).
+Usually, technical stakeholders work on the development
+of a diversity of software, which can bring difficulties in ob-
+taining in-depth way the knowledge about different software
+domains. Furthermore, non-technical stakeholders (i.e. who
+are not a part of the software team) are those who have knowl-
+edge about a given domain and can provide relevant informa-
+tion about end-users and the aspects of their interaction with
+the software.
+Considering the aforementioned discussion, we decided to
+study the use of proto-personas to elicit UX requirements
+in the perspective of non-technical stakeholders. Our study
+was focused on investigating how non-technical stakehold-
+ers contribute to the requirements elicitation activity. To do
+this, we selected the proto-persona technique, that produces
+a lean artifact which can be easily used by this type of stake-
+holders. The intention of this study is not focus on the com-
+parison of different personas techniques, but to collect evi-
+dence about the potential of use proto-persona technique to
+the purpose of elicitating requirements.
+To support our study, we extended the proto-persona tech-
+nique proposed by Gothelf (2012) and Gothelf and Seiden
+(2013) creating the proto-persona+. Developers frequently
+report that they struggle on how to arrange information of per-
+sona, Billestrup et al. (2014). Considering the difficulties that
+the participants would have to handle with the proto-persona
+technique, in our extension we included a new template and
+1Proto-persona is also known as Lean Persona, Gothelf and Seiden
+(2013).
+guide questions which support the individuals that will use
+the proto-persona+. The construction of the proto-personas
+is supported by the template and the questions that guides
+the participants to the writing of the personas. Taking into ac-
+count the basis of the Gothelf’s proposal, Gothelf (2012), the
+template outlines the important points that individuals should
+have during the design of the proto-personas.
+To conduct our study, we defined three research ques-
+tions (RQs): (RQ1) Which UX requirements do non-technical
+stakeholders describe while using the proto-persona tech-
+nique?; (RQ2) How is the acceptance of the use of the
+proto-persona+ technique by these stakeholders?; and (RQ3)
+Which UX requirements presented in the proto-personas+
+can support the prototyping of user interfaces? . We con-
+ducted two rounds of experimental studies. Firstly, we ex-
+plored the use of the technique to construct the proto-
+persona+ artifact with the participation of 8 non-technical
+stakeholders and 5 technical stakeholders; and consequently,
+we could answer the RQ1 and RQ2. To respond to RQ3, we
+invited 36 software developers to design user interface pro-
+totypes by using the proto-personas+ artifacts that were pre-
+viously created in the first round. The participants worked
+in pairs and produced 18 user interface prototypes in total.
+From this second round, we were able to examine the use
+of the proto-personas+ that was previous developed by the
+different stakeholders (i.e. technical and non-technical). This
+paper presents these two rounds in details and discusses the
+results.
+In this paper, we extend our previous result presented in
+the Brazilian Symposium on Software Engineering in 2018.
+In the earlier version, we have discussed the results regarding
+the RQ1 and RQ2. In this version, we added a new perspec-
+tive of analysis (related to RQ3) that enriched our findings re-
+garding the contributions of non-technical stakeholders and
+the potential of proto-persona to support the elicitation of UX
+requirements.
+The process of selecting of individuals to participate in
+the study as non-technical stakeholders was directly related
+to the domain that our research focused on. Our domain
+was defined as: Applications to support e-learning, and con-
+sequently, pedagogues 2 were the non-technical stakehold-
+ers. As our research group have experience in the devel-
+opment of applications in the e-learning domain, we cre-
+ated a network of contacts with pedagogues, (i.e., potential
+non-technical stakeholders) which was the key factor to our
+choice.
+The study allowed us to observe how the stakeholders
+described UX requirements by applying the proto-persona+
+technique and how these artifacts were used to design soft-
+ware solutions. Our main contribution is the discussion of the
+feasibility in introducing the non-technical stakeholder as an
+active agent in the specification of UX requirements through
+the use of the proto-persona technique. Our study not only
+examines the construction of the artifacts but also their use
+in the elaboration of software.
+The rest of the paper is organized as follows: Section 2
+presents the fundamentals and related work; the proto-
+2In Brazil, pedagogues are professionals who are responsible for the
+education of children in elementary schools; they obtain their degrees by
+attending a pedagogy course.
+
+--- Page 3 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+persona+ artifact is presented in Section 3; the domain se-
+lected to the study and scenario we applied in are explained
+in Section 4; the details of the first round of investigation are
+discussed in Section 5 and its results are in follow Section 6;
+the second round of investigation and its results are presented
+in Section 7 and Section 8, respectively; in Section 9 we re-
+turn to our research questions to point out the important re-
+sults and make a comparison with the literature; the main lim-
+itations of our study is pointed out in Section 10; and finally
+Section 11 presents the conclusion and future work.
+2 Fundamentals and Related Work
+Requirements elicitation can be considered a complex task
+that often requires the participation of different stakehold-
+ers. These stakeholders contribute with different knowledge
+in this process, Fernandez and Wagner (2015). Recently, the
+identification of UX requirements during requirements elici-
+tation has become a trend, Castro et al. (2008); Ferreira et al.
+(2015, 2018a); Choma et al. (2016a,b).
+Personas allow the production of artifacts in which
+UX related issues, such as personal characteristics, needs,
+and restrictions of end-users, are described, Cooper et al.
+(2014). Personas are recognized as important artifacts by
+both of professionals, academics and practitioners,Billestrup
+et al. (2014). It can support teams during the software devel-
+opment by providing important insights about end-users, Fer-
+reira et al. (2018b). Another benefit of this technique is
+to place the user at the center of the development process,
+which keeps the teams informed about end-users’ require-
+ments. Frequently, software teams have personal assump-
+tions about end-users’ characteristics that may differ from
+the users’ needs in real life, Jansen et al. (2017). The team
+can predict user behavior in a more pragmatic perspective
+by using persona in their activities. Therefore, persona plays
+the role of developing the empathy of developers toward end-
+users, Cooper et al. (2014); Grudin (2006).
+Alves and Ali (2018) applied goal-oriented require-
+ments engineering (GORE) together with the personas tech-
+nique to enrich the specification of human factor require-
+ments. GORE is focused on fulfilling the demands regarding
+business goals. The authors stated that by including personas
+in the process, they could improve the specification of the
+users’ needs in the software with more assertive and specific
+details. Consequently, they could satisfy the needs of groups
+of real end-users.
+Gothelf (2012) proposes proto-personas as a technique in
+which the domain-specific knowledge that specialists have
+about the audience is used to describe personas. The tech-
+nique run from a series of brainstorming sessions, Osborn
+(1979), wherein each participant (i.e. specialists) proposes
+the personas individually. In the next step, these initial pro-
+posals are refined by all the participants in the session un-
+til they produce a maximum of four personas that represent
+the target audience. Afterwards, the software teams apply
+these sketches of personas during the software development.
+These sketches can be validated in future development cy-
+cles. The proto-persona technique has the main goal of cap-
+turing the knowledge of the experts and uses it in the writing
+of the proto-persona artifact. This artifact can aid the teams
+in kicking-off a discussion about the user in the early devel-
+opment phases(e.g. design phase).
+In the work of Anvari et al. (2015), the traditional persona
+technique was used to hold the emotional characteristics of
+users. The authors’ intention was to verify whether the de-
+velopers could see the differences among the characteristics
+of the personas and whether these differences caused some
+influence during the software design. Results revealed that
+most participants noticed the variance on the details of those
+personas and reported that the artifacts helped them in de-
+signing the software.
+Ferreira et al. (2015) proposed the PA THY , a technique
+that adapts the empathy map to the construction of per-
+sonas. The empathy map provides a different form to the
+building of personas, wherein the focus is on establishing an
+empathy relationship between end-users and developers. PA-
+THY provides a set of questions that drives the software en-
+gineer to the artifact elaboration . The technique includes the
+specification of the user characteristics as well as of other
+software features. Subsequently, Ferreira et al. (2018b) in-
+vestigated the feasibility of combining the PA THY technique
+with user stories to support software development. The re-
+sults suggested that PA THY helps the team in understand-
+ing the context of use, identifying potential software require-
+ments, and integrating personas into the design and develop-
+ment process.
+Bhattarai et al. (2016) applied the proto-persona technique
+in the construction of user profiles. The experience was con-
+ducted in several sessions with the participation of different
+developers. The findings showed that proto-persona supports
+the teams in aligning their point of view about the software
+to a set of testable hypotheses about consumers or end-users.
+Kortbeek (2016) presented an experience of using the
+Gothelf technique to build and communicate the hypothesis
+of a user in industry context. Later, in order to verify whether
+the hypothesis reflected information about the end-users, in-
+terviews were conducted with users that have the same char-
+acteristics found in the proto-persona.
+Unlike previous works, this paper presents not only the
+application of proto-persona+ technique but also discusses
+the contribution that the non-technical stakeholder brings to
+the specification of UX requirements while using the proto-
+persona technique. To the best of our knowledge, no prior
+research investigated the contribution of non-technical stake-
+holders in elaborating personas. However, there are other
+works regarding the participation of non-technical stake-
+holders in different requirements engineering tasks, mainly
+in End-user Development or End-user Software Engineer-
+ing context. Berti et al. (2004) discuss how scenarios and
+sketches can be used to capture informal input from end-
+user developer stakeholders. Faily (2008) presents a case
+study where end-user developers obtained practical bene-
+fit by adopting professional Requirements Engineering prac-
+tices. Maceli and Atwood (2011) claim that people need to
+be involved in the software design, not just as workers, but
+as someone who brings their entire life experience into the
+design. They identified some principles for participatory co-
+design, and they described guidelines to help to achieve these
+principles.
+
+--- Page 4 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+3 Proto-persona+
+We chose the Gothelf’s proto-persona technique, Gothelf
+(2012) and Gothelf and Seiden (2013), to conduct our study.
+However, in this work we made some improvements to the
+original proposal of Gothelf that resulted in a new version
+of proto-personas, which we named proto-persona+. Proto-
+persona+ extends the original proto-persona by adding a set
+of guideline questions that aid the stakeholders to produce
+the proto-personas artifacts. We considered that this adapta-
+tion was fundamental to support non-technical stakeholders.
+The main difference between the traditional per-
+sona, Cooper et al. (2014), and the proto-persona is in
+the order that the steps to its construction are performed. The
+building of traditional persona begins with wide demo-
+graphic research about end-users. On the contrary, the
+proto-persona elaboration is not driven by collecting
+data from direct users but it is constructed based on the
+knowledge that specialists have of the domain, Gothelf
+and Seiden (2013). According to Gothelf and Seiden
+(2013), the design of proto-personas starts with assumptions
+of potential personas and the validation of assumptions
+are performed afterwards. Additionally, the whole team
+contributes to the process of proto-persona creation by
+providing their premises about the end-users. As the team
+members participate actively, this process becomes an
+effective way to create a shared understanding of the
+end-users needs and characteristics. As a consequence, the
+feeling of empathy to the end-users is evolved by the team
+members. Proto-persona produces a lean artifact that is
+seen as one of the advantages of the technique. The artifact
+focuses on delivering only the relevant information about
+end-users, Gothelf and Seiden (2013). After examining
+different proto-persona’s templates, we concluded that by
+joining different parts we could provide a better way to
+use the artifact. The mix of templates aids the stakeholders
+to describe UX requirements whereas keeping the concise
+format of the proto-personas.
+We considered two templates proposed by Gothelf,
+wherein the information is reported in four quadrants. Pro-
+posal (A) has two quadrants in which demographic informa-
+tion and characterization of users (e.g. how user looks like,
+individual’s name, and attributes that defined the users) are
+described. The other two quadrants refer to attitudes (e.g. life
+history, routine, habits) and needs (e.g. what motivates them,
+what they do daily), Gothelf (2012). In proposal (B), the first
+quadrant outlines of the persona’s name and its role in the
+software, the second describes the basic demographic infor-
+mation, the third informs the needs and frustrations of users
+about a product, and the fourth reports potential solutions that
+can fulfill the needs of the users, Gothelf and Seiden (2013).
+After analyzing the similarities and differences in both
+Gothelf’s proposals, we rearranged the quadrants to give a
+new shape to proto-persona+. Table 1 presents its objectives
+and a relationship with the Gothelf’s models. Different from
+others’ templates, proto-persona+ provides a set of guideline
+questions to aid the stakeholder during its elaboration. We de-
+cided to add guideline questions because professionals claim
+that persona is a difficult technique of handling, Billestrup
+et al. (2014). Those responsible for the creation of proto-
+Figure 1. Proto-persona+: template and guideline questions
+personas+ fill the template by answering the guideline ques-
+tions. However, it is not mandatory to answer all the ques-
+tions to use our proposal.
+Finally, the proto-persona+ proposal is flexible by allow-
+ing to extend the guideline adding other questions in future
+research. Some questions could be more or less related to
+the domain in which the study is running. The flexibility for
+adapting the set of questions can improve the potential of
+proto-persona+ to catch relevant knowledge of the different
+types of stakeholders in a particular domain.
+Table 1. Proto-persona+: purpose of the quadrants
+Q Objective Relation to Gothelf proposals
+(Q1) Provides persona
+characterization and
+relevant information
+about the individuals
+that impact on the
+software development.
+Joint of the two demographic
+quadrants of proposal A and
+quadrants 1 and 2 of proposal
+B.
+(Q2) Provides details of what
+users need to reach their
+objective while using
+the software.
+Based on the quadrant about
+the user needs presented in pro-
+posal A and in parts of the quad-
+rant 3 of proposal B.
+(Q3) Points how users like
+to accomplish the steps
+to fulfill their objectives,
+description that focuses
+on the content, and in-
+teraction types that they
+prefer.
+Based on the quadrant about at-
+titude from proposal A and in
+some parts of the quadrant 4 of
+proposal B.
+(Q4) Describes the difficul-
+ties faced by the user
+while interacting with
+the software and iden-
+tifies the potential frus-
+trations that could arise
+during software use.
+Refined from quadrant 3 of pro-
+posal B.
+4 Study context
+Before starting our study, we decided to focus on in a partic-
+ular domain area. Our research group has worked on the soft-
+ware development to support e-learning area. Consequently,
+we have several contacts with non-technical stakeholders in
+this field. e-Learning is the term that defines the use of elec-
+tronic systems in the context of learning being applied in
+both situation in-class and distance courses, Clark and Mayer
+
+--- Page 5 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+(2007). In our study, we took m-leaning area which is a sub-
+set of e-learning domain.
+M-learning applications allow the interaction of students
+and teachers in a learning environment through the use of mo-
+bile devices and the Internet, Dodero et al. (2014). Although
+several companies in the world have demonstrated their in-
+terest in the development of applications for educational pur-
+poses, the software teams often face difficulties in the m-
+learning domain, Filho and Barbosa (2013); Chimalakonda
+and Nori (2013). In addition to the common issues that arise
+during the software development for mobile devices, Filho
+and Barbosa (2013), m-learning domain demands for close
+work with different domain stakeholders (e.g. teachers, gov-
+ernment regulations, designers of learning contents) to cap-
+ture the knowledge they have, Dodero et al. (2014).
+For our study, we used a scenario of an application within
+the m-learning domain. We chose an application of virtual
+museum that would aid in the learning of history and arts.
+It was a part of a project that the research group was devel-
+oping. The scenario is described as follows: “An interactive
+museum is adopted by an elementary school to support the
+learning of students aged 9 to 11 in history and arts. The mu-
+seum’s collection comprises of several galleries that deliver
+the artworks in different formats (e.g. games, videos, images,
+texts). Access to the museum will be facilitated through a mo-
+bile application that should provide a variety of options for
+student interaction (e.g. speech recognition, touchscreen, and
+recognition of gestures) with the aim of being comprehensive
+to the public.”.
+5 First Round: Using Proto-persona+
+5.1 Planning
+The first round of our study had the goal of answering RQ1
+and RQ2. Therefore, we analyzed whether non-technical
+stakeholders could describe UX requirements by using the
+proto-persona technique (i.e., proto-persona+). Additionally,
+we verified the acceptance of this technique. To do this,
+we compared the artifacts produced by technical and non-
+technical stakeholders, i.e. software engineers and peda-
+gogues, respectively, looking for evidence of UX require-
+ments. Our analysis focused on exploring qualitative data by
+examining the descriptions presented in the proto-persona+
+artifacts. Quantitative descriptive data were used only to il-
+lustrate the acceptance of the artifacts from the perspective
+of the participants.
+The first round was conducted in five steps. Before the
+conduction, the participants filled (i) a profile questionnaire.
+Then, we carried out (ii) a training session presenting the key
+concepts of the study to level the participants’ knowledge
+before performing the activity. To complement the training,
+(iii) a hands-on exercise was applied using an m-learning
+scenario which was different from the scenario of the study.
+The activity of (iv) elaboration of proto-personas+ was per-
+formed. Finally, the participants (v) completed the question-
+naire on the acceptance of using the proto-persona+.
+A set of artifacts to support the steps above was pre-
+pared. Besides demographic information, the profile ques-
+tionnaire (i) had questions to capture the participants’ prior
+knowledge about m-learning applications. A consent form,
+wherein the participants should agree about the use of their
+data for academic purposes, was also prepared. A set of slides
+to present concepts about persona and m-learning was de-
+signed to be used in the 15-minute training session (ii). For
+the hands-on exercise (iii), a scenario of a m-learning appli-
+cation was used. From this exercise, the participants could
+have contact with the proto-persona+ template. After per-
+forming these steps, the experiment to construct the proto-
+persona+ artifact was conducted within a period of 40 min-
+utes (iv). Upon completion, the participants answered the ac-
+ceptance questionnaire (v) on the proposal of proto-persona+,
+indicating their opinions and suggestions.
+5.2 Execution
+The experiment was performed in two different days for
+the groups of technical and non-technical stakeholders. The
+study followed the steps that were planned and was con-
+ducted in the same physical space of a classroom at UFSCar
+- Sorocaba. All the participants signed the consent form and
+declared to have experienced e-learning software at least. A
+total of thirteen stakeholders participated, wherein eight un-
+dergraduate students of a pedagogy course who represented
+the non-technical stakeholders (i.e., Pedagogues - Ped), and
+five students of computer science courses: four Bachelor’s
+students and one postgraduate, who represented the techni-
+cal stakeholders (i.e., Software Engineers - Eng).
+Participants built the proto-personas+ individually. Each
+participant generated at least one and at most four artifacts. In
+total, 22 proto-personas+ were designed, being 11 created by
+pedagogues and 11 by software engineers. The participants
+did not receive any recommendations or restriction about the
+number of proto-personas they should produce. Participants
+were encouraged to construct as many proto-personas+ they
+considered appropriate to provide the characterization of the
+end-users in the virtual museum scenario.
+5.3 Analysis
+A qualitative analysis was performed in two stages on the 22
+artifacts produced by participants. First, the proto-personas+
+were evaluated to identify if they reported UX require-
+ments. Then, we conducted an analysis on the results of the
+first step to find out the focus of these requirements.
+As UX has several definitions in the literature, the re-
+searchers could have different interpretations regarding what
+was a UX description. To avoid the different interpretations,
+the authors of this article decided to create an instrument
+to guide the data analysis. The instrument was based on a
+compilation of a set of UX dimensions. The works of Winck-
+ler et al. (2013) and Ardito et al. (2006) gave us the ground
+to elect and compile the UX dimensions. We selected these
+works as the basis of our dimensions because they discuss
+UX in the two areas our study focused on, mobile with the
+work of Winckler et al. (2013) and e-learning applications
+with the work of Ardito et al. (2006).
+To define the dimensions, we examined the similarities be-
+tween the dimensions described in the two works and those
+
+--- Page 17 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+et al. (2018b). In the guideline questions, it was noticed that
+the two stakeholders demonstrated different perceptions for
+each questions. As a result, it was seen that these different
+perceptions can provide complementary viewpoints on the
+audience, thereby enriching the details about the end-user. By
+observing the perceptions of ease-of-use and usefulness of
+use, the findings showed that the non-technical stakeholders
+presented easiness in using the technique. These results re-
+vealed that the proto-persona+ is a suitable technique to be
+handle non-technical stakeholders with the purpose of elicit-
+ing UX requirement.
+Other techniques could be taken into account to elicit-
+ing UX requirements. However, often personas are artifacts
+that stimulate the discussion about the end-user needs in-
+depth. Therefore the proto-persona+ provided an adaptation
+of proto-persona which the aim of being easier to the use
+by the stakeholders. By answering the RQ2, we could verify
+that the proto-persona+ was suitable to capture the particu-
+lar knowledge of the different type of stakeholders. This re-
+vealed that the different types of stakeholders can contribute
+to describing different UX requirements.
+By answering (RQ3): Which UX requirements presented in
+the proto-personas+ can support the prototyping of user in-
+terfaces?, we noticed what were the sets of UX requirements
+presented in the proto-personas+ that supported the develop-
+ers on the prototyping of solutions. By comparing which UX
+requirements are presented in the storyboards we saw that
+the proto-personas+ of both types of stakeholders (i.e., ped-
+agogues and software engineers) provide information that
+these artifacts supported the developers in the design of so-
+lutions. Additionally, the findings from storyboards analysis
+reaffirmed that both stakeholders provided complementary
+information Fernandez and Wagner (2015).
+10 Study Limitations
+Considering all the steps of our study, we can highlight some
+limitations which we discuss follow.
+Proto-persona is an approach that focuses on providing a
+sketch of the representative group of people in a specific do-
+main. From conducting workshops the proto-persona tech-
+nique allows the participants (i.e. stakeholders) to achieve a
+shared understanding about the audience. One of the advan-
+tages is that the technique offers a practical way to gather the
+specialists’ knowledge and discuss their inputs about the end-
+users. However, as the proto-persona is built from assump-
+tions about the end-users it presents some limitations regard-
+ing their validation. Differently from proto-persona, the tra-
+ditional persona is constructed by using data gathering from
+the audience. To mitigate the problem of not collecting data
+from real end-users, Gothelf proposes that proto-persona val-
+idation should be carried out later. We did not performed this
+validation, this could be conducted in another study.
+We can point out as another limitation, the fact that this
+study was conducted with a specific group of stakeholders in
+a specific city in Brazil. Further studies are necessary to re-
+iterate the proposed methodology as a generalized approach
+to capture non-technical stakeholder knowledge in other con-
+texts.
+Up to now, our research did not compare the results of
+the proto-personas+ with different approaches that use tradi-
+tional personas; or even no personas to elicit requirements
+from non-technical stakeholders. Therefore, we do not claim
+that applying proto-personas+ leads to a better result than us-
+ing traditional personas approaches. We also do not claim
+that the proto-personas+ results are better than not apply-
+ing any persona approach at all. Further comparative studies
+are needed to fully understand the effectiveness of the proto-
+persona approach.
+Our results must not be generalized to all scenarios and
+the particularities of our study must be considered. Proto-
+persona construction should be seen as a tool to encourage
+the sharing and discussion of stakeholder knowledge. This
+study investigated whether the proto-persona is suitable to
+be used by both technical and non-technical stakeholders to
+support the UX requirement elicitation.
+11 Conclusions and Future Work
+This paper presents an experimental study that aimed to ex-
+plore whether a non-technical stakeholder contributes to the
+description of UX requirements. To conducted the study, we
+applied the proto-persona+ technique. The results showed
+that the non-technical stakeholder contributed by giving de-
+tails about the end-users in a complementary view of the tech-
+nical stakeholder.
+Considering the types of UX requirements the participants
+described, we noticed that the non-technical stakeholders
+raised different ones. Fun and accessibility issues were found
+exclusively in the proto-personas+ created by these stake-
+holders. Accessibility issues are fundamental to meet the
+needs of a wide range of end-users in the domain we explored
+in this study. In addition, by taking into account fun issues
+these stakeholders demonstrated their concerns on motivat-
+ing the users to keep engaged in the application. We could
+conclude that by describing these type of UX requirements
+the non-technical stakeholders had an important contribution
+on eliciting requirements which have a great impact on the
+experience of the end-users.
+The results of our second round revealed that the user inter-
+face prototypes produced by the developers encompassed dif-
+ferent UX requirements in a complementary way. We could
+see that the prototypes presented a diversity of details about
+UX. We could conclude that for the design of the proto-
+personas+ of the different stakeholders allow the developers
+to build more comprehensive prototypes at the same time that
+provided minimalist solutions.
+To sum up, we could point out that our study provided
+two important contributions. First, our investigation brought
+the discussion of how a non-technical stakeholder can con-
+tribute to the elicitation of requirements that are linked to
+the end-users characteristics. Our findings revealed that the
+non-technical stakeholder can be a co-participant in the elic-
+itation process and not just a provider of information. In ad-
+dition, we extended the proto-persona technique by creating
+the proto-persona+ and showing that our proposal is suitable
+for the purpose of including the non-technical stakeholder in
+the process of eliciting UX requirements. Our work also pre-
+
+--- Page 18 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+sented as contribution the structuring of a qualitative analysis
+that can be replicated in other studies on UX requirements.
+As future work, we intend to carry out studies on the qual-
+ity of the low fidelity prototypes by conducting an usability
+inspection on these. We also intend to evaluate the quality of
+the storyboards on the perspective of domain experts that in
+our case are the pedagogues.
+12 Acknowledgements
+We thank the financial support of the Coordenação de Aper-
+feiçoamento de Pessoal de Nível Superior - Brasil (CAPES)
+- Finance Code 001. We also thank the grant #2013/25572-7
+São Paulo Research Foundation (FAPESP) and the support
+of CNPq (311494/2017-0).
+References
+Abelein, U., Sharp, H., and Paech, B. (2013). Does involv-
+ing users in software development really influence system
+success? IEEE Software, 30(6):17–23.
+Alves, C. and Ali, R. (2018). A persona-based modelling
+for contextual requirements. In Requirements Engineer-
+ing: Foundation for Software Quality: 24th International
+Working Conference, REFSQ 2018, Utrecht, The Nether-
+lands, March 19-22, 2018, Proceedings , volume 10753,
+page 352. Springer.
+Anvari, F., Richards, D., Hitchens, M., and Babar, M. A.
+(2015). Effectiveness of persona with personality traits
+on conceptual design. In Proceedings of the 37th Inter-
+national Conference on Software Engineering-V olume 2 ,
+pages 263–272, Florença, Itália. IEEE Press.
+Aranda, A. M., Dieste, O., and Juristo, N. (2016). Effect of
+domain knowledge on elicitation effectiveness: An inter-
+nally replicated controlled experiment. IEEE Transactions
+on Software Engineering, 42(5):427–451.
+Ardito, C., Costabile, M. F., Marsico, M. D., Lanzilotti, R.,
+Levialdi, S., Roselli, T., and Rossano, V . (2006). An ap-
+proach to usability evaluation of e-learning applications.
+Universal access in the information society, 4(3):270–283.
+Berti, S., Paterno, F., and Santoro, C. (2004). Natural devel-
+opment of ubiquitous interfaces. Communications of the
+ACM, 47(9):63–64.
+Bhattarai, R., Joyce, G., and Dutta, S. (2016). Information se-
+curity application design: Understanding your users. In In-
+ternational Conference on Human Aspects of Information
+Security, Privacy, and Trust, pages 103–113. Springer.
+Billestrup, J., Stage, J., Nielsen, L., and Hansen, K. S. (2014).
+Persona usage in software development: advantages and
+obstacles. In The Seventh International Conference on
+Advances in Computer-Human Interactions, ACHI , pages
+359–364, Barcelona, Espanha. Citeseer.
+Brown, J. M., Lindgaard, G., and Biddle, R. (2011). Collab-
+orative events and shared artefacts: Agile interaction de-
+signers and developers working toward common aims. In
+2011 Agile Conference, pages 87–96.
+Castro, J. W., Acuña, S. T., and Juristo, N. (2008). Integrat-
+ing the personas technique into the requirements analysis
+activity. In 2008 Mexican International Conference on
+Computer Science, pages 104–112.
+Chimalakonda, S. and Nori, K. V . (2013). What makes it
+hard to apply software product lines to educational tech-
+nologies? In 4th International Workshop on Product LinE
+Approaches in Software Engineering.
+Choma, J., Zaina, L. A. M., and Beraldo, D. (2016a). Userx
+story: Incorporating UX aspects into user stories elabora-
+tion. In Human-Computer Interaction. Theory, Design,
+Development and Practice - 18th International Confer-
+ence, HCI International 2016, Toronto, ON, Canada, July
+17-22, 2016. Proceedings, Part I , pages 131–140.
+Choma, J., Zaina, L. A. M., and da Silva, T. S. (2016b).
+Softcoder approach: promoting software engineering
+academia-industry partnership using cmd, DSR and ESE.
+J. Software Eng. R&D , 4:8.
+Clark, R. C. and Mayer, R. E. (2007). e-Learning and the Sci-
+ence of Instruction: Proven Guidelines for Consumers and
+Designers of Multimedia Learning . Pfeiffer, 2nd edition
+edition.
+Cooper, A., Reimann, R., and Cronin, D. (2014). About Face
+2.0 The Essentials of Interaction Design . John Wiley &
+Sons Wiley.
+Davis, F. D. (1989). Perceived usefulness, perceived
+ease of use, and user acceptance of information technol-
+ogy. Management Information Systems Research Center ,
+13(3):319–340.
+de la V ara, J. L., Wnuk, K., Svensson, R. B., Sanchez, J., and
+Regnell, B. (2011). An empirical study on the importance
+of quality requirements in industry. In 23rd International
+Conference Software Engineering and Knowledge Engi-
+neering, pages 438–443. SEKE.
+Dias, G. A., da Silva, P . M., no Junior, J. B. D., and
+de Almeida, J. R. (2011). Technology acceptance model
+(tam): Avaliando a aceitação tecnológica do open journal
+systems (ojs). Informação & Sociedade, 21(2):133–149.
+Dodero, J. M., García-Peñalvo, F.-J., González, C., Moreno-
+Ger, P ., Redondo, M.-A., Sarasa-Cabezuelo, A., and
+Sierra, J.-L. (2014). Development of e-learning solu-
+tions: Different approaches, a common mission. IEEE
+Revista Iberoamericana De Tecnologias Del Aprendizaje ,
+9(5):72–80.
+Easterbrook, S., Singer, J., Storey, M.-A., and Damian, D.
+(2008). Selecting empirical methods for software engi-
+neering research. In Guide to Advanced Empirical Soft-
+ware Engineering, chapter 11, pages 285–311. Springer.
+Faily, S. (2008). Towards requirements engineering practice
+for professional end user developers: A case study. In
+Proceedings of the 2008 Requirements Engineering Edu-
+cation and Training, pages 38–44. IEEE.
+Fernandez, D. M. and Wagner, S. (2015). Naming the pain in
+requirements engineering: A design for a global family of
+surveys and first results from germany. Information and
+Software Technology, 57(1):616–643.
+Ferreira, B., Barbosa, S., and Conte, T. (2018a). Creating
+personas focused on representing potential requirements
+to support the design of applications. In Proceedings of
+the 17th Brazilian Symposium on Human Factors in Com-
+puting Systems, page 15. ACM.
+
+--- Page 19 ---
+On the contributions of non-technical stakeholders to describing UX requirements by using proto-persona+ Pinheiro et al. 2019
+Ferreira, B., Silva, W., Barbosa, S. D. J., and Conte, T.
+(2018b). Technique for representing requirements us-
+ing personas: a controlled experiment. IET Software ,
+12(3):280–290.
+Ferreira, B., Silva, W., Jr., E. A. O., and Conte, T. (2015).
+Designing personas with empathy map. In The 27th Inter-
+national Conference on Software Engineering and Knowl-
+edge Engineering, SEKE 2015, Wyndham Pittsburgh Uni-
+versity Center , Pittsburgh, P A, USA, July 6-8, 2015, pages
+501–505.
+Filho, N. F. D. and Barbosa, E. F. (2013). A requirements cat-
+alog for mobile learning environments. In Proceedings of
+the 28th Annual ACM Symposium on Applied Computing ,
+pages 1266–1271. ACM.
+Fisher, R. A. (1922). On the interpretation of χ 2 from con-
+tingency tables, and the calculation of p. Journal of the
+Royal Statistical Society, 85(1):87–94.
+Garcia, A., Silva da Silva, T., and Selbach Silveira, M.
+(2017). Artifacts for agile user-centered design: A system-
+atic mapping. In Proceedings of the 50th Hawaii Interna-
+tional Conference on System Sciences (2017) .
+Garrett, J. J. (2010). The Elements of User Experience: User-
+Centered Design for the Web and Beyond . New Riders
+Publishing, Thousand Oaks, CA, USA, 2nd edition.
+Gomes, T. C. S., Falcão, T. P ., and de Azevedo
+Restelli Tedesco, P . C. (2018). Exploring an ap-
+proach based on digital games for teaching programming
+concepts to young children. International Journal of
+Child-Computer Interaction, 16:77 – 84.
+Gothelf, J. (2012). Using proto-personas for executive align-
+ment. UXMagazine.
+Gothelf, J. and Seiden, J. (2013). Lean UX: Applying Lean
+Principles to Improve User Experience . O’Reilly Media.
+Grudin, J. (2006). Why personas work: The psychological
+evidence. In The Persona Lifecycle , chapter 12, pages
+642–663. Elsevier Inc.
+Grudin, J. and Pruitt, J. (2002). Personas participatory de-
+sign and product development: An infrastructure for en-
+gagement. In PDC’02, pages 144–152.
+Hadar, I., Soffer, P ., and Kenzi, K. (2014). The role of domain
+knowledge in requirements elicitation via interviews: An
+exploratory study. Requirements Engineering, 19(2):143–
+159.
+Jansen, A., V an Mechelen, M., and Slegers, K. (2017). Per-
+sonas and behavioral theories: A case study using self-
+determination theory to construct overweight personas. In
+Proceedings of the 2017 CHI Conference on Human Fac-
+tors in Computing Systems , pages 2127–2136. ACM.
+Kashfi, P ., Nilsson, A., and Feldt, R. (2017). Integrating user
+experience practices into software development processes:
+implications of the ux characteristics. PeerJ Computer Sci-
+ence, 3:e130.
+Kortbeek, C. (2016). Interaction design for internal corporate
+tools.
+Maceli, M. and Atwood, M. (2011). From human crafters to
+human factors to human actors and back again: Bridging
+the design time – use time divide. In End-User Develop-
+ment. IS-EUD 2011. Lecture Notes in Computer Science ,
+volume 6654, pages 76–91. Springer.
+Nielsen, J. (1995). 10 usability heuristics for user inter-
+face design. https://www.nngroup.com/articles/
+ten-usability-heuristics/. Online; acessado em 12
+de agosto de 2016.
+Nielsen, J. and Norman, D. (2013). The Definition of User
+Experience.
+Osborn, A. F. (1979). Applied imagination. NewY ork: Scrib-
+ner.
+Palomares, C., Quer, C., and Franch, X. (2017). Require-
+ments reuse and requirement patterns: a state of the prac-
+tice survey. Empirical Software Engineering, 22(6):2719–
+2762.
+Rogers, Y ., Sharp, H., and Preece, J. (2015). Interaction de-
+sign: Beyond human-computer interaction. John Wiley &
+Sons, United States, 4th edition.
+Salman, I., Misirli, A. T., and Juristo, N. (2015). Are stu-
+dents representatives of professionals in software engi-
+neering experiments? In Proceedings of the 37th Inter-
+national Conference on Software Engineering-V olume 1 ,
+pages 666–676. IEEE Press.
+Sharma, S. and Pandey, S. K. (2014). Requirements elicita-
+tion: Issues and challenges. In 2014 International Confer-
+ence on Computing for Sustainable Global Development
+(INDIACom), pages 151–155.
+Steinmacher, I., Conte, T. U., Treude, C., and Gerosa, M. A.
+(2015). Overcoming open source project entry barriers
+with a portal for newcomers. In ICSE ’16 Proceedings of
+the 38th International Conference on Software Engineer-
+ing, pages 273–284, Austin, Estados Unidos.
+Strauss, A. and Corbin, J. (1998). Basics of Qualitative
+Research: Techniques and Procedures for Developing
+Grounded Theory, volume 4. Thousand Oaks, CA: Sage,
+2 edition.
+Winckler, M., Bach, C., and Bernhaupt, R. (2013). Identify-
+ing user experience dimensions for mobile incident report-
+ing in urban contexts. IEEE Transactions on Professional
+Communication, 56(2):97–119.
+
+
+--- END OF On the contributions of non-technical stakeholders to describing UX requirements by applying proto-persona.pdf ---
+
