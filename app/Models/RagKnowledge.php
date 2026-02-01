@@ -14,7 +14,6 @@ class RagKnowledge extends Model
     protected $fillable = [
         'project_id',
         'question',
-        'validated_answer',
         'source_type',   // self_learned, self_repaired, admin_seed, ...
         'is_valid',
     ];

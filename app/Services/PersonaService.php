@@ -109,7 +109,8 @@ class PersonaService
 
         // Ambil nama asli user jika ada (gunakan nullsafe operator atau ternary check)
         $realName = ($user ? $user->name : null) ?? $stakeholder->name ?? 'Stakeholder';
-        $realRole = $stakeholder->role_label ?? ($user ? $user->position : null) ?? 'Stakeholder';
+        // Prioritas Role: User Position > Role Label
+        $realRole = ($user ? $user->position : null) ?? $stakeholder->role_label ?? 'Stakeholder';
         $realInst = ($user ? $user->institution : null) ?? $stakeholder->institution ?? '-';
 
         // FORCE DEMOGRAPHICS INSTRUCTION

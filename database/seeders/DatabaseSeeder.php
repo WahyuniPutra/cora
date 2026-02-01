@@ -12,7 +12,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            AntiPolaSeeder::class,
+            AntipolaSeeder::class,
             RagPersonaSeeder::class,
             // AdminSeeder::class, // Allow this if needed
             // UserSeeder::class,

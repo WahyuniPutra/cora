@@ -25,8 +25,15 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
-        'remember_token',
     ];
+
+    /**
+     * Disable remember token.
+     */
+    public function getRememberTokenName()
+    {
+        return '';
+    }
 
     protected $casts = [
         'email_verified_at' => 'datetime',

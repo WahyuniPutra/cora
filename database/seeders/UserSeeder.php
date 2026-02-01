@@ -34,4 +34,4 @@ class UserSeeder extends Seeder
     }
 }
 // To run this seeder:
-// php artisan db:seed --class=AntiPolaSeeder
+// php artisan db:seed --class=AntipolaSeeder

@@ -102,10 +102,10 @@ class MonitoringController extends Controller
             // Data Header
             $projectName = $session->project->name ?? '-';
             $stakeholderName = $session->stakeholder->user->name ?? '-';
-            // Mitra: Prefer institution, fallback to role_label
-            $mitra = $session->stakeholder->user->institution ?? $session->stakeholder->role_label ?? '-';
-            // Pekerjaan: Prefer position, fallback to '-'
-            $pekerjaan = $session->stakeholder->user->position ?? '-';
+            // Mitra: Institution only
+            $mitra = $session->stakeholder->user->institution ?? '-';
+            // Role: Position from user
+            $role = $session->stakeholder->user->position ?? '-';
             $ticketCode = $session->stakeholder->ticket->code ?? '-';
 
             // Row 1: Nama Project
@@ -114,8 +114,8 @@ class MonitoringController extends Controller
             fputcsv($file, ['Nama Stakeholder :', $stakeholderName]);
             // Row 3: Mitra
             fputcsv($file, ['Mitra :', $mitra]);
-            // Row 4: Pekerjaan
-            fputcsv($file, ['Pekerjaan :', $pekerjaan]);
+            // Row 4: Role
+            fputcsv($file, ['Role :', $role]);
             // Row 5: Kode Ticket
             fputcsv($file, ['Kode Ticket :', $ticketCode]);
             

@@ -371,7 +371,6 @@ USER;
         return RagKnowledge::create([
             'project_id' => $message->session->project_id ?? null,
             'question' => $message->content,
-            'validated_answer' => null,
             'source_type' => $sourceType,
             'is_valid' => true,
         ]);
@@ -501,7 +500,8 @@ PROMPT;
         $domainLabel = $taxonomy['domain']['label'] ?? 'General';
         $domainKey = $taxonomy['domain']['key'] ?? 'general';
         
-        $roleLabel = $persona->stakeholder->role_label ?? 'Stakeholder';
+        // Prioritize User Position, then Stakeholder Role Label
+        $roleLabel = $persona->stakeholder->user->position ?? $persona->stakeholder->role_label ?? 'Stakeholder';
         
         // Generate tags from narrative or taxonomy
         $tags = [];
