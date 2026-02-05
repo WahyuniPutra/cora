@@ -19,24 +19,36 @@ class RagService
     }
     public function findBestRagPersona(string $text): ?RagPersona
     {
-        // Filter hanya ambil yang kualitasnya tinggi (>= 7)
-        $all = RagPersona::where('rating', '>=', 7)->get();
-        if ($all->isEmpty()) {
+        // 1. Generate Query Embedding
+        $queryVec = $this->llm->embed($text);
+        if (empty($queryVec)) {
+            // Fallback to old logic if embedding fails? Or just return null?
+            // Let's fallback to semantic score if embedding is empty, but for now assuming it works.
             return null;
         }
-        $candidates = $all->values()->map(function ($item, $idx) {
-            $item->rag_tmp_index = $idx;
-            $concat = trim(($item->domain ?? '') . ' ' . ($item->role ?? '') . ' ' . ($item->tags ?? ''));
-            $item->question = $concat;
+
+        // 2. Fetch Candidates with embeddings
+        $candidates = RagPersona::where('rating', '>=', 7)
+            ->whereNotNull('embedding')
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        // 3. Calculate Similarity
+        $scored = $candidates->map(function ($item) use ($queryVec) {
+            $docVec = $item->embedding;
+            if (empty($docVec)) {
+                $item->similarity = 0;
+            } else {
+                $item->similarity = $this->calculateCosineSimilarity($queryVec, $docVec);
+            }
             return $item;
         });
-        $scores = $this->semanticScoreCandidates($candidates, $text);
-        $best = $candidates->map(function ($item) use ($scores) {
-            $idx = $item->rag_tmp_index;
-            $item->rag_score = $scores[$idx] ?? 0;
-            return $item;
-        })->sortByDesc('rag_score')->first();
-        return $best ?: null;
+
+        // 4. Sort & Get Best
+        return $scored->sortByDesc('similarity')->first();
     }
     /**
      * Ambil antipola yang paling relevan secara semantik dengan konteks percakapan.
@@ -44,82 +56,119 @@ class RagService
      */
     public function getSemanticAntipolaExamples(string $query, int $limit = 3): Collection
     {
-        $all = Antipola::all();
+        // 1. Generate Query Embedding
+        $queryVec = $this->llm->embed($query);
+        if (empty($queryVec)) {
+            return collect([]);
+        }
 
-        // Siapkan kandidat untuk scoring
-        $candidates = $all->map(function ($item, $idx) {
-            // Clone atau set properti sementara
-            $item->rag_tmp_index = $idx;
-            // Teks yang akan dinilai relevansinya oleh LLM
-            // Kita ingin mencari antipola yang deskripsi/contoh salahnya "mirip" dengan situasi saat ini
-            // atau "mirip" dengan apa yang mungkin ditanyakan.
-            $item->question = "Kesalahan {$item->code}: {$item->description}. Contoh salah: {$item->bad_example}";
+        // 2. Fetch All Candidates (yang punya embedding)
+        // Dataset Antipola kecil (< 50 items), jadi fetch all is fine.
+        $candidates = Antipola::whereNotNull('embedding')->get();
+
+        if ($candidates->isEmpty()) {
+            return collect([]);
+        }
+
+        // 3. Calculate Similarity
+        $scored = $candidates->map(function ($item) use ($queryVec) {
+            $docVec = $item->embedding; // Casted to array by Model
+            if (empty($docVec)) {
+                $item->similarity = 0;
+            } else {
+                $item->similarity = $this->calculateCosineSimilarity($queryVec, $docVec);
+            }
             return $item;
         });
 
-        // Gunakan method scoring yang sudah ada
-        $scores = $this->semanticScoreCandidates($candidates, $query);
-
-        // Map skor kembali ke item
-        $scored = $candidates->map(function ($item) use ($scores) {
-            $idx = $item->rag_tmp_index;
-            $item->rag_score = $scores[$idx] ?? 0;
-            return $item;
-        });
-
+        // 4. Sort & Take Top N
+        // Threshold opsional: misal > 0.4
         return $scored
-            ->sortByDesc('rag_score')
+            ->sortByDesc('similarity')
             ->take($limit)
             ->values();
     }
 
     /**
+     * Hitung Cosine Similarity antara dua vektor.
+     */
+    protected function calculateCosineSimilarity(array $vecA, array $vecB): float
+    {
+        $dotProduct = 0;
+        $normA = 0;
+        $normB = 0;
+
+        $count = min(count($vecA), count($vecB));
+
+        for ($i = 0; $i < $count; $i++) {
+            $dotProduct += $vecA[$i] * $vecB[$i];
+            $normA += $vecA[$i] * $vecA[$i];
+            $normB += $vecB[$i] * $vecB[$i];
+        }
+
+        if ($normA == 0 || $normB == 0) {
+            return 0;
+        }
+
+        return $dotProduct / (sqrt($normA) * sqrt($normB));
+    }
+
+    /**
      * Ambil contoh pertanyaan BAGUS (Good Examples) yang relevan secara semantik.
-     * Sumber: RagKnowledge (self_learned) + Antipola (good_example).
+     * Menggunakan Vector Search.
      */
     public function getSemanticGoodExamples(string $query, int $projectId, int $limit = 5): Collection
     {
-        // 1. Ambil dari Self Learned (History pertanyaan valid project ini)
-        $selfLearned = RagKnowledge::query()
-            ->where('project_id', $projectId)
+        // 1. Generate Query Embedding
+        $queryVec = $this->llm->embed($query);
+        if (empty($queryVec)) {
+            return collect([]);
+        }
+
+        // 2. Fetch Candidates
+        // a. RagKnowledge (Self Learned)
+        $selfLearned = RagKnowledge::where('project_id', $projectId)
             ->where('source_type', 'self_learned')
+            ->whereNotNull('embedding')
             ->latest()
-            ->limit(30) // Ambil pool kandidat
+            ->limit(100) // Ambil cukup banyak untuk di-scan
             ->get();
 
-        // 2. Ambil dari Antipola Good Examples (Generic best practices)
-        $antipolaGood = Antipola::query()
-            ->whereNotNull('good_example')
-            ->get()
-            ->map(function ($a) {
-                // Konversi ke struktur mirip RagKnowledge
-                return new RagKnowledge([
-                    'question' => $a->good_example,
-                    'source_type' => 'antipola_good_' . $a->code,
-                ]);
-            });
+        // b. Antipola Good Examples
+        // Kita gunakan embedding Antipola yang sudah ada
+        $antipola = Antipola::whereNotNull('good_example')
+            ->whereNotNull('embedding')
+            ->get();
 
-        // Gabung kandidat
-        $candidates = $selfLearned->concat($antipolaGood);
+        // 3. Calculate Similarity & Merge
+        $candidates = collect();
 
-        // Beri index
-        $candidates = $candidates->values()->map(function ($item, $idx) {
-            $item->rag_tmp_index = $idx;
-            return $item;
-        });
+        // Process Self Learned
+        foreach ($selfLearned as $item) {
+            $sim = $this->calculateCosineSimilarity($queryVec, $item->embedding);
+            $item->similarity = $sim;
+            $candidates->push($item);
+        }
 
-        // Scoring
-        $scores = $this->semanticScoreCandidates($candidates, $query);
+        // Process Antipola
+        foreach ($antipola as $a) {
+            $sim = $this->calculateCosineSimilarity($queryVec, $a->embedding);
+            
+            // Konversi ke struktur seragam
+            $wrapper = new RagKnowledge([
+                'question' => $a->good_example,
+                'source_type' => 'antipola_good_' . $a->code,
+            ]);
+            $wrapper->similarity = $sim;
+            // Hack: set ID negatif biar gak conflict kalau butuh ID
+            $wrapper->id = -1 * $a->id; 
+            
+            $candidates->push($wrapper);
+        }
 
-        // Assign score
-        $scored = $candidates->map(function ($item) use ($scores) {
-            $idx = $item->rag_tmp_index;
-            $item->rag_score = $scores[$idx] ?? 0;
-            return $item;
-        });
-
-        return $scored
-            ->sortByDesc('rag_score')
+        // 4. Sort & Take Top N
+        return $candidates
+            ->sortByDesc('similarity')
             ->take($limit)
             ->values();
     }
@@ -146,31 +195,38 @@ class RagService
                 ->first();
         }
 
-        // ========== 2. Pecah query jadi keyword sederhana ==========
-        $keywords = collect(preg_split('/\s+/u', mb_strtolower($query, 'UTF-8')))
-            ->filter(fn($w) => mb_strlen($w) > 3)
-            ->take(10)
-            ->values();
+        // ========== 2. Generate Query Embedding ==========
+        $queryVec = $this->llm->embed($query);
 
-        // ========== 3. Ambil kandidat pengetahuan dari rag_knowledge ==========
-        $baseQuery = RagKnowledge::query()
+        // ========== 3. Ambil kandidat pengetahuan dari rag_knowledge (Vector Search) ==========
+        $baseQuery = RagKnowledge::whereNotNull('embedding')
             ->where(function ($q) use ($projectId) {
                 $q->whereNull('project_id')
                     ->orWhere('project_id', $projectId);
             });
 
-        if ($keywords->isNotEmpty()) {
-            $baseQuery->where(function ($q) use ($keywords) {
-                foreach ($keywords as $word) {
-                    $q->orWhere('question', 'LIKE', '%' . $word . '%');
+        $candidates = $baseQuery->get();
+
+        // Calculate Similarity
+        if (!empty($queryVec)) {
+            $candidates = $candidates->map(function ($item) use ($queryVec, $projectId) {
+                $sim = $this->calculateCosineSimilarity($queryVec, $item->embedding);
+                
+                // Boost sedikit untuk project yang sama agar lebih prioritas daripada global jika mirip
+                if ($item->project_id === $projectId) {
+                    $sim += 0.05; 
                 }
+                
+                $item->similarity = $sim;
+                return $item;
+            });
+        } else {
+            // Fallback if embedding fails (shouldn't happen often)
+            $candidates = $candidates->map(function ($item) {
+                $item->similarity = 0;
+                return $item;
             });
         }
-
-        $candidates = $baseQuery
-            ->latest()
-            ->limit(50)
-            ->get();
 
         // ========== 4. Kalau ada persona, jadikan “virtual knowledge chunk” ==========
         if ($persona && $persona->content) {
@@ -216,149 +272,19 @@ class RagService
             // supaya bisa di-sort bareng collection biasa
             $personaChunk->exists = false;
             $personaChunk->id = null;
+            
+            // Persona selalu paling relevan
+            $personaChunk->similarity = 2.0; // Max score > 1.0
 
             // masukkan di depan kumpulan kandidat
             $candidates->prepend($personaChunk);
         }
 
-        // beri index sementara untuk keperluan semantic scoring
-        $candidates = $candidates->values()->each(function ($item, $idx) {
-            $item->rag_tmp_index = $idx;
-        });
-
-        // ========== 5. Reranking heuristik + semantic ==========
-        $semanticScores = $this->semanticScoreCandidates($candidates, $query);
-
-        $scored = $candidates->map(function ($item) use ($projectId, $keywords, $semanticScores) {
-            $score = 0;
-
-            // Persona → score tinggi supaya selalu ikut
-            if ($item->source_type === 'persona') {
-                $score += 100;
-            }
-
-            // project spesifik dapat skor lebih tinggi
-            if ($item->project_id === $projectId) {
-                $score += 10;
-            } elseif (is_null($item->project_id)) {
-                $score += 5; // pengetahuan global
-            }
-
-            // Source type lain
-            if ($item->source_type === 'self_learned' || $item->source_type === 'admin_seed') {
-                $score += 5;
-            }
-
-            // Kecocokan keyword
-            $text = mb_strtolower($item->question ?? '', 'UTF-8');
-            foreach ($keywords as $word) {
-                if (str_contains($text, $word)) {
-                    $score += 2;
-                }
-            }
-
-            // Recency bonus kecil
-            if ($item->created_at) {
-                $ageInDays = now()->diffInDays($item->created_at);
-                $score += max(0, 5 - (int) ($ageInDays / 30));
-            }
-
-            // Semantic similarity score (0–100) dari LLM
-            $idx = $item->rag_tmp_index ?? null;
-            if ($idx !== null && isset($semanticScores[$idx])) {
-                $score += (int) $semanticScores[$idx];
-            }
-
-            $item->rag_score = $score;
-
-            return $item;
-        });
-
-        return $scored
-            ->sortByDesc('rag_score')
+        // ========== 5. Sort & Take Top N ==========
+        return $candidates
+            ->sortByDesc('similarity')
             ->take($limit)
             ->values();
-    }
-
-    /**
-     * Beri skor semantic (0–100) untuk kandidat RAG terhadap query menggunakan LLM.
-     * Menggunakan daftar kandidat yang sudah dibatasi dan diberi rag_tmp_index.
-     */
-    protected function semanticScoreCandidates(Collection $candidates, string $query): array
-    {
-        if ($candidates->isEmpty()) {
-            return [];
-        }
-
-        // Batasi jumlah yang dinilai LLM untuk efisiensi
-        $limited = $candidates->take(15)->values();
-
-        $itemsText = $limited->map(function ($item) {
-            $idx = $item->rag_tmp_index ?? null;
-            if ($idx === null) {
-                return null;
-            }
-
-            $text = $item->question ?? '';
-            $preview = mb_substr($text, 0, 200);
-
-            return "#{$idx}: {$preview}";
-        })->filter()->implode("\n");
-
-        if ($itemsText === '') {
-            return [];
-        }
-
-        $systemPrompt = <<<SYS
-Anda adalah model yang menilai kesesuaian konteks terhadap sebuah query wawancara kebutuhan perangkat lunak.
-Berikan skor 0 sampai 100 untuk setiap item, di mana 0 = tidak relevan, 100 = sangat relevan.
-Kembalikan hasil dalam format JSON valid tanpa teks lain, dengan struktur:
-{"scores": {"0": 80, "3": 65, "...": 50}}
-SYS;
-
-        $userPrompt = <<<USER
-Query:
-{$query}
-
-Daftar kandidat konteks:
-{$itemsText}
-
-Untuk setiap nomor (#index), berikan skor relevansi semantic terhadap query.
-USER;
-
-        try {
-            $response = $this->llm->chat([
-                ['role' => 'system', 'content' => $systemPrompt],
-                ['role' => 'user', 'content' => $userPrompt],
-            ]);
-
-            // Bersihkan markdown formatting ```json ... ``` jika ada
-            $cleaned = preg_replace('/^```json\s*|\s*```$/', '', trim((string) $response));
-            $cleaned = trim($cleaned);
-
-            $data = json_decode($cleaned, true, 512, JSON_THROW_ON_ERROR);
-            $scores = $data['scores'] ?? [];
-
-            // Normalisasi: pastikan hanya integer 0–100
-            $clean = [];
-            foreach ($scores as $key => $val) {
-                $i = (int) $val;
-                if ($i < 0) {
-                    $i = 0;
-                } elseif ($i > 100) {
-                    $i = 100;
-                }
-                $clean[(int) $key] = $i;
-            }
-
-            return $clean;
-        } catch (\Throwable $e) {
-            Log::warning('Semantic RAG scoring failed', [
-                'error' => $e->getMessage(),
-            ]);
-
-            return [];
-        }
     }
 
     /**

@@ -17,5 +17,10 @@ class Antipola extends Model
         'description',
         'bad_example',
         'good_example',
+        'embedding',
+    ];
+
+    protected $casts = [
+        'embedding' => 'array',
     ];
 }

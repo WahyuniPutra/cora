@@ -18,10 +18,12 @@ class RagPersona extends Model
         'content',
         'source_type',
         'rating',
+        'embedding',
     ];
 
     protected $casts = [
         'content' => 'array',
+        'embedding' => 'array',
     ];
 
     public function personas()

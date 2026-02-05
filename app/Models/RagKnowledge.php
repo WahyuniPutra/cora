@@ -16,6 +16,13 @@ class RagKnowledge extends Model
         'question',
         'source_type',   // self_learned, self_repaired, admin_seed, ...
         'is_valid',
+        'validated_answer',
+        'embedding',
+    ];
+
+    protected $casts = [
+        'is_valid' => 'boolean',
+        'embedding' => 'array',
     ];
 
     public function project()
