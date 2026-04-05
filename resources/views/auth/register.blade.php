@@ -65,7 +65,12 @@
         <!-- Geographic Location -->
         <div class="mt-4">
             <x-input-label for="geographic_location" :value="__('Geographic Location')" />
-            <x-text-input id="geographic_location" class="block mt-1 w-full" type="text" name="geographic_location" :value="old('geographic_location')" placeholder="e.g. Jakarta, Indonesia" required />
+            <select id="geographic_location" name="geographic_location" class="block mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm" required>
+                <option value="">Pilih Lokasi</option>
+                <option value="Urban (Perkotaan)" {{ old('geographic_location') == 'Urban (Perkotaan)' ? 'selected' : '' }}>Urban (Perkotaan)</option>
+                <option value="Suburban (Pinggiran Kota)" {{ old('geographic_location') == 'Suburban (Pinggiran Kota)' ? 'selected' : '' }}>Suburban (Pinggiran Kota)</option>
+                <option value="Rural (Pedesaan/Remote)" {{ old('geographic_location') == 'Rural (Pedesaan/Remote)' ? 'selected' : '' }}>Rural (Pedesaan/Remote)</option>
+            </select>
             <x-input-error :messages="$errors->get('geographic_location')" class="mt-2" />
         </div>
 

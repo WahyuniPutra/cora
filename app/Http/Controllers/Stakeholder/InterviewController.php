@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Stakeholder;
 use App\Http\Controllers\Controller;
 use App\Models\InterviewSession;
 use App\Models\Message;
+use App\Models\User;
 use App\Services\InterviewSessionService;
 use App\Services\GeminiClient;
 use Illuminate\Http\Request;
@@ -23,7 +24,11 @@ class InterviewController extends Controller
      */
     public function show(InterviewSession $session)
     {
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+        $user = User::findOrFail($userId);
 
         // Pastikan session ini milik stakeholder yang login
         if ($session->stakeholder->user_id !== $user->id) {
@@ -85,7 +90,11 @@ class InterviewController extends Controller
             'content' => 'required|string',
         ]);
 
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+        $user = User::findOrFail($userId);
 
         if ($session->stakeholder->user_id !== $user->id) {
             abort(403);
@@ -104,7 +113,9 @@ class InterviewController extends Controller
         // 1) Kalau sesi sudah completed → tidak boleh kirim pesan
         if ($session->status === 'completed') {
             if ($request->wantsJson()) {
-                return response()->json(['error' => 'Sesi ini sudah diakhiri.'], 422);
+                return response()->json([
+                    'error' => 'Sesi ini sudah diakhiri.',
+                ], 422);
             }
             return back()->withErrors([
                 'content' => 'Sesi ini sudah diakhiri. Anda masih bisa melihat riwayat, tetapi tidak dapat mengirim pesan baru.',
@@ -114,7 +125,9 @@ class InterviewController extends Controller
         // 2) Kalau tiket BELUM MULAI → tolak
         if ($isNotStarted) {
             if ($request->wantsJson()) {
-                return response()->json(['error' => 'Wawancara belum dimulai.'], 422);
+                return response()->json([
+                    'error' => 'Wawancara belum dimulai.',
+                ], 422);
             }
             return back()->withErrors([
                 'content' => 'Sesi wawancara belum dimulai. Silakan kembali pada ' . $startTime->format('d M Y H:i') . '.',
@@ -124,7 +137,9 @@ class InterviewController extends Controller
         // 3) Kalau tiket EXPIRED → tolak
         if ($isExpired) {
             if ($request->wantsJson()) {
-                return response()->json(['error' => 'Tiket expired.'], 422);
+                return response()->json([
+                    'error' => 'Tiket expired.',
+                ], 422);
             }
             return back()->withErrors([
                 'content' => 'Tiket Anda sudah kadaluarsa. Riwayat sesi ini masih dapat dilihat, namun pesan baru tidak dapat dikirim.',
@@ -211,7 +226,9 @@ class InterviewController extends Controller
 
                 if ($request->wantsJson()) {
                     session()->flash('success', 'Sesi wawancara telah diakhiri berdasarkan konfirmasi Anda.');
-                    return response()->json(['redirect' => route('interview.show', $session->id)]);
+                    return response()->json([
+                        'redirect' => route('interview.show', $session->id),
+                    ]);
                 }
 
                 return redirect()
@@ -239,7 +256,7 @@ class InterviewController extends Controller
                         'notification' => [
                             'type' => 'info',
                             'message' => 'Sesi dilanjutkan kembali untuk menggali kebutuhan lebih dalam.'
-                        ]
+                        ],
                     ]);
                 }
 
@@ -257,7 +274,9 @@ class InterviewController extends Controller
 
             if ($request->wantsJson()) {
                 $newMessages = $session->messages()->where('id', '>', $lastId)->get();
-                return response()->json(['messages' => $newMessages]);
+                return response()->json([
+                    'messages' => $newMessages,
+                ]);
             }
 
             return redirect()->route('interview.show', $session->id);
@@ -291,7 +310,7 @@ class InterviewController extends Controller
                     'notification' => [
                         'type' => 'success',
                         'message' => 'Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.'
-                    ]
+                    ],
                 ]);
             }
 
@@ -318,7 +337,7 @@ class InterviewController extends Controller
         if (!$response) {
             if ($request->wantsJson()) {
                 return response()->json([
-                    'error' => $errorMessage
+                    'error' => $errorMessage,
                 ], 500);
             }
             
@@ -331,7 +350,9 @@ class InterviewController extends Controller
 
         if ($request->wantsJson()) {
             $newMessages = $session->messages()->where('id', '>', $lastId)->get();
-            return response()->json(['messages' => $newMessages]);
+            return response()->json([
+                'messages' => $newMessages,
+            ]);
         }
 
         return redirect()->route('interview.show', $session->id);
@@ -342,7 +363,11 @@ class InterviewController extends Controller
      */
     public function summary(InterviewSession $session)
     {
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+        $user = User::findOrFail($userId);
         if ($session->stakeholder->user_id !== $user->id) {
             abort(403);
         }
@@ -363,7 +388,11 @@ class InterviewController extends Controller
      */
     public function requestEnd(InterviewSession $session, Request $request)
     {
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+        $user = User::findOrFail($userId);
         if ($session->stakeholder->user_id !== $user->id) {
             abort(403);
         }
@@ -390,7 +419,11 @@ class InterviewController extends Controller
      */
     public function index()
     {
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+        $user = User::findOrFail($userId);
 
         // Ambil stakeholder (user ini bisa punya beberapa project)
         $stakeholders = $user->stakeholders()->with(['project', 'sessions'])->get();

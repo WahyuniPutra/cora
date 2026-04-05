@@ -63,6 +63,8 @@ Route::get('/dashboard', function () {
 Route::middleware('auth')->group(function () {
     Route::middleware('auth')->get('/profile', [UniversalProfileController::class, 'show'])->name('profile.show');
     Route::middleware('auth')->post('/profile', [UniversalProfileController::class, 'update'])->name('profile.update');
+    Route::middleware('auth')->patch('/profile', [UniversalProfileController::class, 'update']);
+    Route::middleware('auth')->delete('/profile', [UniversalProfileController::class, 'destroy']);
 });
 
 // =======================

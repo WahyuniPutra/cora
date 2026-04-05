@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AntipolaSeeder::class,
             RagPersonaSeeder::class,
-            // AdminSeeder::class, // Allow this if needed
+            AdminSeeder::class,
             // UserSeeder::class,
         ]);
     }

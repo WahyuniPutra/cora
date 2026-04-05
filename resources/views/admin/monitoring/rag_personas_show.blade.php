@@ -7,6 +7,25 @@
             $content = json_decode($content, true);
         }
         $result = $content['json_schema']['result'] ?? [];
+        $internal = $result['internal_layer'] ?? [];
+        $external = $result['external_layer'] ?? [];
+
+        if (empty($internal) && (isset($result['full_name']) || isset($result['demographics']))) {
+            $internal = [
+                'full_name' => $result['full_name'] ?? null,
+                'demographics' => $result['demographics'] ?? [],
+            ];
+        }
+
+        $scientific = $external['scientific_struct'] ?? ($result['scientific_struct'] ?? []);
+        $goals = $external['goals'] ?? ($scientific['cognitive_empathy']['goals'] ?? []);
+        $painPoints = $external['pain_points'] ?? ($scientific['affective_empathy']['pain_points'] ?? []);
+        $fears = $scientific['affective_empathy']['fears'] ?? [];
+        $motivations = $scientific['affective_empathy']['motivations'] ?? [];
+
+        if (empty($motivations) && !empty($external['motivation'])) {
+            $motivations = is_array($external['motivation']) ? $external['motivation'] : [$external['motivation']];
+        }
     @endphp
 
     <main class="min-h-screen bg-gradient-to-b from-white via-blue-50 to-white py-8">
@@ -105,19 +124,19 @@
                         <div class="space-y-4">
                             <div>
                                 <label class="text-xs font-semibold text-slate-500 uppercase">Full Name</label>
-                                <div class="text-slate-800 font-medium">{{ $result['full_name'] ?? '-' }}</div>
+                                <div class="text-slate-800 font-medium">{{ $internal['full_name'] ?? '-' }}</div>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-slate-500 uppercase">Age</label>
-                                <div class="text-slate-800">{{ $result['demographics']['age'] ?? '-' }} Tahun</div>
+                                <div class="text-slate-800">{{ $internal['demographics']['age'] ?? '-' }} Tahun</div>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-slate-500 uppercase">Education</label>
-                                <div class="text-slate-800">{{ $result['demographics']['education'] ?? '-' }}</div>
+                                <div class="text-slate-800">{{ $internal['demographics']['education'] ?? '-' }}</div>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold text-slate-500 uppercase">Occupation</label>
-                                <div class="text-slate-800">{{ $result['demographics']['occupation'] ?? '-' }}</div>
+                                <div class="text-slate-800">{{ $internal['demographics']['occupation'] ?? '-' }}</div>
                             </div>
                         </div>
                     </div>
@@ -164,13 +183,13 @@
                                     <div>
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Mental Model</span>
                                         <p class="text-sm text-slate-600 mt-1 bg-slate-50 p-2 rounded border border-slate-100">
-                                            {{ $result['scientific_struct']['cognitive_empathy']['mental_model'] ?? '-' }}
+                                            {{ $scientific['cognitive_empathy']['mental_model'] ?? '-' }}
                                         </p>
                                     </div>
                                     <div>
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Goals</span>
                                         <ul class="list-disc list-inside text-sm text-slate-600 mt-1 pl-2">
-                                            @forelse ($result['scientific_struct']['cognitive_empathy']['goals'] ?? [] as $goal)
+                                            @forelse ($goals ?? [] as $goal)
                                                 <li>{{ $goal }}</li>
                                             @empty
                                                 <li class="italic text-slate-400">-</li>
@@ -187,7 +206,7 @@
                                     <div>
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Pain Points</span>
                                         <ul class="list-disc list-inside text-sm text-red-600 mt-1 pl-2">
-                                            @forelse ($result['scientific_struct']['affective_empathy']['pain_points'] ?? [] as $point)
+                                            @forelse ($painPoints ?? [] as $point)
                                                 <li>{{ $point }}</li>
                                             @empty
                                                 <li class="italic text-slate-400">-</li>
@@ -197,7 +216,7 @@
                                     <div>
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Fears</span>
                                         <ul class="list-disc list-inside text-sm text-orange-600 mt-1 pl-2">
-                                            @forelse ($result['scientific_struct']['affective_empathy']['fears'] ?? [] as $fear)
+                                            @forelse ($fears ?? [] as $fear)
                                                 <li>{{ $fear }}</li>
                                             @empty
                                                 <li class="italic text-slate-400">-</li>
@@ -207,7 +226,7 @@
                                     <div>
                                         <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Motivations</span>
                                         <ul class="list-disc list-inside text-sm text-blue-600 mt-1 pl-2">
-                                            @forelse ($result['scientific_struct']['affective_empathy']['motivations'] ?? [] as $motivation)
+                                            @forelse ($motivations ?? [] as $motivation)
                                                 <li>{{ $motivation }}</li>
                                             @empty
                                                 <li class="italic text-slate-400">-</li>
@@ -219,7 +238,7 @@
                         </div>
 
                         {{-- Legacy Fallback (Hidden if Scientific exists) --}}
-                        @if(empty($result['scientific_struct']))
+                        @if(empty($scientific))
                             <div class="mt-4 pt-4 border-t border-slate-100">
                                 <h4 class="font-semibold text-slate-700 mb-2">Legacy Key Points</h4>
                                 <ul class="space-y-2">

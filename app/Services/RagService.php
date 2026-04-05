@@ -252,12 +252,56 @@ class RagService
                 
                 // Format teks ringkas untuk LLM
                 $narrative = $result['narative'] ?? '';
-                $mixed = $result['mixed'] ?? '';
-                $bullets = isset($result['bullets']) && is_array($result['bullets']) 
-                    ? implode("\n- ", $result['bullets']) 
-                    : ($result['bullets'] ?? '');
-                
-                $textContext = "Ringkasan:\n{$mixed}\n\nDetail:\n{$narrative}\n\nPoin Penting:\n- {$bullets}";
+                $internal = $result['internal_layer'] ?? [];
+                $external = $result['external_layer'] ?? [];
+
+                if (empty($internal) && (isset($result['full_name']) || isset($result['demographics']))) {
+                    $internal = [
+                        'full_name' => $result['full_name'] ?? null,
+                        'demographics' => $result['demographics'] ?? [],
+                    ];
+                }
+
+                $fullName = $internal['full_name'] ?? '';
+                $occupation = $internal['demographics']['occupation'] ?? '';
+                $goals = $external['goals'] ?? [];
+                $painPoints = $external['pain_points'] ?? [];
+                $motivation = $external['motivation'] ?? '';
+                $techInteraction = $external['tech_interaction'] ?? '';
+                $collaborationStyle = $external['collaboration_style'] ?? '';
+
+                $lines = [];
+                if ($fullName !== '' || $occupation !== '') {
+                    $lines[] = trim("Nama: {$fullName} | Peran: {$occupation}");
+                }
+                if (!empty($goals) && is_array($goals)) {
+                    $lines[] = "Goals:\n- " . implode("\n- ", array_slice($goals, 0, 5));
+                }
+                if (!empty($painPoints) && is_array($painPoints)) {
+                    $lines[] = "Pain Points:\n- " . implode("\n- ", array_slice($painPoints, 0, 5));
+                }
+                if (is_string($motivation) && trim($motivation) !== '') {
+                    $lines[] = "Motivation:\n{$motivation}";
+                }
+                if (is_string($techInteraction) && trim($techInteraction) !== '') {
+                    $lines[] = "Tech Interaction:\n{$techInteraction}";
+                }
+                if (is_string($collaborationStyle) && trim($collaborationStyle) !== '') {
+                    $lines[] = "Collaboration Style:\n{$collaborationStyle}";
+                }
+                if (is_string($narrative) && trim($narrative) !== '') {
+                    $lines[] = "Narrative:\n{$narrative}";
+                }
+
+                if (!empty($lines)) {
+                    $textContext = implode("\n\n", $lines);
+                } else {
+                    $mixed = $result['mixed'] ?? '';
+                    $bullets = isset($result['bullets']) && is_array($result['bullets'])
+                        ? implode("\n- ", $result['bullets'])
+                        : ($result['bullets'] ?? '');
+                    $textContext = "Ringkasan:\n{$mixed}\n\nDetail:\n{$narrative}\n\nPoin Penting:\n- {$bullets}";
+                }
             } else {
                 $textContext = (string) $contentData;
             }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Services\GeminiClient;
 
 class RagKnowledge extends Model
 {
@@ -28,5 +29,45 @@ class RagKnowledge extends Model
     public function project()
     {
         return $this->belongsTo(Project::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (RagKnowledge $model) {
+            if (app()->environment('testing')) {
+                return;
+            }
+
+            if (!empty($model->embedding)) {
+                return;
+            }
+
+            if (!$model->wasRecentlyCreated && !$model->wasChanged(['question', 'validated_answer'])) {
+                return;
+            }
+
+            $apiKey = config('gemini.api_key');
+            if (empty($apiKey)) {
+                return;
+            }
+
+            $text = (string) ($model->question ?? '');
+            if ($text === '') {
+                return;
+            }
+
+            if (!empty($model->validated_answer)) {
+                $text .= "\nAnswer: " . $model->validated_answer;
+            }
+
+            try {
+                $embedding = app(GeminiClient::class)->embed($text);
+                if (!empty($embedding)) {
+                    $model->updateQuietly(['embedding' => $embedding]);
+                }
+            } catch (\Throwable $e) {
+                return;
+            }
+        });
     }
 }

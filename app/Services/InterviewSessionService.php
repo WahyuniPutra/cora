@@ -220,7 +220,7 @@ SYS;
         $summaryContext = $this->summarizeContextForRag($messages);
 
         //    (Opsional) rewrite query
-        $persona = $this->ensurePersona($stakeholder);
+        $persona = $this->ensurePersona($stakeholder, $project->id);
         $personaText = $persona->content ?? '';
         
         $searchQuery = $this->rewriteQueryForRag(
@@ -514,15 +514,6 @@ CORRECTION;
                 ]);
             }
 
-            // Opsional: Log thought process untuk debugging
-            if ($thoughtProcess) {
-                Log::info('CoT Thought Process', [
-                    'session_id' => $session->id,
-                    'message_id' => $agentMessage->id,
-                    'thought' => $thoughtProcess
-                ]);
-            }
-
             $lastMessage = $agentMessage;
 
             // 8. Validasi + self-repair + logging via QuestionValidator
@@ -608,17 +599,21 @@ CORRECTION;
     /**
      * Helper untuk memastikan stakeholder punya persona dummy jika belum ada.
      */
-    protected function ensurePersona($stakeholder)
+    protected function ensurePersona($stakeholder, ?int $projectId = null)
     {
         // Cek apakah relasi personas ada
         if (!method_exists($stakeholder, 'personas')) {
             return (object) ['content' => $stakeholder->background ?? '-'];
         }
 
-        // Ambil persona terakhir untuk project ini
-        $persona = $stakeholder->personas()
-            ->latest()
-            ->first();
+        $personaQuery = $stakeholder->personas()->latest();
+        if ($projectId) {
+            $personaQuery->where('project_id', $projectId);
+        } elseif (!empty($stakeholder->project_id)) {
+            $personaQuery->where('project_id', $stakeholder->project_id);
+        }
+
+        $persona = $personaQuery->first();
 
         if (!$persona) {
             return (object) ['content' => $stakeholder->background ?? '-'];

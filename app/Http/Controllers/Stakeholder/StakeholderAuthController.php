@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Stakeholder;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class StakeholderAuthController extends Controller
 {
@@ -21,6 +23,30 @@ class StakeholderAuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
+
+        $user = User::where('email', $credentials['email'])->first();
+        if (!$user) {
+            return back()
+                ->withErrors(['email' => 'Email belum terdaftar.'])
+                ->onlyInput('email');
+        }
+
+        if (!Hash::check($credentials['password'], $user->password)) {
+            if ($user->password === $credentials['password']) {
+                $user->password = Hash::make($credentials['password']);
+                $user->save();
+            } else {
+            return back()
+                ->withErrors(['email' => 'Password salah.'])
+                ->onlyInput('email');
+            }
+        }
+
+        if (($user->role ?? '') !== 'stakeholder') {
+            return back()
+                ->withErrors(['email' => 'Akun ini bukan stakeholder. Silakan gunakan akun stakeholder atau hubungi admin.'])
+                ->onlyInput('email');
+        }
 
         if (Auth::attempt($credentials)) {
             $user = Auth::user();
@@ -53,21 +79,29 @@ class StakeholderAuthController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', 'min:8'],
             'institution' => ['nullable', 'string', 'max:255'],
-            'position' => ['nullable', 'string', 'max:255'],
-            'date_of_birth' => ['nullable', 'date'],
-            'education' => ['nullable', 'string', 'max:255'],
+            'position' => ['required', 'string', 'max:255'],
+            'date_of_birth' => ['required', 'date'],
+            'gender' => ['required', 'string', 'in:Male,Female'],
+            'education' => ['required', 'string', 'max:255'],
+            'work_status' => ['required', 'string', 'in:Full-time,Part-time,Freelance,Unemployed,Student,Retired,Other'],
+            'geographic_location' => ['required', 'string', 'in:Urban (Perkotaan),Suburban (Pinggiran Kota),Rural (Pedesaan/Remote)'],
+            'family_environment' => ['required', 'string', 'in:Single,Married,Married with children,Living with parents,Other'],
         ]);
 
         // Buat user stakeholder
-        $user = \App\Models\User::create([
+        $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
-            'password' => \Illuminate\Support\Facades\Hash::make($data['password']),
+            'password' => Hash::make($data['password']),
             'role' => 'stakeholder',
             'institution' => $data['institution'] ?? null,
-            'position' => $data['position'] ?? null,
-            'date_of_birth' => $data['date_of_birth'] ?? null,
-            'education' => $data['education'] ?? null,
+            'position' => $data['position'],
+            'date_of_birth' => $data['date_of_birth'],
+            'gender' => $data['gender'],
+            'education' => $data['education'],
+            'work_status' => $data['work_status'],
+            'geographic_location' => $data['geographic_location'],
+            'family_environment' => $data['family_environment'],
         ]);
 
         // Auto-login setelah register (opsional tapi nyaman)

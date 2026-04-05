@@ -34,7 +34,7 @@ class RegisterController extends Controller
             'gender' => ['required', 'string', 'in:Male,Female'],
             'education' => ['required', 'string', 'max:255'],
             'work_status' => ['required', 'string', 'max:255'],
-            'geographic_location' => ['required', 'string', 'max:255'],
+            'geographic_location' => ['required', 'string', 'in:Urban (Perkotaan),Suburban (Pinggiran Kota),Rural (Pedesaan/Remote)'],
             'family_environment' => ['required', 'string', 'max:255'],
         ]);
 

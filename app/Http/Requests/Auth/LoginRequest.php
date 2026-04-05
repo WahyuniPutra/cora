@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +43,20 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), false)) {
+        $credentials = $this->only('email', 'password');
+
+        if (! Auth::attempt($credentials, false)) {
+            $user = User::where('email', $credentials['email'] ?? null)->first();
+            if ($user && is_string($user->password) && ($user->password === ($credentials['password'] ?? ''))) {
+                $user->password = Hash::make($credentials['password']);
+                $user->save();
+
+                if (Auth::attempt($credentials, false)) {
+                    RateLimiter::clear($this->throttleKey());
+                    return;
+                }
+            }
+
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

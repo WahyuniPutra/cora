@@ -72,7 +72,7 @@
                 </div>
 
                 {{-- Chat body --}}
-                <div id="chat-body" class="p-4 md:p-6 h-96 overflow-y-auto bg-gradient-to-b from-white to-blue-50">
+                <div id="chat-body" data-stakeholder-name="{{ $session->stakeholder->user->name }}" class="p-4 md:p-6 h-96 overflow-y-auto bg-gradient-to-b from-white to-blue-50">
                     @forelse ($messages as $msg)
                     @if ($msg->sender === 'stakeholder')
                         {{-- Stakeholder message (right) --}}
@@ -167,11 +167,22 @@
     {{-- AJAX Chat Script --}}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const stakeholderName = @json($session->stakeholder->user->name);
             const chatBody = document.getElementById('chat-body');
+            const stakeholderName = (chatBody && chatBody.dataset && chatBody.dataset.stakeholderName) ? chatBody.dataset.stakeholderName : '';
             const form = document.getElementById('interview-form');
             const indicator = document.getElementById('typing-indicator');
             const contentInput = document.getElementById('content');
+            let typingHideTimer = null;
+
+            function scheduleHideTyping(delayMs) {
+                if (typingHideTimer) {
+                    clearTimeout(typingHideTimer);
+                    typingHideTimer = null;
+                }
+                typingHideTimer = setTimeout(() => {
+                    indicator.classList.add('hidden');
+                }, delayMs);
+            }
 
             // Allow sending with Enter key
             contentInput.addEventListener('keydown', function(e) {
@@ -236,13 +247,11 @@
                         return response.json();
                     })
                     .then(data => {
-                        // Hide loading
-                        indicator.classList.add('hidden');
-
                         if (data.redirect) {
                             // If controller says redirect (e.g. session completed), do it
                             window.location.href = data.redirect;
                         } else {
+                            scheduleHideTyping(0);
                             // Handle messages
                             if (data.messages) {
                                 // Append new agent messages
@@ -266,6 +275,7 @@
                     })
                     .catch(error => {
                         console.error('Error:', error);
+                        scheduleHideTyping(0);
                         
                         // Default friendly message as requested by user
                         let msg = 'Maaf sistem sedang sibuk, kirimkan ulang pesan.';
@@ -285,7 +295,6 @@
                             btn.disabled = false;
                             btn.innerHTML = originalBtnContent;
                         }
-                        indicator.classList.add('hidden');
                     });
                 });
             }

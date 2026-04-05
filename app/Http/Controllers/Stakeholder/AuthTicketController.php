@@ -9,6 +9,7 @@ use App\Models\InterviewSession;
 use App\Services\PersonaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class AuthTicketController extends Controller
 {
@@ -51,7 +52,6 @@ class AuthTicketController extends Controller
             'bg_pain' => 'required|string',
             'bg_goal' => 'required|string',
             'bg_tech' => 'required|string',
-            'bg_story' => 'required|string',
             'bg_motivation' => 'required|string',
         ]);
 
@@ -116,7 +116,7 @@ class AuthTicketController extends Controller
                 'current_constraints' => $request->bg_pain,
                 'future_expectations' => $request->bg_goal,
                 'tech_literacy' => $request->bg_tech,
-                'personal_story' => $request->bg_story,
+                'personal_story' => $request->bg_role,
                 'motivation' => $request->bg_motivation,
             ]);
         } else {
@@ -129,7 +129,7 @@ class AuthTicketController extends Controller
                 'current_constraints' => $request->bg_pain,
                 'future_expectations' => $request->bg_goal,
                 'tech_literacy' => $request->bg_tech,
-                'personal_story' => $request->bg_story,
+                'personal_story' => $request->bg_role,
                 'motivation' => $request->bg_motivation,
             ]);
 
@@ -142,7 +142,7 @@ class AuthTicketController extends Controller
             $this->personaService->ensurePersonaForStakeholderProject($stakeholder);
         } catch (\Throwable $e) {
             // Jangan blokir user hanya karena persona gagal, cukup log
-            \Log::warning('Gagal generate persona', [
+            Log::warning('Gagal generate persona', [
                 'stakeholder_id' => $stakeholder->id,
                 'background_snapshot' => $stakeholder->daily_routine, // Use daily_routine as proxy for background logging
                 'error' => $e->getMessage(),

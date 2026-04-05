@@ -15,7 +15,12 @@ class UniversalProfileController extends Controller
      */
     public function show(Request $request)
     {
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+
+        $user = User::findOrFail($userId);
         return view('profile.show', compact('user'));
     }
 
@@ -24,7 +29,13 @@ class UniversalProfileController extends Controller
      */
     public function update(Request $request)
     {
-        $user = Auth::user();
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+
+        $user = User::findOrFail($userId);
+        $originalEmail = $user->email;
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -33,7 +44,11 @@ class UniversalProfileController extends Controller
             'institution' => ['nullable', 'string', 'max:255'],
             'position' => ['nullable', 'string', 'max:255'],
             'date_of_birth' => ['nullable', 'date'],
+            'gender' => ['nullable', 'string', 'in:Male,Female'],
             'education' => ['nullable', 'string', 'max:255'],
+            'work_status' => ['nullable', 'string', 'max:255'],
+            'geographic_location' => ['nullable', 'string', 'in:Urban (Perkotaan),Suburban (Pinggiran Kota),Rural (Pedesaan/Remote)'],
+            'family_environment' => ['nullable', 'string', 'max:255'],
             'avatar' => ['nullable', 'image', 'max:2048'],
         ]);
 
@@ -42,7 +57,15 @@ class UniversalProfileController extends Controller
         $user->institution = $data['institution'] ?? null;
         $user->position = $data['position'] ?? null;
         $user->date_of_birth = $data['date_of_birth'] ?? null;
+        $user->gender = $data['gender'] ?? null;
         $user->education = $data['education'] ?? null;
+        $user->work_status = $data['work_status'] ?? null;
+        $user->geographic_location = $data['geographic_location'] ?? null;
+        $user->family_environment = $data['family_environment'] ?? null;
+
+        if ($data['email'] !== $originalEmail) {
+            $user->email_verified_at = null;
+        }
 
         if (!empty($data['password'])) {
             $user->password = bcrypt($data['password']);
@@ -58,6 +81,29 @@ class UniversalProfileController extends Controller
         $user->save();
 
         return redirect()->route('profile.show')->with('success', 'Profil berhasil diperbarui.');
+    }
+
+    public function destroy(Request $request)
+    {
+        $request->validateWithBag('userDeletion', [
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $userId = Auth::id();
+        if (!$userId) {
+            abort(403);
+        }
+
+        $user = User::findOrFail($userId);
+
+        Auth::logout();
+
+        $user->delete();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/');
     }
 
     /**

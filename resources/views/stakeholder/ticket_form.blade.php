@@ -31,7 +31,7 @@
                                     Masukkan Tiket Wawancara
                                 </h2>
                                 <p class="text-xs text-blue-500">
-                                    Mohon lengkapi 3 poin di bawah ini agar kami dapat memahami konteks Anda.
+                                    Mohon lengkapi 5 poin di bawah ini agar kami dapat memahami konteks Anda.
                                 </p>
                             </div>
                             <span class="badge badge-sm px-2 badge-primary badge-outline text-xs">
@@ -69,12 +69,12 @@
                                 @enderror
                             </div>
                             <div class="space-y-4">
-                                <!-- 1. Peran & Rutinitas -->
+                                <!-- 1. Peran, Rutinitas, & Cerita Konteks -->
                                 <div class="space-y-1.5">
                                     <label class="label py-0">
-                                        <span class="label-text text-black text-sm font-semibold">1. Peran & Rutinitas Harian <span class="text-red-500">*</span></span>
+                                        <span class="label-text text-black text-sm font-semibold">1. Peran & Rutinitas Harian + Cerita Konteks <span class="text-red-500">*</span></span>
                                     </label>
-                                    <textarea name="bg_role" rows="2" class="textarea textarea-bordered w-full text-sm border-blue-200 bg-blue-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" required placeholder="Contoh: Saya guru SD, setiap hari mengajar 3 kelas dan harus merekap nilai siswa secara manual di buku tulis.">{{ old('bg_role') }}</textarea>
+                                    <textarea name="bg_role" rows="3" class="textarea textarea-bordered w-full text-sm border-blue-200 bg-blue-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" required placeholder="Contoh: Saya guru SD. Setiap hari mengajar 3 kelas dan merekap nilai siswa. Saya sering membawa buku nilai ke rumah karena harus menyelesaikan rekap setelah jam sekolah.">{{ old('bg_role') }}</textarea>
                                     @error('bg_role')
                                         <div class="text-xs text-red-500 mt-1">{{ $message }}</div>
                                     @enderror
@@ -118,21 +118,10 @@
                                     @enderror
                                 </div>
 
-                                <!-- 5. Personal Story -->
+                                <!-- 5. Motivation -->
                                 <div class="space-y-1.5">
                                     <label class="label py-0">
-                                        <span class="label-text text-black text-sm font-semibold">5. Cerita Personal (Konteks Keseharian) <span class="text-red-500">*</span></span>
-                                    </label>
-                                    <textarea name="bg_story" rows="2" class="textarea textarea-bordered w-full text-sm border-blue-200 bg-blue-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" required placeholder="Ceritakan sedikit tentang keseharian Anda yang berkaitan dengan sistem ini.">{{ old('bg_story') }}</textarea>
-                                    @error('bg_story')
-                                        <div class="text-xs text-red-500 mt-1">{{ $message }}</div>
-                                    @enderror
-                                </div>
-
-                                <!-- 6. Motivation -->
-                                <div class="space-y-1.5">
-                                    <label class="label py-0">
-                                        <span class="label-text text-black text-sm font-semibold">6. Motivasi Utama <span class="text-red-500">*</span></span>
+                                        <span class="label-text text-black text-sm font-semibold">5. Motivasi Utama <span class="text-red-500">*</span></span>
                                     </label>
                                     <textarea name="bg_motivation" rows="2" class="textarea textarea-bordered w-full text-sm border-blue-200 bg-blue-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" required placeholder="Apa yang memotivasi Anda untuk menginginkan sistem baru ini?">{{ old('bg_motivation') }}</textarea>
                                     @error('bg_motivation')

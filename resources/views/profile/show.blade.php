@@ -50,10 +50,24 @@
                                 <span class="text-base-content/60">Bergabung</span>
                                 <span class="font-medium">{{ $user->created_at->format('d M Y') }}</span>
                             </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-base-content/60">Email</span>
+                                @if($user->email_verified_at)
+                                    <span class="badge badge-success badge-xs gap-1 pl-2 pr-2 h-5 text-white">Terverifikasi</span>
+                                @else
+                                    <span class="badge badge-warning badge-xs gap-1 pl-2 pr-2 h-5 text-white">Belum</span>
+                                @endif
+                            </div>
                             @if($user->position)
                                 <div class="flex justify-between items-center">
                                     <span class="text-base-content/60">Pekerjaan</span>
                                     <span class="font-medium">{{ $user->position }}</span>
+                                </div>
+                            @endif
+                            @if($user->work_status)
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/60">Status Kerja</span>
+                                    <span class="font-medium">{{ $user->work_status }}</span>
                                 </div>
                             @endif
                             @if($user->age)
@@ -62,10 +76,28 @@
                                     <span class="font-medium">{{ $user->age }} Tahun</span>
                                 </div>
                             @endif
+                            @if($user->gender)
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/60">Gender</span>
+                                    <span class="font-medium">{{ $user->gender === 'Male' ? 'Laki-laki' : ($user->gender === 'Female' ? 'Perempuan' : $user->gender) }}</span>
+                                </div>
+                            @endif
                             @if($user->education)
                                 <div class="flex justify-between items-center">
                                     <span class="text-base-content/60">Pendidikan</span>
                                     <span class="font-medium">{{ $user->education }}</span>
+                                </div>
+                            @endif
+                            @if($user->geographic_location)
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/60">Lokasi</span>
+                                    <span class="font-medium">{{ $user->geographic_location }}</span>
+                                </div>
+                            @endif
+                            @if($user->family_environment)
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/60">Lingkungan</span>
+                                    <span class="font-medium">{{ $user->family_environment }}</span>
                                 </div>
                             @endif
                             <div class="flex justify-between items-center">
@@ -118,7 +150,7 @@
                                 {{-- Email --}}
                                 <div class="form-control w-full">
                                     <label class="label">
-                                        <span class="label-text font-medium">Email Address</span>
+                                        <span class="label-text font-medium">Email</span>
                                     </label>
                                     <input type="email" name="email" value="{{ old('email', $user->email) }}" class="input input-bordered w-full focus:input-primary" required />
                                     @error('email')
@@ -170,6 +202,59 @@
                                     </label>
                                     <input type="text" name="education" value="{{ old('education', $user->education) }}" class="input input-bordered w-full focus:input-primary" placeholder="Contoh: S1 Administrasi Negara" />
                                     @error('education')
+                                        <div class="text-error text-sm mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="form-control w-full">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Gender</span>
+                                    </label>
+                                    <select name="gender" class="select select-bordered w-full focus:select-primary">
+                                        <option value="" @selected(old('gender', $user->gender) === null || old('gender', $user->gender) === '')>-</option>
+                                        <option value="Male" @selected(old('gender', $user->gender) === 'Male')>Laki-laki</option>
+                                        <option value="Female" @selected(old('gender', $user->gender) === 'Female')>Perempuan</option>
+                                    </select>
+                                    @error('gender')
+                                        <div class="text-error text-sm mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="form-control w-full">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Status Pekerjaan</span>
+                                    </label>
+                                    <input type="text" name="work_status" value="{{ old('work_status', $user->work_status) }}" class="input input-bordered w-full focus:input-primary" placeholder="Contoh: PNS, Wiraswasta, Mahasiswa, Ibu Rumah Tangga" />
+                                    @error('work_status')
+                                        <div class="text-error text-sm mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="form-control w-full">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Lokasi Geografis</span>
+                                    </label>
+                                    <select name="geographic_location" class="select select-bordered w-full focus:select-primary">
+                                        <option value="" @selected(old('geographic_location', $user->geographic_location) === null || old('geographic_location', $user->geographic_location) === '')>-</option>
+                                        <option value="Urban (Perkotaan)" @selected(old('geographic_location', $user->geographic_location) === 'Urban (Perkotaan)')>Urban (Perkotaan)</option>
+                                        <option value="Suburban (Pinggiran Kota)" @selected(old('geographic_location', $user->geographic_location) === 'Suburban (Pinggiran Kota)')>Suburban (Pinggiran Kota)</option>
+                                        <option value="Rural (Pedesaan/Remote)" @selected(old('geographic_location', $user->geographic_location) === 'Rural (Pedesaan/Remote)')>Rural (Pedesaan/Remote)</option>
+                                    </select>
+                                    @error('geographic_location')
+                                        <div class="text-error text-sm mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <div class="form-control w-full">
+                                    <label class="label">
+                                        <span class="label-text font-medium">Lingkungan Keluarga</span>
+                                    </label>
+                                    <input type="text" name="family_environment" value="{{ old('family_environment', $user->family_environment) }}" class="input input-bordered w-full focus:input-primary" placeholder="Contoh: Tinggal dengan keluarga besar, mandiri, atau campuran" />
+                                    @error('family_environment')
                                         <div class="text-error text-sm mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
