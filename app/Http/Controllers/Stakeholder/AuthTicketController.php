@@ -51,6 +51,8 @@ class AuthTicketController extends Controller
             'bg_pain' => 'required|string',
             'bg_goal' => 'required|string',
             'bg_tech' => 'required|string',
+            'bg_story' => 'required|string',
+            'bg_motivation' => 'required|string',
         ]);
 
         // Gabungkan input terstruktur menjadi satu string background (DEPRECATED: Now saved to individual columns)
@@ -114,6 +116,8 @@ class AuthTicketController extends Controller
                 'current_constraints' => $request->bg_pain,
                 'future_expectations' => $request->bg_goal,
                 'tech_literacy' => $request->bg_tech,
+                'personal_story' => $request->bg_story,
+                'motivation' => $request->bg_motivation,
             ]);
         } else {
             // User lama pakai tiket yang sama → Update data terbaru
@@ -125,6 +129,8 @@ class AuthTicketController extends Controller
                 'current_constraints' => $request->bg_pain,
                 'future_expectations' => $request->bg_goal,
                 'tech_literacy' => $request->bg_tech,
+                'personal_story' => $request->bg_story,
+                'motivation' => $request->bg_motivation,
             ]);
 
             // Hapus persona lama agar digenerate ulang dengan data baru

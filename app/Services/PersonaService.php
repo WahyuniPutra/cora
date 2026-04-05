@@ -55,28 +55,36 @@ class PersonaService
             $userInfoParts = [
                 $user->institution ? "Mitra: {$user->institution}" : null,
                 $user->position ? "Pekerjaan: {$user->position}" : null,
-                $user->age ? "Usia: {$user->age} tahun" : null, // Assuming User model has age accessor or DOB
+                $user->age ? "Usia: {$user->age} tahun" : null,
+                $user->gender ? "Jenis Kelamin: {$user->gender}" : null,
                 $user->education ? "Pendidikan: {$user->education}" : null,
+                $user->work_status ? "Status Pekerjaan: {$user->work_status}" : null,
+                $user->geographic_location ? "Lokasi: {$user->geographic_location}" : null,
+                $user->family_environment ? "Lingkungan Keluarga: {$user->family_environment}" : null,
             ];
             
             $userInfo = array_filter($userInfoParts);
 
             if (!empty($userInfo)) {
-                $stakeBgParts[] = 'Informasi Stakeholder (PROFIL ASLI - WAJIB DIGUNAKAN): ' . implode(', ', $userInfo);
+                $stakeBgParts[] = 'Informasi Stakeholder (INTERNAL LAYER - DATA ASLI): ' . implode(', ', $userInfo);
             }
         }
 
-        // Base Context (User Info only now, since legacy background is removed)
+        // Base Context
         $baseContext = trim(implode("\n", $stakeBgParts));
 
         // Format Structured Data from Form Fields
         $structuredData = "";
         
         // Form fields are now the primary source
-        $hasStructured = !empty($stakeholder->daily_routine) || !empty($stakeholder->current_constraints) || !empty($stakeholder->future_expectations);
+        $hasStructured = !empty($stakeholder->daily_routine) 
+            || !empty($stakeholder->current_constraints) 
+            || !empty($stakeholder->future_expectations)
+            || !empty($stakeholder->personal_story)
+            || !empty($stakeholder->motivation);
 
         if ($hasStructured) {
-            $structuredData .= "--- DATA INPUT STAKEHOLDER (SUMBER UTAMA) ---\n";
+            $structuredData .= "--- DATA INPUT STAKEHOLDER (EXTERNAL LAYER) ---\n";
             
             if (!empty($stakeholder->daily_routine)) {
                 $structuredData .= "1. PERAN & RUTINITAS HARIAN:\n" . $stakeholder->daily_routine . "\n\n";
@@ -91,7 +99,15 @@ class PersonaService
             }
             
             if (!empty($stakeholder->tech_literacy)) {
-                $structuredData .= "4. PENGUASAAN TEKNOLOGI (COGNITIVE EMPATHY BASE):\n" . $stakeholder->tech_literacy . "\n\n";
+                $structuredData .= "4. PENGUASAAN TEKNOLOGI:\n" . $stakeholder->tech_literacy . "\n\n";
+            }
+
+            if (!empty($stakeholder->personal_story)) {
+                $structuredData .= "5. CERITA PERSONAL:\n" . $stakeholder->personal_story . "\n\n";
+            }
+
+            if (!empty($stakeholder->motivation)) {
+                $structuredData .= "6. MOTIVASI:\n" . $stakeholder->motivation . "\n\n";
             }
             
             $structuredData .= "---------------------------------------------------\n";
@@ -116,18 +132,25 @@ class PersonaService
         // FORCE DEMOGRAPHICS INSTRUCTION
         $demographicsInstruction = "";
         if ($user) {
-             $userAge = $user->age ?? '30'; // Fallback if age accessor fails or DOB missing
+             $userAge = $user->age ?? '30';
              $userEdu = $user->education ?? 'Tidak disebutkan';
              $userJob = $user->position ?? $stakeholder->role_label ?? 'Professional';
-             $userMarital = 'Estimasi'; // We don't have this, so let LLM infer or use 'Tidak disebutkan'
+             $userGender = $user->gender ?? 'Tidak disebutkan';
+             $userLoc = $user->geographic_location ?? 'Tidak disebutkan';
+             $userWork = $user->work_status ?? 'Tidak disebutkan';
+             $userFamily = $user->family_environment ?? 'Tidak disebutkan';
 
              $demographicsInstruction = <<<DEMO
-CONSTRAINT DEMOGRAFI (WAJIB PATUH - DATA REAL USER):
-Anda HARUS menggunakan data demografi berikut untuk mengisi field "demographics" dan "full_name" pada JSON output. JANGAN MENGARANG BEBAS untuk field ini.
+CONSTRAINT INTERNAL LAYER (WAJIB PATUH - DATA REAL USER):
+Anda HARUS menggunakan data demografi berikut untuk mengisi field "internal_layer" pada JSON output.
 - Nama Lengkap: {$realName}
+- Jenis Kelamin: {$userGender}
 - Usia: {$userAge} tahun
 - Pendidikan: {$userEdu}
 - Pekerjaan: {$userJob}
+- Status Kerja: {$userWork}
+- Lokasi: {$userLoc}
+- Lingkungan Keluarga: {$userFamily}
 DEMO;
         }
 
@@ -192,29 +215,22 @@ EXAMPLE;
 
         $systemPrompt = <<<SYS
 CONTEXT MANAGER:
-Anda adalah asisten AI yang berpartisipasi dalam "Lean Inception" untuk pengembangan produk perangkat lunak.
-Fokus saat ini adalah tahap "Product Discovery" untuk memahami pengguna melalui "Proto-Personas".
-Tujuan: Membuat representasi pengguna awal (hipotesis) berdasarkan data terbatas untuk memandu proses "Contextual Inquiry" (wawancara).
+Anda adalah asisten AI yang berpartisipasi dalam pengembangan produk perangkat lunak menggunakan metodologi Proto-Persona yang ditingkatkan (ENASE).
+Tujuan: Membangun Proto-Persona yang akurat berdasarkan struktur dua lapis (Internal & External Layer).
 
 REFERENSI ILMIAH (WAJIB PATUH):
-1. "Generating Proto-Personas through Prompt Engineering": Gunakan pendekatan langkah-demi-langkah (Chain of Thought) dan struktur yang jelas.
-2. "Empathy models and software engineering": Pisahkan tegas antara Cognitive Empathy (Mental Model/Logika) dan Affective Empathy (Emosi/Perasaan).
-3. "On the contributions of non-technical stakeholders...": Gunakan bahasa non-teknis yang dimengerti stakeholder bisnis.
+1. "Generating Proto-Personas through Prompt Engineering" (ENASE): Gunakan struktur Internal Layer (Demografi & Atribut Personal) dan External Layer (Motivasi, Goals, Pain Points, Story, Tech Interaction, Group Characteristics).
+2. "Empathy models and software engineering": Pisahkan Cognitive Empathy (Mental Model) dan Affective Empathy (Emosi).
+3. "On the contributions of non-technical stakeholders...": Bahasa non-teknis.
 
-PERSONA PATTERN:
-Bertindaklah sebagai "Senior UX Researcher" dan "Empathetic Designer".
-Anda memiliki kemampuan untuk melakukan "Inference" (pengambilan kesimpulan) dari data yang minim menjadi profil psikologis yang mendalam.
-
-INSTRUKSI TUGAS:
-1. Analisis data Stakeholder dan Project yang diberikan.
-2. Identifikasi "Mental Model" (Cara berpikir, prioritas keputusan).
-3. Identifikasi "Emotional State" (Ketakutan, frustrasi, motivasi).
-4. Buat narasi "Proto-Persona" yang manusiawi dan realistis.
+INSTRUKSI STRUKTUR (WAJIB):
+1. INTERNAL LAYER: Fokus pada karakteristik personal statis (Demografi & Atribut).
+2. EXTERNAL LAYER: Fokus pada aspek dinamis dalam konteks proyek (Motivation, Goal, Pain Points, Personal Story, Interaction with Tech, Collaboration Style).
+   - KHUSUS "Collaboration Style": Anda HARUS menganalisis dan memprediksi gaya ini berdasarkan Pekerjaan, Lokasi, Motivasi, dan Latar Belakang stakeholder. Jangan hanya mengulang input, tapi berikan inferensi profesional.
 
 CONSTRAINT & TEMPLATE:
 - Output WAJIB format JSON.
 - JANGAN gunakan teks pengantar.
-- Isi semua field dalam template JSON berikut.
 {$demographicsInstruction}
 
 TEMPLATE OUTPUT (JSON STRICT):
@@ -222,29 +238,42 @@ TEMPLATE OUTPUT (JSON STRICT):
   "json_schema": {
     "language": "Indonesia",
     "result": {
-      "scientific_struct": {
-         "cognitive_empathy": {
-             "mental_model": "string (Pola pikir & logika keputusan. BAGAIMANA mereka memproses informasi?)",
-             "goals": ["string (Tujuan eksplisit & implisit)"]
-         },
-         "affective_empathy": {
-             "pain_points": ["string (Frustrasi/Masalah nyata)"],
-             "fears": ["string (Ketakutan laten/resiko yang ditakuti)"],
-             "motivations": ["string (Dorongan emosional/harapan)"]
-         }
+      "internal_layer": {
+          "full_name": "string",
+          "demographics": {
+              "age": "integer",
+              "gender": "string",
+              "education": "string",
+              "occupation": "string",
+              "work_status": "string",
+              "geographic_location": "string",
+              "family_environment": "string"
+          },
+          "personal_attributes": "string (Karakteristik kepribadian utama)"
       },
-      "narative": "string (Narasi deskriptif yang menggabungkan demografi, perilaku, dan konteks dalam 1-2 paragraf)",
-      "quote": "string (Kutipan langsung yang mencerminkan sikap mereka)",
-      "full_name": "string (Nama fiktif yang realistis)",
-      "demographics": {
-          "age": "integer (Estimasi)",
-          "occupation": "string",
-          "education": "string (Estimasi)"
-      }
+      "external_layer": {
+          "motivation": "string (Apa yang mendorong mereka?)",
+          "goals": ["string (Tujuan spesifik)"],
+          "pain_points": ["string (Kendala/Frustrasi)"],
+          "personal_story": "string (Narasi singkat tentang pengalaman harian mereka)",
+          "tech_interaction": "string (Bagaimana mereka berinteraksi dengan teknologi?)",
+          "collaboration_style": "string (Gaya komunikasi dan kerja sama)",
+          "scientific_struct": {
+             "cognitive_empathy": {
+                 "mental_model": "string (Pola pikir & logika keputusan)"
+             },
+             "affective_empathy": {
+                 "fears": ["string (Ketakutan laten)"],
+                 "motivations": ["string (Harapan emosional)"]
+             }
+          }
+      },
+      "quote": "string (Kutipan langsung)",
+      "narative": "string (Ringkasan persona utuh)"
     },
     "taxonomy": {
-      "domain": { "key": "string (e.g., healthcare, education)", "label": "string" },
-      "detail": "string (Ringkasan profil)"
+      "domain": { "key": "string", "label": "string" },
+      "detail": "string"
     }
   }
 }
@@ -300,18 +329,30 @@ USER;
                 $p_userAge = $user->age ?? '30';
                 $p_userEdu = $user->education ?? 'Tidak disebutkan';
                 $p_userJob = $user->position ?? $stakeholder->role_label ?? 'Professional';
+                $p_userGender = $user->gender ?? 'Tidak disebutkan';
+                $p_userLoc = $user->geographic_location ?? 'Tidak disebutkan';
+                $p_userWork = $user->work_status ?? 'Tidak disebutkan';
+                $p_userFamily = $user->family_environment ?? 'Tidak disebutkan';
 
-                // Override
-                $decoded['json_schema']['result']['full_name'] = $p_realName;
-                
-                // Ensure demographics array exists
-                if (!isset($decoded['json_schema']['result']['demographics'])) {
-                    $decoded['json_schema']['result']['demographics'] = [];
+                // Override structure for ENASE
+                if (!isset($decoded['json_schema']['result']['internal_layer'])) {
+                    $decoded['json_schema']['result']['internal_layer'] = [];
                 }
                 
-                $decoded['json_schema']['result']['demographics']['age'] = $p_userAge;
-                $decoded['json_schema']['result']['demographics']['education'] = $p_userEdu;
-                $decoded['json_schema']['result']['demographics']['occupation'] = $p_userJob;
+                $decoded['json_schema']['result']['internal_layer']['full_name'] = $p_realName;
+                
+                if (!isset($decoded['json_schema']['result']['internal_layer']['demographics'])) {
+                    $decoded['json_schema']['result']['internal_layer']['demographics'] = [];
+                }
+                
+                $demo = &$decoded['json_schema']['result']['internal_layer']['demographics'];
+                $demo['age'] = $p_userAge;
+                $demo['gender'] = $p_userGender;
+                $demo['education'] = $p_userEdu;
+                $demo['occupation'] = $p_userJob;
+                $demo['work_status'] = $p_userWork;
+                $demo['geographic_location'] = $p_userLoc;
+                $demo['family_environment'] = $p_userFamily;
                 
                 $cleanJson = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
             }

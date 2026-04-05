@@ -117,6 +117,28 @@
                                         <div class="text-xs text-red-500 mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
+
+                                <!-- 5. Personal Story -->
+                                <div class="space-y-1.5">
+                                    <label class="label py-0">
+                                        <span class="label-text text-black text-sm font-semibold">5. Cerita Personal (Konteks Keseharian) <span class="text-red-500">*</span></span>
+                                    </label>
+                                    <textarea name="bg_story" rows="2" class="textarea textarea-bordered w-full text-sm border-blue-200 bg-blue-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" required placeholder="Ceritakan sedikit tentang keseharian Anda yang berkaitan dengan sistem ini.">{{ old('bg_story') }}</textarea>
+                                    @error('bg_story')
+                                        <div class="text-xs text-red-500 mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                <!-- 6. Motivation -->
+                                <div class="space-y-1.5">
+                                    <label class="label py-0">
+                                        <span class="label-text text-black text-sm font-semibold">6. Motivasi Utama <span class="text-red-500">*</span></span>
+                                    </label>
+                                    <textarea name="bg_motivation" rows="2" class="textarea textarea-bordered w-full text-sm border-blue-200 bg-blue-50 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200" required placeholder="Apa yang memotivasi Anda untuk menginginkan sistem baru ini?">{{ old('bg_motivation') }}</textarea>
+                                    @error('bg_motivation')
+                                        <div class="text-xs text-red-500 mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
                             </div>
                             <div class="mt-2">
                                 <button class="btn btn-primary w-full gap-2 rounded-2xl normal-case text-sm font-semibold">

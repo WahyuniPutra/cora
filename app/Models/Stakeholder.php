@@ -19,6 +19,9 @@ class Stakeholder extends Model
         'current_constraints',
         'future_expectations',
         'tech_literacy',
+        'personal_story',
+        'motivation',
+        'communication_style',
     ];
 
     public function user()

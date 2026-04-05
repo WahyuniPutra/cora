@@ -19,7 +19,11 @@ class User extends Authenticatable
         'institution',
         'position',
         'date_of_birth',
+        'gender',
         'education',
+        'work_status',
+        'geographic_location',
+        'family_environment',
         'avatar',
     ];
 
