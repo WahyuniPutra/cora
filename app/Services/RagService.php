@@ -214,7 +214,7 @@ class RagService
                 
                 // Boost sedikit untuk project yang sama agar lebih prioritas daripada global jika mirip
                 if ($item->project_id === $projectId) {
-                    $sim += 0.05; 
+                    $sim += 0.05;
                 }
                 
                 $item->similarity = $sim;
@@ -294,11 +294,16 @@ class RagService
         Message $message,
         string $sourceType = 'self_learned'
     ): RagKnowledge {
+        // 1. Generate Embedding
+        $embedding = $this->llm->embed($message->content);
+
+        // 2. Simpan dengan embedding
         return RagKnowledge::create([
             'project_id' => $message->session->project_id ?? null,
             'question' => $message->content,
             'source_type' => $sourceType,
             'is_valid' => true,
+            'embedding' => $embedding,
         ]);
     }
 

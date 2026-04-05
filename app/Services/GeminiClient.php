@@ -10,7 +10,12 @@ class GeminiClient
     public function chat(array $messages, array $options = []): string
     {
         $apiKey = config('gemini.api_key');
-        $model = config('gemini.model', 'gemini-2.0-flash');
+        $model = $options['model'] ?? config('gemini.model', 'gemini-flash-latest');
+
+        // Force override if the model is the deprecated 2.0-flash or 1.5-flash
+        if ($model === 'gemini-2.0-flash' || $model === 'gemini-1.5-flash') {
+            $model = 'gemini-flash-latest';
+        }
 
         $systemParts = [];
         $contents = [];
@@ -160,7 +165,7 @@ class GeminiClient
     public function embed(string $text): array
     {
         $apiKey = config('gemini.api_key');
-        $model = 'text-embedding-004'; // Model embedding Gemini yang umum
+        $model = 'gemini-embedding-001'; // Model embedding yang terverifikasi aktif dari ListModels
 
         $endpoint = sprintf(
             'https://generativelanguage.googleapis.com/v1beta/models/%s:embedContent',
