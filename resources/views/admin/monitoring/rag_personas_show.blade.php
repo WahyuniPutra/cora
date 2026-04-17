@@ -26,6 +26,13 @@
         if (empty($motivations) && !empty($external['motivation'])) {
             $motivations = is_array($external['motivation']) ? $external['motivation'] : [$external['motivation']];
         }
+
+        $ppsEvaluation = $persona->ppsEvaluation;
+        $ppsRawResult = $ppsEvaluation->raw_result ?? [];
+        $ppsAdaptationNote = $ppsRawResult['adaptation_note'] ?? null;
+        $ppsPassedThreshold = $ppsRawResult['passed_threshold'] ?? null;
+        $ppsPassingThreshold = $ppsRawResult['passing_threshold'] ?? 5.5;
+        $ppsRepairAttempts = $ppsRawResult['repair_attempts'] ?? 0;
     @endphp
 
     <main class="min-h-screen bg-gradient-to-b from-white via-blue-50 to-white py-8">
@@ -108,6 +115,14 @@
                             </div>
 
                             <div>
+                                <label class="text-xs font-semibold text-slate-500 uppercase">Skor PPS Otomatis</label>
+                                <div class="text-slate-800 font-semibold">
+                                    {{ $ppsSummary['overall_average'] !== null ? number_format($ppsSummary['overall_average'], 2) . '/7' : '-' }}
+                                </div>
+                                <div class="text-xs text-slate-400">Audit LLM berbasis PPS text-only adapted</div>
+                            </div>
+
+                            <div>
                                 <label class="text-xs font-semibold text-slate-500 uppercase">Tags</label>
                                 <div class="flex flex-wrap gap-2 mt-2">
                                     @foreach (explode(',', $persona->tags) as $tag)
@@ -140,10 +155,90 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+                        <h3 class="font-bold text-slate-800 border-b pb-3 mb-4">Ringkasan PPS</h3>
+
+                        @if ($ppsSummary['count'] > 0)
+                            <div class="space-y-3">
+                                @foreach ($ppsSummary['construct_averages'] as $construct)
+                                    <div>
+                                        <div class="flex items-center justify-between text-sm mb-1">
+                                            <span class="font-medium text-slate-700">{{ $construct['label'] }}</span>
+                                            <span class="text-slate-500">{{ $construct['average'] !== null ? number_format($construct['average'], 2) . '/7' : '-' }}</span>
+                                        </div>
+                                        <progress class="progress progress-primary w-full" value="{{ $construct['average'] ?? 0 }}" max="7"></progress>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="text-sm text-slate-500">Belum ada hasil audit PPS otomatis untuk persona ini.</p>
+                        @endif
+                    </div>
                 </div>
 
                 {{-- Right Column: Content --}}
                 <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+                        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3 mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-lg">Audit PPS Otomatis</h3>
+                                <p class="text-sm text-slate-500 mt-1">
+                                    Persona ini dinilai otomatis oleh LLM menggunakan item Persona Perception Scale (PPS) dari Salminen et al. (2020), lalu skornya dipakai sebagai dasar evaluasi kualitas persona pada sistem.
+                                </p>
+                            </div>
+                            <div class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                                1 = Sangat Tidak Setuju, 7 = Sangat Setuju
+                            </div>
+                        </div>
+
+                        @if ($ppsEvaluation)
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                    <div class="text-xs font-semibold text-slate-500 uppercase">Mode Evaluasi</div>
+                                    <div class="text-slate-800 font-semibold mt-1">{{ $ppsEvaluation->evaluation_mode === 'llm_auto' ? 'LLM Otomatis' : ($ppsEvaluation->evaluation_mode ?? '-') }}</div>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                    <div class="text-xs font-semibold text-slate-500 uppercase">Model</div>
+                                    <div class="text-slate-800 font-semibold mt-1">{{ $ppsEvaluation->llm_model ?? '-' }}</div>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 md:col-span-2">
+                                    <div class="text-xs font-semibold text-slate-500 uppercase">Konteks Tugas</div>
+                                    <div class="text-slate-700 mt-1">{{ $ppsEvaluation->task_context ?? '-' }}</div>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                    <div class="text-xs font-semibold text-slate-500 uppercase">Status Kelayakan</div>
+                                    <div class="mt-1">
+                                        @if ($ppsPassedThreshold === true)
+                                            <span class="badge badge-success">Layak</span>
+                                        @elseif ($ppsPassedThreshold === false)
+                                            <span class="badge badge-warning">Perlu Revisi</span>
+                                        @else
+                                            <span class="badge badge-ghost">Belum diketahui</span>
+                                        @endif
+                                    </div>
+                                    <div class="text-xs text-slate-400 mt-2">Ambang {{ number_format((float) $ppsPassingThreshold, 1) }}/7</div>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                    <div class="text-xs font-semibold text-slate-500 uppercase">Percobaan Self-Repair</div>
+                                    <div class="text-slate-800 font-semibold mt-1">{{ $ppsRepairAttempts }}</div>
+                                </div>
+                            </div>
+
+                            @if ($ppsAdaptationNote)
+                                <div class="alert border border-amber-200 bg-amber-50 text-amber-900 mb-4">
+                                    <span class="text-sm">{{ $ppsAdaptationNote }}</span>
+                                </div>
+                            @endif
+
+                            <div class="bg-blue-50/60 border border-blue-100 rounded-xl p-4">
+                                <div class="text-xs font-semibold text-slate-500 uppercase mb-2">Alasan Audit LLM</div>
+                                <p class="text-sm text-slate-700 leading-relaxed">{{ $ppsEvaluation->notes ?? 'Tidak ada reasoning audit.' }}</p>
+                            </div>
+                        @else
+                            <p class="text-sm text-slate-500">Belum ada audit PPS otomatis yang tersimpan untuk persona ini.</p>
+                        @endif
+                    </div>
                     
                     {{-- Narrative --}}
                     <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-6 relative overflow-hidden">
@@ -252,6 +347,72 @@
                                     @endforelse
                                 </div>
                             </div>
+                        @endif
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+                        <h3 class="font-bold text-slate-800 text-lg mb-4">Respons Item PPS Otomatis</h3>
+
+                        @if ($ppsEvaluation)
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                                @foreach ($ppsConstructs as $constructKey => $construct)
+                                    <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-3">
+                                        <div class="text-xs font-semibold text-slate-500 uppercase">{{ $construct['label'] }}</div>
+                                        <div class="text-base font-bold text-primary mt-1">
+                                            {{ isset($ppsEvaluation->construct_scores[$constructKey]['average']) ? number_format((float) $ppsEvaluation->construct_scores[$constructKey]['average'], 2) . '/7' : '-' }}
+                                        </div>
+                                        <div class="text-[11px] text-slate-400 mt-1">
+                                            {{ $ppsEvaluation->construct_scores[$constructKey]['applicable_item_count'] ?? 0 }}/{{ $ppsEvaluation->construct_scores[$constructKey]['total_item_count'] ?? count($construct['items']) }} item
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="space-y-3">
+                                @foreach ($ppsConstructs as $constructKey => $construct)
+                                    <details class="group border border-slate-200 rounded-xl bg-slate-50/60" @if ($loop->first) open @endif>
+                                        <summary class="list-none cursor-pointer px-4 py-3">
+                                            <div class="flex items-start justify-between gap-3">
+                                                <div>
+                                                    <h4 class="font-semibold text-slate-800">{{ $construct['label'] }}</h4>
+                                                    <p class="text-sm text-slate-500">{{ $construct['definition'] }}</p>
+                                                </div>
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <span class="badge badge-outline badge-primary">
+                                                        {{ isset($ppsEvaluation->construct_scores[$constructKey]['average']) ? number_format((float) $ppsEvaluation->construct_scores[$constructKey]['average'], 2) . '/7' : '-' }}
+                                                    </span>
+                                                    <span class="text-slate-400 text-xs transition-transform group-open:rotate-180">▼</span>
+                                                </div>
+                                            </div>
+                                        </summary>
+
+                                        <div class="px-4 pb-4">
+                                            <div class="grid grid-cols-1 xl:grid-cols-2 gap-2">
+                                                @foreach ($construct['items'] as $itemKey => $itemLabel)
+                                                    @php
+                                                        $itemValue = $ppsEvaluation->responses[$itemKey] ?? null;
+                                                        $isNotApplicable = $itemValue === null;
+                                                    @endphp
+                                                    <div class="flex items-start justify-between gap-3 bg-white rounded-lg px-3 py-2 border border-slate-200 min-h-[68px]">
+                                                        <div class="text-sm text-slate-700 leading-relaxed">{{ $itemLabel }}</div>
+                                                        @if ($isNotApplicable)
+                                                            <div class="badge badge-warning badge-outline shrink-0">
+                                                                N/A
+                                                            </div>
+                                                        @else
+                                                            <div class="badge badge-primary badge-outline shrink-0">
+                                                                {{ $itemValue }}/7
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </details>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="text-sm text-slate-500">Belum ada respons item PPS otomatis yang tersimpan.</p>
                         @endif
                     </div>
 

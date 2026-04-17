@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="light">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="light">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>{{ config('app.name', 'Agen Wawancara Berbasis LLM') }}</title>
+    <title>{{ config('app.name', 'CORA') }}</title>
 
     {{-- Tailwind CDN + DaisyUI plugin (CDN mode) --}}
     <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.23/dist/full.min.css" rel="stylesheet" type="text/css" />
@@ -104,8 +104,8 @@
             <div role="alert" class="alert alert-info shadow-lg cursor-pointer" @click="window.location.href='{{ route('admin.support.index') }}'">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 <div>
-                    <h3 class="font-bold">Pesan Baru!</h3>
-                    <div class="text-xs">Ada pesan dukungan baru masuk.</div>
+                    <h3 class="font-bold">{{ __('Pesan Baru!') }}</h3>
+                    <div class="text-xs">{{ __('Ada pesan dukungan baru masuk.') }}</div>
                 </div>
             </div>
         </div>
@@ -117,19 +117,12 @@
             <div class="navbar bg-base-100 rounded-box shadow-none px-0">
                 <div class="navbar-start">
                     <a href="{{ route('home') }}" class="flex items-center gap-3">
-                        <div
-                            class="w-10 h-10 rounded-lg flex items-center justify-center bg-primary text-primary-content font-semibold shadow">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor" aria-hidden="true" focusable="false">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M5 3v4m0 0V3m0 4h4m-4 0H1m18 0v4m0 0V7m0 4h4m-4 0h-4m-4 8v4m0 0v-4m0 4h4m-4 0H7" />
-                            </svg>
-                        </div>
+                        <img src="{{ asset('assets/logoooo.png') }}" alt="Logo" class="h-10 w-auto object-contain">
                         <div>
                             <div class="text-sm font-bold text-base-content">
                                 {{ config('app.name', 'Agen Wawancara Berbasis LLM') }}
                             </div>
-                            <div class="text-[11px] text-base-content/70 -mt-0.5">Agen wawancara berbasis LLM</div>
+                            <div class="text-[11px] text-base-content/70 -mt-0.5">Conversational Oracle for Requirements Analysis</div>
                         </div>
                     </a>
                 </div>
@@ -137,7 +130,7 @@
                 <div class="navbar-center hidden md:flex">
                     <ul class="menu menu-horizontal px-1 gap-2">
                         <li>
-                            <a href="{{ route('home') }}" class="font-medium text-base-content">Beranda</a>
+                            <a href="{{ route('home') }}" class="font-medium text-base-content">{{ __('Beranda') }}</a>
                         </li>
 
                         @if(auth()->check() && auth()->user()->role === 'admin')
@@ -149,36 +142,36 @@
                             </li>
                         @else
                             <li>
-                                <a href="{{ route('about') }}" class="font-medium text-base-content">Tentang</a>
+                                <a href="{{ route('about') }}" class="font-medium text-base-content">{{ __('Tentang') }}</a>
                             </li>
                         @endif
 
                         <li>
-                            <a href="{{ route('contact') }}" class="font-medium text-base-content">Kontak</a>
+                            <a href="{{ route('contact') }}" class="font-medium text-base-content">{{ __('Kontak') }}</a>
                         </li>
 
                             {{-- MENU KHUSUS STAKEHOLDER --}}
                             @if(auth()->check() && auth()->user()->role === 'stakeholder')
                             <li>
                                 <details>
-                                    <summary class="font-medium text-base-content font-bold text-primary">Menu Stakeholder</summary>
+                                    <summary class="font-medium text-base-content font-bold text-primary">{{ __('Menu Stakeholder') }}</summary>
                                     <ul class="p-2 bg-base-100 min-w-[220px] z-[100] border border-base-300 shadow-xl rounded-box">
                                         <li>
                                             <a href="{{ route('stakeholder.dashboard') }}" class="{{ request()->routeIs('stakeholder.dashboard') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-                                                Dashboard
+                                                {{ __('Dashboard') }}
                                             </a>
                                         </li>
                                         <li>
                                             <a href="{{ route('interview.index') }}" class="{{ request()->routeIs('interview.index') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                                                Wawancara Saya
+                                                {{ __('Wawancara Saya') }}
                                             </a>
                                         </li>
                                         <li>
                                             <a href="{{ route('ticket.form') }}" class="{{ request()->routeIs('ticket.form') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" /></svg>
-                                                Gabung Proyek
+                                                {{ __('Gabung Proyek') }}
                                             </a>
                                         </li>
                                     </ul>
@@ -190,12 +183,12 @@
                         @if(auth()->check() && auth()->user()->role === 'admin')
                             <li>
                                 <details>
-                                    <summary class="font-medium text-base-content font-bold text-primary">Admin Panel</summary>
+                                    <summary class="font-medium text-base-content font-bold text-primary">{{ __('Admin Panel') }}</summary>
                                     <ul class="p-2 bg-base-100 min-w-[220px] z-[100] border border-base-300 shadow-xl rounded-box">
                                         <li>
                                             <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-                                                Dashboard
+                                                {{ __('Dashboard') }}
                                             </a>
                                         </li>
                                         
@@ -205,29 +198,29 @@
                                         <li>
                                             <a href="{{ route('admin.projects.index') }}" class="{{ request()->routeIs('admin.projects.*') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                                                Proyek
+                                                {{ __('Proyek') }}
                                             </a>
                                         </li>
                                         <li>
                                             <a href="{{ route('admin.admins.index') }}" class="{{ request()->routeIs('admin.admins.*') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-                                                Manajemen Admin
+                                                {{ __('Manajemen Admin') }}
                                             </a>
                                         </li>
                                         <li>
                                             <a href="{{ route('admin.stakeholders.index') }}" class="{{ request()->routeIs('admin.stakeholders.*') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-                                                Stakeholder & Tiket
+                                                {{ __('Stakeholder & Tiket') }}
                                             </a>
                                         </li>
                                         
                                         <li class="menu-title px-4 py-2 text-xs uppercase text-base-content/50 font-semibold tracking-wider mt-2">
-                                            Monitoring & Hasil
+                                            {{ __('Monitoring & Hasil') }}
                                         </li>
                                         <li>
                                             <a href="{{ route('admin.monitoring.index') }}" class="{{ request()->routeIs('admin.monitoring.index') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-                                                Monitoring Wawancara
+                                                {{ __('Monitoring Wawancara') }}
                                             </a>
                                         </li>
                                         <li>
@@ -257,12 +250,12 @@
                                         <li>
                                             <a href="{{ route('admin.analysis.index') }}" class="{{ request()->routeIs('admin.analysis.*') ? 'active' : '' }}">
                                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                                                Analisis & Laporan
+                                                {{ __('Analisis & Laporan') }}
                                             </a>
                                         </li>
                                         
                                         <li class="menu-title px-4 py-2 text-xs uppercase text-base-content/50 font-semibold tracking-wider mt-2">
-                                            Bantuan
+                                            {{ __('Bantuan') }}
                                         </li>
                                         <li>
                                             <a href="{{ route('admin.support.index') }}" class="{{ request()->routeIs('admin.support.*') ? 'active' : '' }}">
@@ -281,6 +274,19 @@
 
                 {{-- Desktop auth area --}}
                 <div class="hidden sm:flex items-center gap-3">
+                    <div class="dropdown dropdown-end">
+                        <label tabindex="0" class="btn btn-sm btn-ghost normal-case border border-base-300">
+                            {{ strtoupper(app()->getLocale()) }}
+                        </label>
+                        <ul tabindex="0" class="dropdown-content menu p-2 shadow bg-base-100 rounded-box w-24">
+                            <li>
+                                <a href="{{ route('locale.switch', 'id') }}" class="{{ app()->getLocale() === 'id' ? 'active' : '' }}">ID</a>
+                            </li>
+                            <li>
+                                <a href="{{ route('locale.switch', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'active' : '' }}">EN</a>
+                            </li>
+                        </ul>
+                    </div>
 
                 @auth
                         <span class="text-sm text-base-content/80 flex items-center gap-2">
@@ -293,52 +299,52 @@
                                     </div>
                                 </div>
                             @endif
-                            <span class="hidden lg:inline">Halo, <span class="font-semibold text-primary">{{ Auth::user()->name }}</span></span>
+                            <span class="hidden lg:inline">{{ __('Halo,') }} <span class="font-semibold text-primary">{{ Auth::user()->name }}</span></span>
                         </span>
 
                         <a href="{{ route('profile.show') }}"
-                            class="btn btn-sm btn-ghost normal-case border border-base-300 text-base-content">Profil</a>
+                            class="btn btn-sm btn-ghost normal-case border border-base-300 text-base-content">{{ __('Profil') }}</a>
 
                         <form method="POST"
                             action="{{ auth()->user()->role === 'admin' ? route('admin.logout') : route('stakeholder.logout') }}"
                             class="inline"
-                            onsubmit="return confirm('Yakin ingin logout?')">
+                            onsubmit="return confirm('{{ __('Yakin ingin logout?') }}')">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-error normal-case text-white">Logout</button>
+                            <button type="submit" class="btn btn-sm btn-error normal-case text-white">{{ __('Logout') }}</button>
 
                         </form>
                 @endauth
                 
                 @guest
-                        <a href="{{ route('stakeholder.register') }}" class="btn btn-sm btn-primary normal-case">Daftar</a>
+                        <a href="{{ route('stakeholder.register') }}" class="btn btn-sm btn-primary normal-case">{{ __('Daftar') }}</a>
                 @endguest
                 </div>
 
                 <!-- Mobile menu -->
                 <div class="md:hidden">
                     <div class="dropdown dropdown-end">
-                        <label tabindex="0" class="btn btn-ghost btn-circle text-base-content" aria-label="Buka menu">
+                        <label tabindex="0" class="btn btn-ghost btn-circle text-base-content" aria-label="{{ __('Buka menu') }}">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
                         </label>
                         <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
-                            <li><a href="{{ route('home') }}">Beranda</a></li>
-                            <li><a href="{{ route('about') }}">Tentang</a></li>
-                            <li><a href="{{ route('contact') }}">Kontak</a></li>
+                            <li><a href="{{ route('home') }}">{{ __('Beranda') }}</a></li>
+                            <li><a href="{{ route('about') }}">{{ __('Tentang') }}</a></li>
+                            <li><a href="{{ route('contact') }}">{{ __('Kontak') }}</a></li>
 
                             @guest
                                 <li class="mt-2 border-t border-base-200 pt-2"></li>
-                                <li><a href="{{ route('stakeholder.login.form') }}">Masuk</a></li>
-                                <li><a href="{{ route('stakeholder.register') }}" class="font-bold text-primary">Daftar</a></li>
+                                <li><a href="{{ route('stakeholder.login.form') }}">{{ __('Masuk') }}</a></li>
+                                <li><a href="{{ route('stakeholder.register') }}" class="font-bold text-primary">{{ __('Daftar') }}</a></li>
                             @endguest
                             
                             @if(auth()->check() && auth()->user()->role === 'stakeholder')
                                 <li>
                                     <details>
-                                        <summary>Menu Stakeholder</summary>
+                                        <summary>{{ __('Menu Stakeholder') }}</summary>
                                         <ul>
-                                            <li><a href="{{ route('stakeholder.dashboard') }}">Dashboard</a></li>
-                                            <li><a href="{{ route('interview.index') }}">Wawancara Saya</a></li>
-                                            <li><a href="{{ route('ticket.form') }}">Gabung Proyek</a></li>
+                                            <li><a href="{{ route('stakeholder.dashboard') }}">{{ __('Dashboard') }}</a></li>
+                                            <li><a href="{{ route('interview.index') }}">{{ __('Wawancara Saya') }}</a></li>
+                                            <li><a href="{{ route('ticket.form') }}">{{ __('Gabung Proyek') }}</a></li>
                                         </ul>
                                     </details>
                                 </li>
@@ -347,16 +353,16 @@
                             @if(auth()->check() && auth()->user()->role === 'admin')
                                 <li>
                                     <details>
-                                        <summary>Admin Panel</summary>
+                                        <summary>{{ __('Admin Panel') }}</summary>
                                         <ul>
-                                            <li><a href="{{ route('admin.dashboard') }}">Dashboard</a></li>
-                                            <li><a href="{{ route('admin.projects.index') }}">Proyek</a></li>
-                                            <li><a href="{{ route('admin.stakeholders.index') }}">Stakeholder</a></li>
-                                            <li><a href="{{ route('admin.monitoring.index') }}">Monitoring</a></li>
+                                            <li><a href="{{ route('admin.dashboard') }}">{{ __('Dashboard') }}</a></li>
+                                            <li><a href="{{ route('admin.projects.index') }}">{{ __('Proyek') }}</a></li>
+                                            <li><a href="{{ route('admin.stakeholders.index') }}">{{ __('Stakeholder') }}</a></li>
+                                            <li><a href="{{ route('admin.monitoring.index') }}">{{ __('Monitoring') }}</a></li>
                                             <li><a href="{{ route('admin.monitoring.falsevalid') }}">False Valid</a></li>
                                             <li><a href="{{ route('admin.monitoring.rag_knowledge') }}">RAG Knowledge</a></li>
                                             <li><a href="{{ route('admin.monitoring.rag_personas') }}">RAG Personas</a></li>
-                                            <li><a href="{{ route('admin.analysis.index') }}">Analisis</a></li>
+                                            <li><a href="{{ route('admin.analysis.index') }}">{{ __('Analisis') }}</a></li>
                                             <li>
                                                 <a href="{{ route('admin.support.index') }}">
                                                     Support Chat
@@ -373,10 +379,14 @@
                                 <li>
                                     <form method="POST" action="{{ auth()->user()->role === 'admin' ? route('admin.logout') : route('stakeholder.logout') }}" class="w-full p-0">
                                         @csrf
-                                        <button type="submit" class="text-error font-semibold w-full text-left" onclick="return confirm('Yakin ingin logout?')">Logout</button>
+                                        <button type="submit" class="text-error font-semibold w-full text-left" onclick="return confirm('{{ __('Yakin ingin logout?') }}')">{{ __('Logout') }}</button>
                                     </form>
                                 </li>
                             @endauth
+
+                            <li class="mt-2 border-t border-base-200 pt-2"></li>
+                            <li><a href="{{ route('locale.switch', 'id') }}" class="{{ app()->getLocale() === 'id' ? 'active' : '' }}">Bahasa: ID</a></li>
+                            <li><a href="{{ route('locale.switch', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'active' : '' }}">Language: EN</a></li>
                         </ul>
                     </div>
                 </div>
@@ -409,7 +419,7 @@
                 <div class="bg-primary p-4 flex items-center justify-between text-white">
                     <div class="flex items-center gap-2">
                         <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
-                        <h3 class="font-bold">Bantuan Admin</h3>
+                        <h3 class="font-bold">{{ __('Bantuan Admin') }}</h3>
                     </div>
                     <button @click="isOpen = false" class="btn btn-ghost btn-xs btn-circle text-white hover:bg-white/20">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -422,8 +432,8 @@
                 <div class="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50" id="chat-messages">
                     <template x-if="messages.length === 0">
                         <div class="text-center text-slate-400 text-sm mt-10">
-                            <p>Ada yang bisa kami bantu?</p>
-                            <p class="text-xs mt-1">Admin kami akan segera merespon.</p>
+                            <p>{{ __('Ada yang bisa kami bantu?') }}</p>
+                            <p class="text-xs mt-1">{{ __('Admin kami akan segera merespon.') }}</p>
                         </div>
                     </template>
 
@@ -435,14 +445,14 @@
                         </div>
                     </template>
                     <div x-show="sending" class="chat chat-end opacity-50">
-                        <div class="chat-bubble">Mengirim...</div>
+                        <div class="chat-bubble">{{ __('Mengirim...') }}</div>
                     </div>
                 </div>
 
                 {{-- Input Area --}}
                 <div class="p-3 bg-white border-t border-slate-100">
                     <form @submit.prevent="sendMessage" class="flex items-center gap-2">
-                        <input type="text" x-model="newMessage" placeholder="Tulis pesan..." class="input input-bordered input-sm w-full focus:outline-none focus:border-primary rounded-full" :disabled="sending">
+                        <input type="text" x-model="newMessage" placeholder="{{ __('Tulis pesan...') }}" class="input input-bordered input-sm w-full focus:outline-none focus:border-primary rounded-full" :disabled="sending">
                         <button type="submit" class="btn btn-primary btn-sm btn-circle" :disabled="!newMessage.trim() || sending">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transform rotate-90" viewBox="0 0 20 20" fill="currentColor">
                                 <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />

@@ -4,7 +4,7 @@
     <main class="min-h-screen bg-slate-50 py-8">
         <div class="site-container max-w-4xl mx-auto">
 
-            <div class="flex items-center gap-4 mb-6">
+            <div class="flex items-center gap-4 mb-6 flex-wrap">
                 <a href="{{ route('admin.monitoring.index') }}" class="btn btn-sm btn-ghost">← Kembali</a>
                 <div>
                     <h3 class="text-xl font-bold">Transkrip Wawancara</h3>
@@ -13,6 +13,9 @@
                     </div>
                 </div>
                 <div class="ml-auto">
+                    <a href="{{ route('admin.monitoring.export_session_transcript', $session->id) }}" class="btn btn-sm btn-primary text-white mr-2">
+                        Download PDF
+                    </a>
                     @if($session->status === 'ongoing')
                         <span class="badge badge-warning">Live / Berlangsung</span>
                     @else

@@ -361,6 +361,13 @@ USER;
         // $stakeBg sudah berisi fullSnapshot (Base + Structured) karena logika di atas
         $fullSnapshot = $stakeBg;
 
+        $decodedContent = json_decode($cleanJson, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decodedContent)) {
+            $repairResult = $this->ragService->ensurePpsEligiblePersonaContent($decodedContent, $fullSnapshot);
+            $decodedContent = $repairResult['content'];
+            $cleanJson = json_encode($decodedContent, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        }
+
         $bestRag = null;
         try {
             $bestRag = $this->ragService->findBestRagPersona($fullSnapshot . ' ' . $project->name . ' ' . $realRole . ' ' . $realInst);

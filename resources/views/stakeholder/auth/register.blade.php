@@ -13,7 +13,7 @@
                                 d="M18 9a3 3 0 11-6 0 3 3 0 016 0zM6 21v-2a4 4 0 014-4h4" />
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12h6" />
                         </svg>
-                        <span>Registrasi Stakeholder</span>
+                        <span>{{ __('Registrasi Stakeholder') }}</span>
                     </h2>
                 </div>
 
@@ -23,7 +23,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Nama</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Nama') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -36,7 +36,7 @@
                                     </span>
                                     <input type="text" name="name" value="{{ old('name') }}" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Nama" placeholder="Nama lengkap" />
+                                        aria-label="{{ __('Nama') }}" placeholder="{{ __('Nama lengkap') }}" />
                                 </div>
                                 @error('name')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -45,7 +45,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Email</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Email') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -58,7 +58,7 @@
                                     </span>
                                     <input type="email" name="email" value="{{ old('email') }}" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Email" placeholder="email@domain.com" />
+                                        aria-label="{{ __('Email') }}" placeholder="{{ __('email@domain.com') }}" />
                                 </div>
                                 @error('email')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -67,7 +67,7 @@
 
                             <div class="md:col-span-2">
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Mitra</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Mitra') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -79,7 +79,7 @@
                                     </span>
                                     <input type="text" name="institution" value="{{ old('institution') }}"
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Mitra" placeholder="Contoh: Dinas Pertanian, Kelompok Tani, atau Masyarakat Umum" />
+                                        aria-label="{{ __('Mitra') }}" placeholder="{{ __('Contoh: Dinas Pertanian, Kelompok Tani, atau Masyarakat Umum') }}" />
                                 </div>
                                 @error('institution')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -88,7 +88,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Pekerjaan</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Pekerjaan') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -100,7 +100,7 @@
                                     </span>
                                     <input type="text" name="position" value="{{ old('position') }}" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Pekerjaan" placeholder="Contoh: Kepala Dinas, Petani, Warga, atau Staff Admin" />
+                                        aria-label="{{ __('Pekerjaan') }}" placeholder="{{ __('Contoh: Kepala Dinas, Petani, Warga, atau Staff Admin') }}" />
                                 </div>
                                 @error('position')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -109,7 +109,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Tanggal Lahir</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Tanggal Lahir') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -120,7 +120,7 @@
                                     </span>
                                     <input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Tanggal Lahir" placeholder="YYYY-MM-DD" />
+                                        aria-label="{{ __('Tanggal Lahir') }}" placeholder="{{ __('YYYY-MM-DD') }}" />
                                 </div>
                                 @error('date_of_birth')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -129,7 +129,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Jenis Kelamin</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Jenis Kelamin') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -139,10 +139,10 @@
                                     </span>
                                     <select name="gender" required
                                         class="select select-bordered select-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Jenis Kelamin">
-                                        <option value="" disabled {{ old('gender') ? '' : 'selected' }}>Pilih jenis kelamin</option>
-                                        <option value="Male" {{ old('gender') == 'Male' ? 'selected' : '' }}>Male</option>
-                                        <option value="Female" {{ old('gender') == 'Female' ? 'selected' : '' }}>Female</option>
+                                        aria-label="{{ __('Jenis Kelamin') }}">
+                                        <option value="" disabled {{ old('gender') ? '' : 'selected' }}>{{ __('Pilih jenis kelamin') }}</option>
+                                        <option value="Male" {{ old('gender') == 'Male' ? 'selected' : '' }}>{{ __('Male') }}</option>
+                                        <option value="Female" {{ old('gender') == 'Female' ? 'selected' : '' }}>{{ __('Female') }}</option>
                                     </select>
                                 </div>
                                 @error('gender')
@@ -152,7 +152,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Pendidikan Terakhir</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Pendidikan Terakhir') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -163,7 +163,7 @@
                                     </span>
                                     <input type="text" name="education" value="{{ old('education') }}" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Pendidikan" placeholder="Contoh: S1 Administrasi Negara" />
+                                        aria-label="{{ __('Pendidikan') }}" placeholder="{{ __('Contoh: S1 Administrasi Negara') }}" />
                                 </div>
                                 @error('education')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -172,7 +172,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Status Pekerjaan</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Status Pekerjaan') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -182,15 +182,15 @@
                                     </span>
                                     <select name="work_status" required
                                         class="select select-bordered select-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Status Pekerjaan">
-                                        <option value="" disabled {{ old('work_status') ? '' : 'selected' }}>Pilih status pekerjaan</option>
-                                        <option value="Full-time" {{ old('work_status') == 'Full-time' ? 'selected' : '' }}>Full-time</option>
-                                        <option value="Part-time" {{ old('work_status') == 'Part-time' ? 'selected' : '' }}>Part-time</option>
-                                        <option value="Freelance" {{ old('work_status') == 'Freelance' ? 'selected' : '' }}>Freelance</option>
-                                        <option value="Unemployed" {{ old('work_status') == 'Unemployed' ? 'selected' : '' }}>Unemployed</option>
-                                        <option value="Student" {{ old('work_status') == 'Student' ? 'selected' : '' }}>Student</option>
-                                        <option value="Retired" {{ old('work_status') == 'Retired' ? 'selected' : '' }}>Retired</option>
-                                        <option value="Other" {{ old('work_status') == 'Other' ? 'selected' : '' }}>Other</option>
+                                        aria-label="{{ __('Status Pekerjaan') }}">
+                                        <option value="" disabled {{ old('work_status') ? '' : 'selected' }}>{{ __('Pilih status pekerjaan') }}</option>
+                                        <option value="Full-time" {{ old('work_status') == 'Full-time' ? 'selected' : '' }}>{{ __('Full-time') }}</option>
+                                        <option value="Part-time" {{ old('work_status') == 'Part-time' ? 'selected' : '' }}>{{ __('Part-time') }}</option>
+                                        <option value="Freelance" {{ old('work_status') == 'Freelance' ? 'selected' : '' }}>{{ __('Freelance') }}</option>
+                                        <option value="Unemployed" {{ old('work_status') == 'Unemployed' ? 'selected' : '' }}>{{ __('Unemployed') }}</option>
+                                        <option value="Student" {{ old('work_status') == 'Student' ? 'selected' : '' }}>{{ __('Student') }}</option>
+                                        <option value="Retired" {{ old('work_status') == 'Retired' ? 'selected' : '' }}>{{ __('Retired') }}</option>
+                                        <option value="Other" {{ old('work_status') == 'Other' ? 'selected' : '' }}>{{ __('Other') }}</option>
                                     </select>
                                 </div>
                                 @error('work_status')
@@ -200,7 +200,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Lokasi Geografis</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Lokasi Geografis') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -211,8 +211,8 @@
                                     </span>
                                     <select name="geographic_location" required
                                         class="select select-bordered select-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Lokasi Geografis">
-                                        <option value="" disabled {{ old('geographic_location') ? '' : 'selected' }}>Pilih lokasi</option>
+                                        aria-label="{{ __('Lokasi Geografis') }}">
+                                        <option value="" disabled {{ old('geographic_location') ? '' : 'selected' }}>{{ __('Pilih lokasi') }}</option>
                                         <option value="Urban (Perkotaan)" {{ old('geographic_location') == 'Urban (Perkotaan)' ? 'selected' : '' }}>Urban (Perkotaan)</option>
                                         <option value="Suburban (Pinggiran Kota)" {{ old('geographic_location') == 'Suburban (Pinggiran Kota)' ? 'selected' : '' }}>Suburban (Pinggiran Kota)</option>
                                         <option value="Rural (Pedesaan/Remote)" {{ old('geographic_location') == 'Rural (Pedesaan/Remote)' ? 'selected' : '' }}>Rural (Pedesaan/Remote)</option>
@@ -225,7 +225,7 @@
 
                             <div>
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Lingkungan Keluarga</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Lingkungan Keluarga') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -235,13 +235,13 @@
                                     </span>
                                     <select name="family_environment" required
                                         class="select select-bordered select-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Lingkungan Keluarga">
-                                        <option value="" disabled {{ old('family_environment') ? '' : 'selected' }}>Pilih lingkungan keluarga</option>
-                                        <option value="Single" {{ old('family_environment') == 'Single' ? 'selected' : '' }}>Single</option>
-                                        <option value="Married" {{ old('family_environment') == 'Married' ? 'selected' : '' }}>Married</option>
-                                        <option value="Married with children" {{ old('family_environment') == 'Married with children' ? 'selected' : '' }}>Married with children</option>
-                                        <option value="Living with parents" {{ old('family_environment') == 'Living with parents' ? 'selected' : '' }}>Living with parents</option>
-                                        <option value="Other" {{ old('family_environment') == 'Other' ? 'selected' : '' }}>Other</option>
+                                        aria-label="{{ __('Lingkungan Keluarga') }}">
+                                        <option value="" disabled {{ old('family_environment') ? '' : 'selected' }}>{{ __('Pilih lingkungan keluarga') }}</option>
+                                        <option value="Single" {{ old('family_environment') == 'Single' ? 'selected' : '' }}>{{ __('Single') }}</option>
+                                        <option value="Married" {{ old('family_environment') == 'Married' ? 'selected' : '' }}>{{ __('Married') }}</option>
+                                        <option value="Married with children" {{ old('family_environment') == 'Married with children' ? 'selected' : '' }}>{{ __('Married with children') }}</option>
+                                        <option value="Living with parents" {{ old('family_environment') == 'Living with parents' ? 'selected' : '' }}>{{ __('Living with parents') }}</option>
+                                        <option value="Other" {{ old('family_environment') == 'Other' ? 'selected' : '' }}>{{ __('Other') }}</option>
                                     </select>
                                 </div>
                                 @error('family_environment')
@@ -251,7 +251,7 @@
 
                             <div class="md:col-span-2">
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Password</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Password') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -264,7 +264,7 @@
                                     </span>
                                     <input type="password" name="password" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Password" placeholder="Minimal 8 karakter" />
+                                        aria-label="{{ __('Password') }}" placeholder="{{ __('Minimal 8 karakter') }}" />
                                 </div>
                                 @error('password')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
@@ -273,7 +273,7 @@
 
                             <div class="md:col-span-2">
                                 <label class="label">
-                                    <span class="label-text text-sm font-medium text-slate-700">Konfirmasi Password</span>
+                                    <span class="label-text text-sm font-medium text-slate-700">{{ __('Konfirmasi Password') }}</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="bg-blue-50 border border-r-0 border-blue-100 px-3 flex items-center">
@@ -286,20 +286,20 @@
                                     </span>
                                     <input type="password" name="password_confirmation" required
                                         class="input input-bordered input-primary w-full focus:ring-2 focus:ring-blue-300"
-                                        aria-label="Konfirmasi Password" placeholder="Konfirmasi password" />
+                                        aria-label="{{ __('Konfirmasi Password') }}" placeholder="{{ __('Konfirmasi password') }}" />
                                 </div>
                             </div>
 
                             <div class="md:col-span-2 mt-2">
                                 <button type="submit"
                                     class="btn btn-primary w-full py-2.5 rounded-lg text-white font-semibold focus:outline-none focus:ring-4 focus:ring-blue-200">
-                                    Daftar
+                                    {{ __('Daftar') }}
                                 </button>
 
                                 <div class="text-center mt-4 text-sm text-slate-600">
-                                    Sudah punya akun?
+                                    {{ __('Sudah punya akun?') }}
                                     <a href="{{ route('stakeholder.login.form') }}"
-                                        class="text-blue-600 font-medium hover:underline">Masuk di sini</a>
+                                        class="text-blue-600 font-medium hover:underline">{{ __('Masuk di sini') }}</a>
                                 </div>
                             </div>
                         </div>

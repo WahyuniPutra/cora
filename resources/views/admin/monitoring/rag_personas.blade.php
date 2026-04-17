@@ -21,6 +21,7 @@
                             <th>Waktu</th>
                             <th>Domain / Role</th>
                             <th>Rating</th>
+                            <th>PPS</th>
                             <th>Source</th>
                             <th>Preview Content (Narrative)</th>
                             <th>Tags</th>
@@ -49,6 +50,17 @@
                                         @endfor
                                         <span class="ml-1 text-slate-500 text-xs">({{ $item->rating }})</span>
                                     </div>
+                                </td>
+                                <td class="align-top whitespace-nowrap">
+                                    @php
+                                        $ppsAverage = $item->ppsEvaluation?->overall_score;
+                                    @endphp
+                                    @if ($ppsAverage !== null)
+                                        <div class="font-semibold text-slate-800">{{ number_format($ppsAverage, 2) }}/7</div>
+                                        <div class="text-xs text-slate-400">Audit LLM otomatis</div>
+                                    @else
+                                        <div class="text-xs text-slate-400">Belum diaudit</div>
+                                    @endif
                                 </td>
                                 <td class="align-top">
                                     @if ($item->source_type === 'seeder')
@@ -93,7 +105,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center py-8 text-slate-400">Belum ada persona yang terekam.</td>
+                                <td colspan="8" class="text-center py-8 text-slate-400">Belum ada persona yang terekam.</td>
                             </tr>
                         @endforelse
                     </tbody>

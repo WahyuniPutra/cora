@@ -16,6 +16,13 @@
     </head>
     <body class="font-sans text-gray-900 antialiased">
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
+            <div class="w-full max-w-7xl px-4 flex justify-end">
+                <div class="inline-flex items-center gap-2 text-sm text-gray-600">
+                    <a href="{{ route('locale.switch', 'id') }}" class="{{ app()->getLocale() === 'id' ? 'font-semibold text-gray-900' : '' }}">ID</a>
+                    <span class="text-gray-300">|</span>
+                    <a href="{{ route('locale.switch', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'font-semibold text-gray-900' : '' }}">EN</a>
+                </div>
+            </div>
             <div>
                 <a href="/">
                     <x-application-logo class="w-20 h-20 fill-current text-gray-500" />

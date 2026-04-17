@@ -1,32 +1,29 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Auth; // ⬅️ penting untuk Auth::check()
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\UniversalProfileController;
-
-// ADMIN CONTROLLERS
-use App\Http\Controllers\Admin\ProjectController;
-use App\Http\Controllers\Admin\TicketController;
-// use App\Http\Controllers\Admin\RagController;
-// use App\Http\Controllers\Admin\SummaryController;
 use App\Http\Controllers\Admin\AdminAuthController;
-use App\Http\Controllers\Admin\ProjectResumeController;
-use App\Http\Controllers\Admin\StakeholderController;
-
-use App\Http\Controllers\Admin\MonitoringController;
+use App\Http\Controllers\Admin\AdminManagementController; // ⬅️ penting untuk Auth::check()
 use App\Http\Controllers\Admin\AnalysisController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\AdminManagementController;
-
+use App\Http\Controllers\Admin\MonitoringController;
+// ADMIN CONTROLLERS
+use App\Http\Controllers\Admin\ProjectController;
+use App\Http\Controllers\Admin\ProjectResumeController;
+// use App\Http\Controllers\Admin\RagController;
+// use App\Http\Controllers\Admin\SummaryController;
+use App\Http\Controllers\Admin\StakeholderController;
 use App\Http\Controllers\Admin\SupportController as AdminSupportController;
-use App\Http\Controllers\Stakeholder\SupportController as StakeholderSupportController;
-
-// STAKEHOLDER CONTROLLERS
+use App\Http\Controllers\Admin\TicketController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Stakeholder\AuthTicketController;
+use App\Http\Controllers\Stakeholder\DashboardController as StakeholderDashboardController;
 use App\Http\Controllers\Stakeholder\InterviewController;
 use App\Http\Controllers\Stakeholder\StakeholderAuthController;
-use App\Http\Controllers\Stakeholder\DashboardController as StakeholderDashboardController;
+use App\Http\Controllers\Stakeholder\SupportController as StakeholderSupportController;
+// STAKEHOLDER CONTROLLERS
+use App\Http\Controllers\UniversalProfileController;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -37,6 +34,23 @@ use App\Http\Controllers\Stakeholder\DashboardController as StakeholderDashboard
 // =======================
 // HALAMAN UTAMA
 // =======================
+Route::get('/lang/{locale}', function (string $locale) {
+    $supportedLocales = ['id', 'en'];
+    if (! in_array($locale, $supportedLocales, true)) {
+        abort(404);
+    }
+
+    session(['locale' => $locale]);
+    Cookie::queue('locale', $locale, 525600);
+
+    $previous = url()->previous();
+    if (! $previous || $previous === url()->current()) {
+        return redirect()->route('home');
+    }
+
+    return redirect()->to($previous);
+})->name('locale.switch');
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // =======================
@@ -99,21 +113,23 @@ Route::middleware(['auth', 'isAdmin'])
         Route::get('projects/{project}/summaries', [ProjectResumeController::class, 'show'])
             ->name('projects.summaries.summary');
 
-//        Route::post('projects/{project}/summaries/generate', [SummaryController::class, 'generate'])
-//            ->name('projects.summaries.generate');
-//
-//        Route::post('projects/{project}/summaries/validate', [SummaryController::class, 'validateSummary'])
-//            ->name('projects.summaries.validate');
+        //        Route::post('projects/{project}/summaries/generate', [SummaryController::class, 'generate'])
+        //            ->name('projects.summaries.generate');
+        //
+        //        Route::post('projects/{project}/summaries/validate', [SummaryController::class, 'validateSummary'])
+        //            ->name('projects.summaries.validate');
 
         Route::get('projects/{project}/resume', [ProjectResumeController::class, 'show'])
             ->name('projects.resume.show');
+
+        Route::get('projects/{project}/resume/download-pdf', [ProjectResumeController::class, 'downloadPdf'])
+            ->name('projects.resume.download_pdf');
 
         Route::post('projects/{project}/resume/generate', [ProjectResumeController::class, 'generate'])
             ->name('projects.resume.generate');
 
         Route::post('tickets/{ticket}/resend', [TicketController::class, 'resend'])
             ->name('tickets.resend');
-
 
         // =======================
         // STAKEHOLDERS
@@ -134,6 +150,7 @@ Route::middleware(['auth', 'isAdmin'])
         // =======================
         Route::get('monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
         Route::get('monitoring/{session}/export-questions', [MonitoringController::class, 'exportSessionQuestions'])->name('monitoring.export_session_questions');
+        Route::get('monitoring/{session}/export-transcript', [MonitoringController::class, 'exportSessionTranscript'])->name('monitoring.export_session_transcript');
         Route::get('monitoring/falsevalid', [MonitoringController::class, 'falseValid'])->name('monitoring.falsevalid');
         Route::get('monitoring/rag-knowledge', [MonitoringController::class, 'ragKnowledge'])->name('monitoring.rag_knowledge');
         Route::get('monitoring/rag-personas', [MonitoringController::class, 'ragPersonas'])->name('monitoring.rag_personas');
@@ -153,11 +170,10 @@ Route::middleware(['auth', 'isAdmin'])
             Auth::logout();
             request()->session()->invalidate();
             request()->session()->regenerateToken();
+
             return redirect('/admin/login');
         })->name('logout');
     });
-
-
 
 // =======================
 // STAKEHOLDER LOGIN & LOGOUT
@@ -234,4 +250,4 @@ Route::middleware(['auth', 'isStakeholder'])->group(function () {
 // =======================
 // ROUTE AUTH BAWAAN BREEZE
 // =======================
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';

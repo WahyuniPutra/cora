@@ -7,6 +7,7 @@ use App\Models\Message;
 use App\Models\RagKnowledge;
 use App\Models\RagPersona;
 use App\Models\Persona;
+use App\Models\PersonaPerceptionEvaluation;
 use App\Models\Antipola;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Log;
 class RagService
 {
     public function __construct(
-        protected GeminiClient $llm
+        protected GeminiClient $llm,
+        protected PersonaPerceptionScaleService $ppsService
     ) {
     }
     public function findBestRagPersona(string $text): ?RagPersona
@@ -351,107 +353,192 @@ class RagService
         ]);
     }
 
-    /**
-     * Menilai kualitas persona menggunakan Scientific Metrics (arXiv:2507.08594 & ResearchGate:339059807).
-     * 
-     * Metrics:
-     * 1. Cognitive Empathy (Pemahaman Pikir): Seberapa baik menjelaskan logika/mental model user?
-     * 2. Affective Empathy (Pemahaman Rasa): Seberapa baik menjelaskan emosi/frustrasi user?
-     * 3. Non-Technical Clarity (ResearchGate): Apakah bahasa mudah dipahami stakeholder awam?
-     * 4. Specificity (Bukan Generik): Apakah detailnya unik dan tidak klise?
-     * 5. Consistency (Konsistensi Data): Apakah sesuai dengan data input asli (tidak halusinasi fakta dasar)?
-     * 
-     * Output: Rating 1-10 (Weighted Average).
-     */
     public function evaluatePersonaQuality(array $content, string $originalInput = ''): int
     {
-        $jsonContent = json_encode($content, JSON_PRETTY_PRINT);
-        
+        $evaluation = $this->ppsService->evaluateWithLlm($content, $originalInput);
+
+        return (int) ($evaluation['rating_1_to_10'] ?? 5);
+    }
+
+    public function ensurePpsEligiblePersonaContent(array $content, string $originalInput = '', int $maxRepairAttempts = 3): array
+    {
+        $currentContent = $content;
+        $evaluation = $this->ppsService->evaluateWithLlm($currentContent, $originalInput);
+        $attempts = 0;
+
+        while (! $this->passesPpsThreshold($evaluation) && $attempts < $maxRepairAttempts) {
+            $attempts++;
+
+            $repairedContent = $this->repairPersonaContentWithLlm(
+                $currentContent,
+                $originalInput,
+                $evaluation,
+                $attempts,
+                $maxRepairAttempts
+            );
+
+            if (! is_array($repairedContent)) {
+                break;
+            }
+
+            $currentContent = $repairedContent;
+            $evaluation = $this->ppsService->evaluateWithLlm($currentContent, $originalInput);
+        }
+
+        $evaluation['repair_attempts'] = $attempts;
+        $evaluation['passed_threshold'] = $this->passesPpsThreshold($evaluation);
+        $evaluation['passing_threshold'] = $this->ppsService->getPassingOverallScore();
+
+        return [
+            'content' => $currentContent,
+            'evaluation' => $evaluation,
+        ];
+    }
+
+    protected function passesPpsThreshold(array $evaluation): bool
+    {
+        return (float) ($evaluation['overall_score'] ?? 0) >= $this->ppsService->getPassingOverallScore();
+    }
+
+    protected function repairPersonaContentWithLlm(
+        array $content,
+        string $originalInput,
+        array $evaluation,
+        int $attempt,
+        int $maxRepairAttempts
+    ): ?array {
+        $contentJson = json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        $evaluationJson = json_encode([
+            'overall_score' => $evaluation['overall_score'] ?? null,
+            'construct_scores' => $evaluation['construct_scores'] ?? [],
+            'reasoning' => $evaluation['reasoning'] ?? null,
+            'adaptation_note' => $evaluation['adaptation_note'] ?? null,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
         $prompt = <<<PROMPT
-Anda adalah "Persona Quality Auditor" yang menggunakan standar ilmiah dari referensi WAJIB berikut:
-1. "On the contributions of non-technical stakeholders..." (Fokus: Bahasa Awam)
-2. "LessonsLearnedfromPersonaUsage..." (Fokus: Anti-Stereotip & Negative Scenarios)
-3. "Generating Proto-Personas..." (Fokus: Struktur & Logika)
-4. "Empathy models..." (Fokus: Cognitive vs Affective Separation)
+Anda adalah Persona Self-Repair Engine.
 
-Tugas: Audit kualitas Proto-Persona berikut dan berikan skor detail berdasarkan metodologi dokumen tersebut.
+TUGAS:
+- Revisi persona JSON berikut agar skor PPS meningkat hingga minimal {$this->ppsService->getPassingOverallScore()}/7.
+- Ini adalah percobaan perbaikan ke-{$attempt} dari maksimum {$maxRepairAttempts}.
+- Fokuskan perbaikan pada konstruk PPS yang masih lemah menurut hasil audit.
 
-INPUT DATA ASLI (FACTUAL BASIS):
-"{$originalInput}"
+BATASAN WAJIB:
+- Pertahankan format JSON dan struktur schema yang sama.
+- JANGAN tambahkan gambar, foto, avatar, atau URL gambar.
+- Persona ini text-only. Item PPS berbasis gambar akan diperlakukan N/A, jadi jangan "mengakali" dengan menambahkan visual palsu.
+- JANGAN mengubah fakta inti yang bertentangan dengan input asli.
+- Boleh memperjelas narasi, goals, pain points, quote, motivation, mental model, dan konsistensi antar bagian agar persona lebih jelas, lengkap, kredibel, dan layak digunakan.
+- Jika ada bagian terlalu generik, buat lebih spesifik tetapi tetap setia pada input asli.
+- Output JSON saja tanpa markdown.
 
-KRITERIA PENILAIAN (0-10) BERDASARKAN JURNAL:
-1.  **Cognitive Empathy (CE)** [Ref: Empathy Models]:
-    Apakah persona menjelaskan *Mental Model* & *Logika Keputusan* user? (Bukan sekedar biodata).
-    (0=Dangkal, 10=Sangat Mendalam).
-    
-2.  **Affective Empathy (AE)** [Ref: Empathy Models]:
-    Apakah persona menggali *Emosi, Ketakutan, & Frustrasi*?
-    (0=Datar, 10=Sangat Emosional/Manusiawi).
-    
-3.  **Non-Technical Clarity (NC)** [Ref: Non-Technical Stakeholders]:
-    Apakah bahasa mudah dipahami stakeholder BISNIS/AWAM? Bebas dari jargon dev (API, JSON, Backend)?
-    (0=Penuh Jargon, 10=Bahasa Domain User).
-    
-4.  **Specificity & Anti-Stereotype (SP)** [Ref: Lessons Learned]:
-    Apakah persona unik dan menghindari stereotip klise? Apakah memuat "Negative Scenarios" (kendala nyata)?
-    (0=Generik/Karikatur, 10=Spesifik/Realistis).
-    
-5.  **Consistency (CS)**: 
-    Apakah sesuai dengan data input asli?
-    (0=Halusinasi, 10=Akurat).
+INPUT ASLI:
+{$originalInput}
 
-FORMULA SKOR AKHIR:
-Score = (CE * 0.25) + (AE * 0.25) + (NC * 0.20) + (SP * 0.20) + (CS * 0.10)
-Hasil akhir dibulatkan ke integer terdekat.
+HASIL AUDIT PPS TERAKHIR:
+{$evaluationJson}
 
-Persona Content (JSON):
-{$jsonContent}
-
-OUTPUT FORMAT (JSON Only):
-{
-  "scores": { "CE": 0, "AE": 0, "NC": 0, "SP": 0, "CS": 0 },
-  "reasoning": "Penjelasan singkat...",
-  "final_rating_1_to_10": 0 (Scale 1-10, e.g. 8)
-}
+PERSONA JSON SAAT INI:
+{$contentJson}
 PROMPT;
 
         try {
             $response = $this->llm->chat([
-                ['role' => 'user', 'content' => $prompt]
+                ['role' => 'user', 'content' => $prompt],
+            ], [
+                'temperature' => 0.2,
+                'top_p' => 0.9,
             ]);
-            
-            // Clean markdown
-            $clean = str_replace(['```json', '```'], '', $response);
-            $clean = trim($clean);
-
-            // 0. If simple number
-            if (is_numeric($clean)) {
-                 return max(1, min(10, (int) $clean));
-            }
-
-            $data = json_decode($clean, true);
-
-            if (json_last_error() === JSON_ERROR_NONE && isset($data['final_rating_1_to_10'])) {
-                 return max(1, min(10, (int) $data['final_rating_1_to_10']));
-            }
-            
-            // Fallback parsing if JSON fails
-            if (preg_match('/final_rating_1_to_10"?:?\s*(\d+)/', $clean, $matches)) {
-                 return max(1, min(10, (int) $matches[1]));
-            }
-
-            // Fallback loose regex for just "Rating: 8" or similar
-            if (preg_match('/Rating\s*:\s*(\d+)/i', $clean, $matches)) {
-                return max(1, min(10, (int) $matches[1]));
-            }
-            
-            return 5; // Default middle score on 1-10 scale
         } catch (\Throwable $e) {
-            Log::warning('Failed to rate persona quality', [
-                'error' => $e->getMessage()
+            Log::warning('Persona self-repair failed', [
+                'attempt' => $attempt,
+                'error' => $e->getMessage(),
             ]);
-            return 5;
+
+            return null;
         }
+
+        return $this->decodePersonaJson($response);
+    }
+
+    protected function decodePersonaJson(string $response): ?array
+    {
+        $clean = str_replace(['```json', '```'], '', $response);
+        $clean = trim($clean);
+
+        $decoded = json_decode($clean, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+            return $decoded;
+        }
+
+        $start = strpos($clean, '{');
+        $end = strrpos($clean, '}');
+        if ($start === false || $end === false || $end <= $start) {
+            return null;
+        }
+
+        $candidate = substr($clean, $start, $end - $start + 1);
+        $decoded = json_decode($candidate, true);
+
+        return json_last_error() === JSON_ERROR_NONE && is_array($decoded)
+            ? $decoded
+            : null;
+    }
+
+    public function auditExistingRagPersona(RagPersona $ragPersona): PersonaPerceptionEvaluation
+    {
+        $content = $ragPersona->content;
+        if (is_string($content)) {
+            $content = json_decode($content, true);
+        }
+
+        if (!is_array($content)) {
+            throw new \InvalidArgumentException("RagPersona {$ragPersona->id} tidak memiliki konten persona yang valid.");
+        }
+
+        $originalInput = '';
+        $linkedPersona = $ragPersona->personas()->latest()->first();
+        if ($linkedPersona) {
+            $originalInput = $linkedPersona->background_snapshot ?? '';
+        }
+
+        $repairResult = $this->ensurePpsEligiblePersonaContent($content, $originalInput);
+        $content = $repairResult['content'];
+        $ppsEvaluation = $repairResult['evaluation'];
+        $rating = (int) ($ppsEvaluation['rating_1_to_10'] ?? $ragPersona->rating ?? 5);
+
+        $ragPersona->forceFill([
+            'content' => $content,
+            'rating' => $rating,
+        ])->save();
+
+        return PersonaPerceptionEvaluation::updateOrCreate(
+            [
+                'rag_persona_id' => $ragPersona->id,
+                'evaluation_mode' => 'llm_auto',
+            ],
+            [
+                'evaluator_id' => null,
+                'task_context' => $ppsEvaluation['task_context'] ?? $this->ppsService->getDefaultTaskContext(),
+                'evaluation_mode' => 'llm_auto',
+                'evaluator_label' => 'LLM PPS Auditor',
+                'llm_model' => $ppsEvaluation['llm_model'] ?? config('gemini.model', 'gemini-flash-latest'),
+                'responses' => $ppsEvaluation['responses'] ?? [],
+                'construct_scores' => $ppsEvaluation['construct_scores'] ?? [],
+                'overall_score' => $ppsEvaluation['overall_score'] ?? 4.0,
+                'notes' => $ppsEvaluation['reasoning'] ?? null,
+                'raw_result' => array_merge(
+                    $ppsEvaluation['raw_result'] ?? [],
+                    [
+                        'adaptation_note' => $ppsEvaluation['adaptation_note'] ?? null,
+                        'has_visual' => $ppsEvaluation['has_visual'] ?? null,
+                        'repair_attempts' => $ppsEvaluation['repair_attempts'] ?? 0,
+                        'passed_threshold' => $ppsEvaluation['passed_threshold'] ?? false,
+                        'passing_threshold' => $ppsEvaluation['passing_threshold'] ?? $this->ppsService->getPassingOverallScore(),
+                    ]
+                ),
+            ]
+        );
     }
 
     /**
@@ -534,27 +621,17 @@ PROMPT;
         $uniqueTags = array_unique(array_filter($tags, fn($t) => strlen($t) > 3));
         $tagsString = implode(', ', array_slice($uniqueTags, 0, 15)); // Limit to 15 tags
 
-        // Calculate rating automatically
-        $rating = 0;
-        if ($sourceType === 'learned') {
-             // Pass original input context if available? 
-             // Currently storePersonaAsRagEntry doesn't accept originalInput. 
-             // We'll pass empty string or need to refactor. 
-             // For now, let's keep it simple as we can't easily access original input here without changing method signature.
-             // But wait, Persona object has 'background_snapshot'.
-             $originalInput = $persona->background_snapshot ?? '';
-             $rating = $this->evaluatePersonaQuality($content, $originalInput);
+        $originalInput = $persona->background_snapshot ?? '';
+        $repairResult = $this->ensurePpsEligiblePersonaContent($content, $originalInput);
+        $content = $repairResult['content'];
+        $ppsEvaluation = $repairResult['evaluation'];
+        $rating = (int) ($ppsEvaluation['rating_1_to_10'] ?? 5);
 
-             // Filter: Hanya simpan ke RAG jika kualitasnya bagus (>= 7)
-             // Sesuai instruksi: RagPersona hanya untuk High Quality Knowledge Base.
-             if ($rating < 7) {
-                 return null;
-             }
-        } elseif ($sourceType === 'seeder') {
-             $rating = 10; // Trusted source
+        if ($sourceType === 'learned' && ! ($ppsEvaluation['passed_threshold'] ?? false)) {
+            return null;
         }
 
-        return RagPersona::create([
+        $ragPersona = RagPersona::create([
             'domain' => $domainLabel,
             'role' => $roleLabel,
             'tags' => $tagsString,
@@ -562,5 +639,35 @@ PROMPT;
             'source_type' => $sourceType,
             'rating' => $rating,
         ]);
+
+        PersonaPerceptionEvaluation::updateOrCreate(
+            [
+                'rag_persona_id' => $ragPersona->id,
+                'evaluation_mode' => 'llm_auto',
+            ],
+            [
+                'evaluator_id' => null,
+                'task_context' => $ppsEvaluation['task_context'] ?? $this->ppsService->getDefaultTaskContext(),
+                'evaluation_mode' => 'llm_auto',
+                'evaluator_label' => 'LLM PPS Auditor',
+                'llm_model' => $ppsEvaluation['llm_model'] ?? config('gemini.model', 'gemini-flash-latest'),
+                'responses' => $ppsEvaluation['responses'] ?? [],
+                'construct_scores' => $ppsEvaluation['construct_scores'] ?? [],
+                'overall_score' => $ppsEvaluation['overall_score'] ?? 4.0,
+                'notes' => $ppsEvaluation['reasoning'] ?? null,
+                'raw_result' => array_merge(
+                    $ppsEvaluation['raw_result'] ?? [],
+                    [
+                        'adaptation_note' => $ppsEvaluation['adaptation_note'] ?? null,
+                        'has_visual' => $ppsEvaluation['has_visual'] ?? null,
+                        'repair_attempts' => $ppsEvaluation['repair_attempts'] ?? 0,
+                        'passed_threshold' => $ppsEvaluation['passed_threshold'] ?? false,
+                        'passing_threshold' => $ppsEvaluation['passing_threshold'] ?? $this->ppsService->getPassingOverallScore(),
+                    ]
+                ),
+            ]
+        );
+
+        return $ragPersona;
     }
 }

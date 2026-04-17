@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Stakeholder;
 
 use App\Http\Controllers\Controller;
 use App\Models\InterviewSession;
-use App\Models\Message;
 use App\Models\User;
-use App\Services\InterviewSessionService;
 use App\Services\GeminiClient;
+use App\Services\InterviewSessionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -16,8 +15,7 @@ class InterviewController extends Controller
     public function __construct(
         protected InterviewSessionService $interviewService,
         protected GeminiClient $llm
-    ) {
-    }
+    ) {}
 
     /**
      * Tampilkan room chat.
@@ -25,7 +23,7 @@ class InterviewController extends Controller
     public function show(InterviewSession $session)
     {
         $userId = Auth::id();
-        if (!$userId) {
+        if (! $userId) {
             abort(403);
         }
         $user = User::findOrFail($userId);
@@ -55,7 +53,7 @@ class InterviewController extends Controller
 
         // Info tiket & status
         $ticket = $session->stakeholder->ticket;
-        
+
         // Cek validasi waktu
         $now = now();
         $startTime = $ticket->start_time;
@@ -67,7 +65,7 @@ class InterviewController extends Controller
         // Boleh kirim pesan kalau:
         // - status masih ongoing
         // - tiket SUDAH mulai DAN BELUM expired
-        $canInteract = !$isNotStarted && !$isExpired && $session->status === 'ongoing';
+        $canInteract = ! $isNotStarted && ! $isExpired && $session->status === 'ongoing';
 
         return view('stakeholder.interview', [
             'session' => $session,
@@ -80,7 +78,6 @@ class InterviewController extends Controller
         ]);
     }
 
-
     /**
      * Kirim pesan stakeholder + kelola mode normal / konfirmasi summary.
      */
@@ -91,7 +88,7 @@ class InterviewController extends Controller
         ]);
 
         $userId = Auth::id();
-        if (!$userId) {
+        if (! $userId) {
             abort(403);
         }
         $user = User::findOrFail($userId);
@@ -101,7 +98,7 @@ class InterviewController extends Controller
         }
 
         $ticket = $session->stakeholder->ticket;
-        
+
         // Cek validasi waktu
         $now = now();
         $startTime = $ticket->start_time;
@@ -114,11 +111,12 @@ class InterviewController extends Controller
         if ($session->status === 'completed') {
             if ($request->wantsJson()) {
                 return response()->json([
-                    'error' => 'Sesi ini sudah diakhiri.',
+                    'error' => __('Sesi ini sudah diakhiri.'),
                 ], 422);
             }
+
             return back()->withErrors([
-                'content' => 'Sesi ini sudah diakhiri. Anda masih bisa melihat riwayat, tetapi tidak dapat mengirim pesan baru.',
+                'content' => __('Sesi ini sudah diakhiri. Anda masih bisa melihat riwayat, tetapi tidak dapat mengirim pesan baru.'),
             ]);
         }
 
@@ -126,11 +124,12 @@ class InterviewController extends Controller
         if ($isNotStarted) {
             if ($request->wantsJson()) {
                 return response()->json([
-                    'error' => 'Wawancara belum dimulai.',
+                    'error' => __('Wawancara belum dimulai.'),
                 ], 422);
             }
+
             return back()->withErrors([
-                'content' => 'Sesi wawancara belum dimulai. Silakan kembali pada ' . $startTime->format('d M Y H:i') . '.',
+                'content' => __('Sesi wawancara belum dimulai. Silakan kembali pada :time.', ['time' => $startTime->format('d M Y H:i')]),
             ]);
         }
 
@@ -138,11 +137,12 @@ class InterviewController extends Controller
         if ($isExpired) {
             if ($request->wantsJson()) {
                 return response()->json([
-                    'error' => 'Tiket expired.',
+                    'error' => __('Tiket expired.'),
                 ], 422);
             }
+
             return back()->withErrors([
-                'content' => 'Tiket Anda sudah kadaluarsa. Riwayat sesi ini masih dapat dilihat, namun pesan baru tidak dapat dikirim.',
+                'content' => __('Tiket Anda sudah kadaluarsa. Riwayat sesi ini masih dapat dilihat, namun pesan baru tidak dapat dikirim.'),
             ]);
         }
 
@@ -161,9 +161,13 @@ class InterviewController extends Controller
             $lower = mb_strtolower($text, 'UTF-8');
 
             // Deteksi YA yang kuat
-            $containsYa = preg_match('/\b(ya|iya|yap|yup)\b/u', $lower);
+            $containsYa = preg_match('/\b(ya|iya|yap|yup|yes|yeah|yep|sure|ok|okay|correct)\b/u', $lower);
             $containsSudah = str_contains($lower, 'sudah');
             $containsCukup = str_contains($lower, 'cukup');
+            $containsYesPhrase = str_contains($lower, 'that is all')
+                || str_contains($lower, "that's all")
+                || str_contains($lower, 'nothing else')
+                || str_contains($lower, 'no more');
 
             // Deteksi NO yang kuat / Koreksi / Tambahan
             $containsBelum = str_contains($lower, 'belum');
@@ -171,10 +175,15 @@ class InterviewController extends Controller
             $containsTidakPuas = str_contains($lower, 'tidak puas')
                 || str_contains($lower, 'tidak sesuai')
                 || str_contains($lower, 'tidak menggambarkan');
-            
+            $containsNo = preg_match('/\b(no|nope|nah)\b/u', $lower);
+            $containsNotYet = str_contains($lower, 'not yet')
+                || str_contains($lower, 'not complete')
+                || str_contains($lower, 'not accurate')
+                || str_contains($lower, 'missing');
+
             // Tambahan kata kunci indikasi user ingin lanjut bicara
-            $containsLanjut = str_contains($lower, 'tambah') 
-                || str_contains($lower, 'ingin') 
+            $containsLanjut = str_contains($lower, 'tambah')
+                || str_contains($lower, 'ingin')
                 || str_contains($lower, 'sebenarnya')
                 || str_contains($lower, 'tapi')
                 || str_contains($lower, 'namun')
@@ -184,35 +193,48 @@ class InterviewController extends Controller
                 || str_contains($lower, 'ganti')
                 || str_contains($lower, 'lupa')
                 || str_contains($lower, 'ketinggalan');
+            $containsContinue = str_contains($lower, 'add')
+                || str_contains($lower, 'actually')
+                || str_contains($lower, 'but')
+                || str_contains($lower, 'however')
+                || str_contains($lower, 'correction')
+                || str_contains($lower, 'wrong')
+                || str_contains($lower, 'change')
+                || str_contains($lower, 'forgot')
+                || str_contains($lower, 'continue');
 
             // "tidak ada tambahan" sering sebenarnya YES
             $containsTidakAdaTambahan = str_contains($lower, 'tidak ada tambahan')
                 || str_contains($lower, 'tidak ada yang perlu ditambahkan')
                 || str_contains($lower, 'cukup itu saja')
                 || str_contains($lower, 'sudah cukup');
+            $containsNoMore = str_contains($lower, 'no additional')
+                || str_contains($lower, 'no need to add')
+                || $containsYesPhrase;
 
             // Aturan:
             // - Kalau ada kata "belum", "kurang", "tidak puas/sesuai" → NO (Lanjut sesi)
             // - Kalau ada indikasi user ingin nambah info (containsLanjut) → NO (Lanjut sesi)
             // - Kalau ada "tidak ada tambahan" → YES (override 'tidak')
             // - Kalau ada "ya/sudah/cukup" dan TIDAK ada sinyal NO → YES
-            
-            $isNo = ($containsBelum || $containsKurang || $containsTidakPuas || $containsLanjut) && !$containsTidakAdaTambahan;
+
+            $isNo = ($containsBelum || $containsKurang || $containsTidakPuas || $containsLanjut || $containsNo || $containsNotYet || $containsContinue) && ! $containsTidakAdaTambahan && ! $containsNoMore;
 
             $isYes = $containsTidakAdaTambahan
+                || $containsNoMore
                 || (
                     ($containsYa || $containsSudah || $containsCukup)
-                    && !$isNo   // jangan bertabrakan dengan NO kuat
+                    && ! $isNo   // jangan bertabrakan dengan NO kuat
                 );
-            
-            // Logika Fallback: Jika teks cukup panjang (> 5 kata) dan tidak terdeteksi YES secara eksplisit, 
+
+            // Logika Fallback: Jika teks cukup panjang (> 5 kata) dan tidak terdeteksi YES secara eksplisit,
             // asumsikan itu adalah informasi deskriptif tambahan -> Lanjut sesi.
-            if (!$isYes && !$isNo && str_word_count($text) > 5) {
+            if (! $isYes && ! $isNo && str_word_count($text) > 5) {
                 $isNo = true;
             }
 
             // Jawaban "ya" → akhiri sesi
-            if ($isYes && !$isNo) {
+            if ($isYes && ! $isNo) {
                 $session->update([
                     'status' => 'completed',
                     'awaiting_confirmation' => false,
@@ -221,11 +243,12 @@ class InterviewController extends Controller
 
                 $session->messages()->create([
                     'sender' => 'agent',
-                    'content' => 'Terima kasih, sesi wawancara telah diakhiri. Ringkasan kebutuhan Anda akan digunakan sebagai dasar perancangan sistem.',
+                    'content' => __('Terima kasih, sesi wawancara telah diakhiri. Ringkasan kebutuhan Anda akan digunakan sebagai dasar perancangan sistem.'),
                 ]);
 
                 if ($request->wantsJson()) {
-                    session()->flash('success', 'Sesi wawancara telah diakhiri berdasarkan konfirmasi Anda.');
+                    session()->flash('success', __('Sesi wawancara telah diakhiri berdasarkan konfirmasi Anda.'));
+
                     return response()->json([
                         'redirect' => route('interview.show', $session->id),
                     ]);
@@ -233,11 +256,11 @@ class InterviewController extends Controller
 
                 return redirect()
                     ->route('interview.show', $session->id)
-                    ->with('success', 'Sesi wawancara telah diakhiri berdasarkan konfirmasi Anda.');
+                    ->with('success', __('Sesi wawancara telah diakhiri berdasarkan konfirmasi Anda.'));
             }
 
             // Jawaban "tidak" → lanjutkan sesi lagi (kembali ke mode normal)
-            if ($isNo && !$isYes) {
+            if ($isNo && ! $isYes) {
                 $session->update([
                     'awaiting_confirmation' => false,
                 ]);
@@ -245,35 +268,37 @@ class InterviewController extends Controller
                 // Agen lanjut menggali dengan pertanyaan baru (Manual override untuk menghindari pertanyaan tentang "rangkuman")
                 $session->messages()->create([
                     'sender' => 'agent',
-                    'content' => 'Baik, mari kita lanjutkan. Bagian mana dari proses kerja atau kebutuhan Anda yang menurut Anda belum kita bahas secara mendalam?',
+                    'content' => __('Baik, mari kita lanjutkan. Bagian mana dari proses kerja atau kebutuhan Anda yang menurut Anda belum kita bahas secara mendalam?'),
                     'is_question' => true,
                 ]);
 
                 if ($request->wantsJson()) {
                     $newMessages = $session->messages()->where('id', '>', $lastId)->get();
+
                     return response()->json([
                         'messages' => $newMessages,
                         'notification' => [
                             'type' => 'info',
-                            'message' => 'Sesi dilanjutkan kembali untuk menggali kebutuhan lebih dalam.'
+                            'message' => __('Sesi dilanjutkan kembali untuk menggali kebutuhan lebih dalam.'),
                         ],
                     ]);
                 }
 
                 return redirect()
                     ->route('interview.show', $session->id)
-                    ->with('info', 'Sesi dilanjutkan kembali untuk menggali kebutuhan lebih dalam.');
+                    ->with('info', __('Sesi dilanjutkan kembali untuk menggali kebutuhan lebih dalam.'));
             }
 
             // Jawaban ambigu → agen minta klarifikasi
             $session->messages()->create([
                 'sender' => 'agent',
-                'content' => 'Terima kasih. Apakah ringkasan tadi sudah cukup menggambarkan kebutuhan Anda, atau masih ada hal penting yang perlu ditambahkan?',
+                'content' => __('Terima kasih. Apakah ringkasan tadi sudah cukup menggambarkan kebutuhan Anda, atau masih ada hal penting yang perlu ditambahkan?'),
                 'is_question' => true,
             ]);
 
             if ($request->wantsJson()) {
                 $newMessages = $session->messages()->where('id', '>', $lastId)->get();
+
                 return response()->json([
                     'messages' => $newMessages,
                 ]);
@@ -281,7 +306,6 @@ class InterviewController extends Controller
 
             return redirect()->route('interview.show', $session->id);
         }
-
 
         $msg = $session->messages()->create([
             'sender' => 'stakeholder',
@@ -298,49 +322,51 @@ class InterviewController extends Controller
                     // Fallback to redirect to show error
                     return response()->json(['redirect' => route('interview.show', $session->id)]);
                 }
+
                 return redirect()
                     ->route('interview.show', $session->id)
-                    ->withErrors(['end' => 'Gagal membuat ringkasan otomatis: ' . $e->getMessage()]);
+                    ->withErrors(['end' => __('Gagal membuat ringkasan otomatis: :message', ['message' => $e->getMessage()])]);
             }
 
             if ($request->wantsJson()) {
                 $newMessages = $session->messages()->where('id', '>', $lastId)->get();
+
                 return response()->json([
                     'messages' => $newMessages,
                     'notification' => [
                         'type' => 'success',
-                        'message' => 'Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.'
+                        'message' => __('Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.'),
                     ],
                 ]);
             }
 
             return redirect()
                 ->route('interview.show', $session->id)
-                ->with('success', 'Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.');
+                ->with('success', __('Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.'));
         }
 
         // Jika belum tercapai, baru generate pertanyaan lanjutan
         // Perpanjang timeout PHP untuk proses LLM yang lama
         set_time_limit(120);
 
-        $errorMessage = 'Maaf, agen sedang sibuk atau mengalami gangguan koneksi. Silakan coba kirim pesan Anda lagi.';
+        $errorMessage = __('Maaf, agen sedang sibuk atau mengalami gangguan koneksi. Silakan coba kirim pesan Anda lagi.');
 
         try {
             $response = $this->interviewService->handleTurn($session);
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('InterviewService handleTurn failed: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('InterviewService handleTurn failed: '.$e->getMessage());
             // Ambil pesan error asli untuk debugging (tampilkan ke user jika perlu)
-            $errorMessage = 'Terjadi kesalahan sistem: ' . $e->getMessage();
+            $errorMessage = __('Terjadi kesalahan sistem: :message', ['message' => $e->getMessage()]);
             $response = null;
         }
 
-        if (!$response) {
+        if (! $response) {
             if ($request->wantsJson()) {
                 return response()->json([
                     'error' => $errorMessage,
                 ], 500);
             }
-            
+
             return redirect()
                 ->route('interview.show', $session->id)
                 ->withErrors(['content' => $errorMessage]);
@@ -350,6 +376,7 @@ class InterviewController extends Controller
 
         if ($request->wantsJson()) {
             $newMessages = $session->messages()->where('id', '>', $lastId)->get();
+
             return response()->json([
                 'messages' => $newMessages,
             ]);
@@ -364,7 +391,7 @@ class InterviewController extends Controller
     public function summary(InterviewSession $session)
     {
         $userId = Auth::id();
-        if (!$userId) {
+        if (! $userId) {
             abort(403);
         }
         $user = User::findOrFail($userId);
@@ -389,7 +416,7 @@ class InterviewController extends Controller
     public function requestEnd(InterviewSession $session, Request $request)
     {
         $userId = Auth::id();
-        if (!$userId) {
+        if (! $userId) {
             abort(403);
         }
         $user = User::findOrFail($userId);
@@ -400,18 +427,18 @@ class InterviewController extends Controller
         if ($session->status === 'completed') {
             return redirect()
                 ->route('interview.show', $session->id)
-                ->with('info', 'Sesi ini sudah diakhiri.');
+                ->with('info', __('Sesi ini sudah diakhiri.'));
         }
 
         try {
             $this->interviewService->generateAndStoreSummary($session);
         } catch (\Throwable $e) {
-            return back()->withErrors(['end' => 'Gagal membuat ringkasan: ' . $e->getMessage()]);
+            return back()->withErrors(['end' => 'Gagal membuat ringkasan: '.$e->getMessage()]);
         }
 
         return redirect()
             ->route('interview.show', $session->id)
-            ->with('success', 'Ringkasan wawancara telah disimpan dan dikirim. Silakan konfirmasi melalui chat.');
+            ->with('success', __('Ringkasan wawancara telah disimpan dan dikirim. Silakan konfirmasi melalui chat.'));
     }
 
     /**
@@ -420,7 +447,7 @@ class InterviewController extends Controller
     public function index()
     {
         $userId = Auth::id();
-        if (!$userId) {
+        if (! $userId) {
             abort(403);
         }
         $user = User::findOrFail($userId);
@@ -452,5 +479,4 @@ class InterviewController extends Controller
 
         return view('stakeholder.interview_index', compact('sessions'));
     }
-
 }

@@ -4,21 +4,12 @@
             <!-- Brand Column -->
             <div class="space-y-4">
                 <div class="flex items-center gap-3">
-                    <div
-                        class="w-10 h-10 rounded-lg flex items-center justify-center bg-primary text-primary-content font-bold shadow-sm">
-                        <!-- Heroicon: Sparkles -->
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M5 3v4m0 0V3m0 4h4m-4 0H1m18 0v4m0 0V7m0 4h4m-4 0h-4m-4 8v4m0 0v-4m0 4h4m-4 0H7" />
-                        </svg>
-                    </div>
+                    <img src="{{ asset('assets/logoooo.png') }}" alt="Logo" class="h-10 w-auto object-contain">
                     <span
                         class="text-lg font-bold tracking-tight">{{ config('app.name', 'Agen Wawancara') }}</span>
                 </div>
                 <p class="text-sm opacity-70 leading-relaxed">
-                    Platform cerdas untuk mengotomatisasi dan meningkatkan kualitas wawancara kebutuhan perangkat lunak
-                    menggunakan teknologi LLM terkini.
+                    {{ __('Platform cerdas untuk mengotomatisasi dan meningkatkan kualitas wawancara kebutuhan perangkat lunak menggunakan teknologi LLM terkini.') }}
                 </p>
                 <div class="flex gap-4">
                     <!-- Social Placeholders -->
@@ -42,20 +33,18 @@
 
             <!-- Navigation Column -->
             <div>
-                <h3 class="font-bold text-sm uppercase tracking-wider mb-4 opacity-50">Navigasi</h3>
+                <h3 class="font-bold text-sm uppercase tracking-wider mb-4 opacity-50">{{ __('Navigasi') }}</h3>
                 <ul class="space-y-3 text-sm font-medium">
-                    <li><a href="/" class="hover:text-primary transition-colors">Beranda</a></li>
-                    <li><a href="{{ route('stakeholder.login.form') }}" class="hover:text-primary transition-colors">Login
-                            Stakeholder</a></li>
-                    <li><a href="{{ route('admin.login.form') }}" class="hover:text-primary transition-colors">Login
-                            Admin</a></li>
-                    <li><a href="#" class="hover:text-primary transition-colors">Panduan Pengguna</a></li>
+                    <li><a href="/" class="hover:text-primary transition-colors">{{ __('Beranda') }}</a></li>
+                    <li><a href="{{ route('stakeholder.login.form') }}" class="hover:text-primary transition-colors">{{ __('Login Stakeholder') }}</a></li>
+                    <li><a href="{{ route('admin.login.form') }}" class="hover:text-primary transition-colors">{{ __('Login Admin') }}</a></li>
+                    <li><a href="#" class="hover:text-primary transition-colors">{{ __('Panduan Pengguna') }}</a></li>
                 </ul>
             </div>
 
             <!-- Contact Column -->
             <div>
-                <h3 class="font-bold text-sm uppercase tracking-wider mb-4 opacity-50">Hubungi Kami</h3>
+                <h3 class="font-bold text-sm uppercase tracking-wider mb-4 opacity-50">{{ __('Hubungi Kami') }}</h3>
                 <ul class="space-y-3 text-sm">
                     <li class="flex items-start gap-3">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary shrink-0" fill="none"
@@ -81,7 +70,7 @@
 
             <!-- Map Column -->
             <div class="lg:col-span-1">
-                <h3 class="font-bold text-sm uppercase tracking-wider mb-4 opacity-50">Lokasi</h3>
+                <h3 class="font-bold text-sm uppercase tracking-wider mb-4 opacity-50">{{ __('Lokasi') }}</h3>
                 <div class="w-full h-40 bg-base-300 rounded-xl overflow-hidden shadow-sm relative group">
                     <iframe
                         src="https://maps.google.com/maps?q=Universitas+Palangka+Raya&t=&z=15&ie=UTF8&iwloc=&output=embed"
@@ -99,11 +88,11 @@
         <!-- Copyright -->
         <div
             class="border-t border-base-300 mt-12 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs opacity-60">
-            <p>&copy; {{ date('Y') }} {{ config('app.name', 'Skripsi Project') }}. All rights reserved.</p>
+            <p>&copy; {{ date('Y') }} {{ config('app.name', 'Skripsi Project') }}. {{ __('Semua hak dilindungi.') }}</p>
             <div class="flex gap-6">
-                <a href="#" class="hover:text-primary transition-colors">Privacy Policy</a>
-                <a href="#" class="hover:text-primary transition-colors">Terms of Service</a>
-                <a href="#" class="hover:text-primary transition-colors">Cookie Policy</a>
+                <a href="#" class="hover:text-primary transition-colors">{{ __('Kebijakan Privasi') }}</a>
+                <a href="#" class="hover:text-primary transition-colors">{{ __('Ketentuan Layanan') }}</a>
+                <a href="#" class="hover:text-primary transition-colors">{{ __('Kebijakan Cookie') }}</a>
             </div>
         </div>
     </div>

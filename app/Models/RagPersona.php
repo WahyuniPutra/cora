@@ -32,6 +32,16 @@ class RagPersona extends Model
         return $this->hasMany(Persona::class, 'rag_persona_id');
     }
 
+    public function ppsEvaluations()
+    {
+        return $this->hasMany(PersonaPerceptionEvaluation::class, 'rag_persona_id');
+    }
+
+    public function ppsEvaluation()
+    {
+        return $this->hasOne(PersonaPerceptionEvaluation::class, 'rag_persona_id')->latestOfMany();
+    }
+
     protected static function booted(): void
     {
         static::saved(function (RagPersona $model) {

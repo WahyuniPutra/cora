@@ -14,25 +14,21 @@
                                 d="M13 16h-1v-4h-1m1-4h.01M12 20a8 8 0 100-16 8 8 0 000 16z" />
                         </svg>
                     </div>
-                    <h1 class="text-2xl font-bold text-black">Tentang Agen Wawancara Digital</h1>
+                    <h1 class="text-2xl font-bold text-black">{{ __('Tentang Agen Wawancara Digital') }}</h1>
                 </div>
                 <p class="text-black text-base mb-4">
-                    <span class="font-semibold text-blue-700">Agen Wawancara Digital</span> adalah platform wawancara cerdas
-                    berbasis <span class="font-semibold">Laravel 10</span> dan <span class="font-semibold">LLM
-                        (Gemini)</span> yang membantu analis, peneliti, dan pengembang menggali kebutuhan perangkat lunak
-                    secara otomatis, terstruktur, dan terdokumentasi.
+                    {!! __('<span class="font-semibold text-blue-700">Agen Wawancara Digital</span> adalah platform wawancara cerdas berbasis <span class="font-semibold">Laravel 10</span> dan <span class="font-semibold">LLM (Gemini)</span> yang membantu analis, peneliti, dan pengembang menggali kebutuhan perangkat lunak secara otomatis, terstruktur, dan terdokumentasi.') !!}
                 </p>
                 <ul class="list-disc pl-5 text-black mb-4">
-                    <li>Pertanyaan adaptif sesuai jawaban stakeholder</li>
-                    <li>Jejak wawancara tersimpan rapi untuk analisis lanjutan</li>
-                    <li>Akses berbasis tiket untuk menjaga kerahasiaan dan konteks proyek</li>
+                    <li>{{ __('Pertanyaan adaptif sesuai jawaban stakeholder') }}</li>
+                    <li>{{ __('Jejak wawancara tersimpan rapi untuk analisis lanjutan') }}</li>
+                    <li>{{ __('Akses berbasis tiket untuk menjaga kerahasiaan dan konteks proyek') }}</li>
                 </ul>
                 <p class="text-black text-base mb-2">
-                    Platform ini dirancang agar proses wawancara menjadi lebih efisien, mudah, dan dapat diakses oleh
-                    berbagai pihak yang terlibat dalam pengembangan perangkat lunak.
+                    {{ __('Platform ini dirancang agar proses wawancara menjadi lebih efisien, mudah, dan dapat diakses oleh berbagai pihak yang terlibat dalam pengembangan perangkat lunak.') }}
                 </p>
                 <div class="mt-6 text-sm text-blue-500">
-                    &copy; {{ date('Y') }} {{ config('app.name', 'Agen Wawancara Berbasis LLM') }}. Semua hak dilindungi.
+                    &copy; {{ date('Y') }} {{ config('app.name', 'Agen Wawancara Berbasis LLM') }}. {{ __('Semua hak dilindungi.') }}
                 </div>
             </div>
         </div>

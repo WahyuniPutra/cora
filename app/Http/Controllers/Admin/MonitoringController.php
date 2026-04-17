@@ -5,14 +5,21 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\InterviewSession;
 use App\Models\FalseValid;
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\RagKnowledge;
 use App\Models\RagPersona;
 use App\Models\Message;
-use Illuminate\Http\Request;
+use App\Services\PersonaPerceptionScaleService;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MonitoringController extends Controller
 {
+    public function __construct(
+        protected PersonaPerceptionScaleService $ppsService
+    ) {
+    }
+
     public function index()
     {
         $sessions = InterviewSession::with(['stakeholder.user', 'project'])
@@ -24,7 +31,7 @@ class MonitoringController extends Controller
 
     public function show(InterviewSession $session)
     {
-        $session->load(['messages', 'stakeholder.user', 'project']);
+        $session->load(['messages', 'stakeholder.user', 'stakeholder.summary', 'stakeholder.ticket', 'project']);
         return view('admin.monitoring.show', compact('session'));
     }
 
@@ -54,7 +61,8 @@ class MonitoringController extends Controller
 
     public function ragPersonas()
     {
-        $personas = RagPersona::orderBy('created_at', 'desc')
+        $personas = RagPersona::with('ppsEvaluation')
+            ->orderBy('created_at', 'desc')
             ->paginate(15);
 
         return view('admin.monitoring.rag_personas', compact('personas'));
@@ -62,12 +70,20 @@ class MonitoringController extends Controller
 
     public function showRagPersona($id)
     {
-        $persona = RagPersona::findOrFail($id);
-        
-        // Ensure content is decoded if it's a string, or just pass it as is if array
-        // The model cast handles this, but good to be safe if accessing raw
-        
-        return view('admin.monitoring.rag_personas_show', compact('persona'));
+        $persona = RagPersona::with([
+            'ppsEvaluation',
+        ])->findOrFail($id);
+
+        $ppsConstructs = $this->ppsService->getConstructs();
+        $ppsSummary = $persona->ppsEvaluation
+            ? $this->ppsService->summarizeEvaluations([$persona->ppsEvaluation])
+            : $this->ppsService->summarizeEvaluations([]);
+
+        return view('admin.monitoring.rag_personas_show', compact(
+            'persona',
+            'ppsConstructs',
+            'ppsSummary'
+        ));
     }
 
     public function exportSessionQuestions(InterviewSession $session)
@@ -138,5 +154,113 @@ class MonitoringController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    public function exportSessionTranscript(InterviewSession $session)
+    {
+        $exportData = $this->buildSessionExportData($session);
+        $safeName = Str::slug($exportData['stakeholder_name'] ?? 'stakeholder');
+        $pdfFileName = "export_wawancara_lengkap_{$session->id}_{$safeName}_" . date('Y-m-d') . '.pdf';
+
+        $pdf = Pdf::loadView('admin.monitoring.export_transcript_pdf', $exportData)
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download($pdfFileName);
+    }
+
+    protected function buildSessionExportData(InterviewSession $session): array
+    {
+        $session->load([
+            'messages' => fn ($query) => $query->orderBy('created_at', 'asc'),
+            'stakeholder.user',
+            'stakeholder.ticket',
+            'stakeholder.summary',
+            'project',
+        ]);
+
+        $stakeholder = $session->stakeholder;
+        $user = $stakeholder->user;
+        $ticket = $stakeholder->ticket;
+        $summaryModel = $stakeholder->summary;
+        $storedSummary = trim((string) ($summaryModel->summary ?? ''));
+
+        $transcriptRows = $session->messages->values()->map(function ($message, $index) {
+            $senderLabel = match ($message->sender) {
+                'agent' => 'AI Assistant',
+                'stakeholder' => 'Stakeholder',
+                default => ucfirst((string) $message->sender),
+            };
+
+            $messageType = $message->sender === 'agent'
+                ? ($message->is_question ? 'Pertanyaan' : 'Respons/Resume')
+                : 'Jawaban';
+
+            return [
+                'no' => $index + 1,
+                'time' => optional($message->created_at)->format('d M Y H:i:s') ?? '-',
+                'sender' => $senderLabel,
+                'type' => $messageType,
+                'content' => trim((string) $message->content),
+            ];
+        });
+
+        $individualSummaries = $session->messages
+            ->filter(fn ($message) => $message->sender === 'agent' && ! $message->is_question)
+            ->values()
+            ->map(function ($message, $index) use ($storedSummary) {
+                $content = trim((string) $message->content);
+                $isStoredSummary = $storedSummary !== '' && trim($storedSummary) === $content;
+
+                return [
+                    'no' => $index + 1,
+                    'time' => optional($message->created_at)->format('d M Y H:i:s') ?? '-',
+                    'content' => $content,
+                    'is_latest_stored' => $isStoredSummary,
+                ];
+            });
+
+        if ($storedSummary !== '' && $individualSummaries->every(fn ($summary) => ! $summary['is_latest_stored'])) {
+            $individualSummaries->push([
+                'no' => $individualSummaries->count() + 1,
+                'time' => optional($summaryModel?->updated_at)->format('d M Y H:i:s') ?? '-',
+                'content' => $storedSummary,
+                'is_latest_stored' => true,
+            ]);
+        }
+
+        return [
+            'session' => $session,
+            'project_name' => $session->project->name ?? '-',
+            'project_description' => $session->project->description ?? '-',
+            'stakeholder_name' => $user->name ?? '-',
+            'mitra' => $user->institution ?? '-',
+            'role' => $user->position ?? ($stakeholder->role_label ?? '-'),
+            'ticket_code' => $ticket->code ?? '-',
+            'session_status' => $session->status ?? '-',
+            'started_at' => optional($session->started_at)->format('d M Y H:i:s') ?? '-',
+            'ended_at' => optional($session->ended_at)->format('d M Y H:i:s') ?? '-',
+            'stored_summary_exists' => $storedSummary !== '',
+            'stored_summary' => $storedSummary,
+            'transcript_rows' => $transcriptRows,
+            'individual_summaries' => $individualSummaries,
+            'exported_at' => now()->format('d M Y H:i:s'),
+            'logoDataUri' => $this->getPdfLogoDataUri(),
+        ];
+    }
+
+    protected function getPdfLogoDataUri(): ?string
+    {
+        $logoPath = public_path('assets/cora.png');
+
+        if (! is_file($logoPath)) {
+            return null;
+        }
+
+        $contents = @file_get_contents($logoPath);
+        if ($contents === false) {
+            return null;
+        }
+
+        return 'data:image/png;base64,' . base64_encode($contents);
     }
 }

@@ -2,18 +2,29 @@
 
 @section('content')
 <main class="min-h-screen bg-gradient-to-b from-white via-blue-50 to-white py-8">
-  <div class="site-container max-w-3xl mx-auto">
+  <div class="site-container max-w-4xl mx-auto">
 
     {{-- Header --}}
-    <div class="flex items-center justify-between gap-4 mb-6">
-      <h3 class="text-2xl font-semibold text-slate-900">Resume Project: <span class="text-blue-600">{{ $project->name }}</span></h3>
-      <a href="{{ route('admin.projects.index') }}" class="btn btn-ghost btn-sm flex items-center gap-2">
-        {{-- Heroicon: ArrowLeft --}}
-        <svg aria-hidden="true" class="w-4 h-4 -ml-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-        </svg>
-        Kembali
-      </a>
+    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
+      <div>
+        <h3 class="text-2xl font-semibold text-slate-900">Resume Project: <span class="text-blue-600">{{ $project->name }}</span></h3>
+        @if (!empty($project->description))
+          <p class="text-sm text-slate-500 mt-2 max-w-3xl">{{ $project->description }}</p>
+        @endif
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="{{ route('admin.projects.index') }}" class="btn btn-ghost btn-sm flex items-center gap-2">
+          <svg aria-hidden="true" class="w-4 h-4 -ml-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+          </svg>
+          Kembali
+        </a>
+        @if($latestSummary)
+          <a href="{{ route('admin.projects.resume.download_pdf', $project->id) }}" class="btn btn-primary btn-sm text-white">
+            Download PDF
+          </a>
+        @endif
+      </div>
     </div>
 
     {{-- Alerts --}}
@@ -60,23 +71,28 @@
         </div>
       </div>
     @else
-      <div class="card bg-white border border-blue-100 shadow-sm mb-4">
-        <div class="card-header p-4 flex items-center justify-between">
-          <div class="text-sm font-medium">Resume Terbaru — Versi {{ $latestSummary->version }}</div>
-          <div class="text-sm text-slate-500">{{ $latestSummary->created_at->format('d M Y H:i') }}</div>
+      <div class="card bg-white border border-blue-100 shadow-sm mb-4 overflow-hidden">
+        <div class="card-header px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-slate-50 border-b border-slate-200">
+          <div>
+            <div class="text-base font-semibold text-slate-800">Resume Terbaru — Versi {{ $latestSummary->version }}</div>
+            <div class="text-xs text-slate-500 mt-1">Dibuat {{ $latestSummary->created_at->format('d M Y H:i') }}</div>
+          </div>
+          <div class="badge badge-outline">{{ strtoupper($latestSummary->source_type ?? 'manual') }}</div>
         </div>
 
-        <div class="card-body p-6">
-          <div class="prose max-w-none text-slate-800" style="white-space: pre-line;">
-            {{ $latestSummary->summary }}
+        <div class="card-body p-6 md:p-8">
+          <div class="text-slate-800 leading-8 text-[17px] whitespace-pre-line" style="text-align: justify; text-justify: inter-word;">
+            {{ trim($latestSummary->summary) }}
           </div>
         </div>
 
-        <div class="card-footer p-4 flex justify-end gap-2">
+        <div class="card-footer px-6 py-4 flex justify-end gap-2 border-t border-slate-200 bg-slate-50">
+          <a href="{{ route('admin.projects.resume.download_pdf', $project->id) }}" class="btn btn-primary btn-sm text-white">
+            Download PDF
+          </a>
           <form method="POST" action="{{ route('admin.projects.resume.generate', $project->id) }}" class="inline">
             @csrf
             <button type="submit" class="btn btn-outline btn-sm flex items-center gap-2">
-              {{-- Heroicon: ArrowPath --}}
               <svg aria-hidden="true" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v6h6M20 20v-6h-6" />
               </svg>

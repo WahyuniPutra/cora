@@ -59,14 +59,14 @@
                 <div
                     class="card-body p-4 md:p-6 flex items-center justify-between bg-gradient-to-r from-blue-600 to-blue-500 text-white">
                     <div>
-                        <div class="text-sm font-semibold">Room Chat - {{ $session->stakeholder->role_label }}</div>
-                        <div class="text-xs opacity-90">Proyek: {{ $session->project->name ?? '-' }}</div>
+                        <div class="text-sm font-semibold">{{ __('Room Chat') }} - {{ $session->stakeholder->role_label }}</div>
+                        <div class="text-xs opacity-90">{{ __('Proyek') }}: {{ $session->project->name ?? '-' }}</div>
                     </div>
                     <div>
                         @if($session->status === 'completed')
-                            <span class="badge badge-success">Selesai</span>
+                            <span class="badge badge-success">{{ __('Selesai') }}</span>
                         @else
-                            <span class="badge badge-outline badge-lg bg-white text-slate-800">Berjalan</span>
+                            <span class="badge badge-outline badge-lg bg-white text-slate-800">{{ __('Berjalan') }}</span>
                         @endif
                     </div>
                 </div>
@@ -93,7 +93,7 @@
                         <div class="mb-4 flex justify-start">
                             <div class="max-w-[85%]">
                                 <div class="flex items-center gap-1 mb-1">
-                                    <span class="text-xs text-slate-500 font-medium">AI Assistant</span>
+                                    <span class="text-xs text-slate-500 font-medium">{{ __('AI Assistant') }}</span>
                                     <span class="text-xs text-slate-400">• {{ $msg->created_at->format('H:i') }}</span>
                                 </div>
                                 <div class="rounded-lg px-4 py-3 bg-white border border-blue-100 shadow-sm text-slate-800">
@@ -103,16 +103,15 @@
                         </div>
                     @endif
                 @empty
-                        <p class="text-center text-sm text-slate-500">Belum ada percakapan. Mulailah dengan menjawab pertanyaan
-                            agen.</p>
+                        <p class="text-center text-sm text-slate-500">{{ __('Belum ada percakapan. Mulailah dengan menjawab pertanyaan agen.') }}</p>
                     @endforelse
 
                     {{-- Typing Indicator (Hidden by default) --}}
                     <div id="typing-indicator" class="mb-4 flex justify-start hidden">
                         <div class="max-w-[85%]">
                             <div class="flex items-center gap-2 mb-1">
-                                <span class="badge badge-primary">Agen</span>
-                                <span class="text-xs text-base-content/60 animate-pulse">sedang mengetik...</span>
+                                <span class="badge badge-primary">{{ __('Agen') }}</span>
+                                <span class="text-xs text-base-content/60 animate-pulse">{{ __('sedang mengetik...') }}</span>
                             </div>
                             <div class="rounded-lg px-4 py-3 bg-base-100 border border-base-300 shadow-sm text-base-content w-fit">
                                 <span class="loading loading-ball loading-xs"></span> 
@@ -130,18 +129,18 @@
                     @if($canInteract)
                                 <form id="interview-form" method="POST" action="{{ route('interview.send', $session->id) }}">
                                     @csrf
-                                    <label for="content" class="sr-only">Pesan</label>
+                                    <label for="content" class="sr-only">{{ __('Pesan') }}</label>
                                     <textarea id="content" name="content" rows="3"
                                         class="textarea textarea-bordered w-full focus:ring-2 focus:ring-blue-300" placeholder="{{ $awaitingConfirm
-                        ? 'Silakan tuliskan apakah ringkasan tadi sudah menggambarkan kebutuhan Anda, atau tambahkan hal yang dirasa kurang.'
-                        : 'Ketik pertanyaan, klarifikasi, atau jawaban Anda di sini...' }}"></textarea>
+                        ? __('Silakan tuliskan apakah ringkasan tadi sudah menggambarkan kebutuhan Anda, atau tambahkan hal yang dirasa kurang.')
+                        : __('Ketik pertanyaan, klarifikasi, atau jawaban Anda di sini...') }}"></textarea>
 
                                     <div class="mt-3 flex items-center justify-between gap-4">
                                         <div class="text-sm text-slate-500">
                                             @if($awaitingConfirm)
-                                                Menunggu konfirmasi ringkasan...
+                                                {{ __('Menunggu konfirmasi ringkasan...') }}
                                             @else
-                                                Kirim pesan untuk melanjutkan sesi.
+                                                {{ __('Kirim pesan untuk melanjutkan sesi.') }}
                                             @endif
                                         </div>
 
@@ -152,12 +151,12 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                     d="M12 19l9-7-9-7-2 3-7 1 7 3 2 7z" />
                                             </svg>
-                                            <span>{{ $awaitingConfirm ? 'Kirim Konfirmasi' : 'Kirim Pesan' }}</span>
+                                            <span>{{ $awaitingConfirm ? __('Kirim Konfirmasi') : __('Kirim Pesan') }}</span>
                                         </button>
                                     </div>
                                 </form>
                     @else
-                        <p class="text-sm text-slate-500">Sesi ini sudah tidak dapat menerima pesan baru.</p>
+                        <p class="text-sm text-slate-500">{{ __('Sesi ini sudah tidak dapat menerima pesan baru.') }}</p>
                     @endif
                 </div>
             </div>
@@ -167,6 +166,9 @@
     {{-- AJAX Chat Script --}}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const i18nSending = @json(__('Mengirim...'));
+            const i18nSystemBusyRetry = @json(__('Maaf sistem sedang sibuk, kirimkan ulang pesan.'));
+            const i18nAiAssistant = @json(__('AI Assistant'));
             const chatBody = document.getElementById('chat-body');
             const stakeholderName = (chatBody && chatBody.dataset && chatBody.dataset.stakeholderName) ? chatBody.dataset.stakeholderName : '';
             const form = document.getElementById('interview-form');
@@ -227,7 +229,7 @@
                     const originalBtnContent = btn ? btn.innerHTML : '';
                     if (btn) {
                         btn.disabled = true;
-                        btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span> Mengirim...';
+                        btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span> ' + i18nSending;
                     }
 
                     // 3. Send AJAX Request
@@ -278,7 +280,7 @@
                         scheduleHideTyping(0);
                         
                         // Default friendly message as requested by user
-                        let msg = 'Maaf sistem sedang sibuk, kirimkan ulang pesan.';
+                        let msg = i18nSystemBusyRetry;
                         
                         // Use specific server error if available and safe to show
                         if (error.error) {
@@ -361,7 +363,7 @@
                 div.innerHTML = `
                     <div class="max-w-[85%]">
                         <div class="flex items-center gap-1 mb-1">
-                            <span class="text-xs text-slate-500 font-medium">AI Assistant</span>
+                            <span class="text-xs text-slate-500 font-medium">${escapeHtml(i18nAiAssistant)}</span>
                             <span class="text-xs text-slate-400">• ${timeString}</span>
                         </div>
                         <div class="rounded-lg px-4 py-3 bg-white border border-blue-100 shadow-sm text-slate-800">
