@@ -9,8 +9,7 @@ class PersonaPerceptionScaleService
 {
     public function __construct(
         protected GeminiClient $llm
-    ) {
-    }
+    ) {}
 
     /**
      * PPS constructs and items adapted from Salminen et al. (2020).
@@ -132,7 +131,7 @@ class PersonaPerceptionScaleService
             $totalItemCount = count($construct['items']);
 
             foreach (array_keys($construct['items']) as $itemKey) {
-                if (!array_key_exists($itemKey, $responses)) {
+                if (! array_key_exists($itemKey, $responses)) {
                     continue;
                 }
 
@@ -248,8 +247,8 @@ class PersonaPerceptionScaleService
                 'overall_score' => $scores['overall_score'] ?? 4.0,
                 'rating_1_to_10' => $this->convertOverallScoreToTenPoint($scores['overall_score'] ?? 4.0),
                 'reasoning' => $parsed['reasoning'] ?? 'Evaluasi PPS otomatis berhasil dihitung oleh LLM.',
-                'llm_model' => config('gemini.model', 'gemini-flash-latest'),
-                'adaptation_note' => !$hasVisual ? $this->getAdaptationNote() : null,
+                'llm_model' => $this->normalizeChatModelName((string) config('gemini.model', 'gemini-2.5-pro')),
+                'adaptation_note' => ! $hasVisual ? $this->getAdaptationNote() : null,
                 'has_visual' => $hasVisual,
                 'raw_result' => $parsed,
             ];
@@ -268,14 +267,24 @@ class PersonaPerceptionScaleService
                 'overall_score' => $scores['overall_score'] ?? 4.0,
                 'rating_1_to_10' => $this->convertOverallScoreToTenPoint($scores['overall_score'] ?? 4.0),
                 'reasoning' => 'LLM gagal memberikan audit PPS, sehingga sistem memakai skor netral sebagai fallback.',
-                'llm_model' => config('gemini.model', 'gemini-flash-latest'),
-                'adaptation_note' => !$hasVisual ? $this->getAdaptationNote() : null,
+                'llm_model' => $this->normalizeChatModelName((string) config('gemini.model', 'gemini-2.5-pro')),
+                'adaptation_note' => ! $hasVisual ? $this->getAdaptationNote() : null,
                 'has_visual' => $hasVisual,
                 'raw_result' => [
                     'error' => $e->getMessage(),
                 ],
             ];
         }
+    }
+
+    protected function normalizeChatModelName(string $model): string
+    {
+        $model = trim($model);
+        if ($model === '' || $model === 'gemini-flash-latest' || $model === 'gemini-2.0-flash' || $model === 'gemini-1.5-flash') {
+            return 'gemini-2.5-pro';
+        }
+
+        return $model;
     }
 
     public function convertOverallScoreToTenPoint(float $overallScore): int
@@ -369,21 +378,23 @@ PROMPT;
         $imageDependentItems = $this->getImageDependentItems();
 
         foreach ($this->getItemKeys() as $itemKey) {
-            if (!array_key_exists($itemKey, $responses)) {
+            if (! array_key_exists($itemKey, $responses)) {
                 continue;
             }
 
             if (
                 in_array($itemKey, $imageDependentItems, true)
-                && !$hasVisual
+                && ! $hasVisual
                 && ($responses[$itemKey] === null || $responses[$itemKey] === 'N/A' || $responses[$itemKey] === 'n/a')
             ) {
                 $normalized[$itemKey] = null;
+
                 continue;
             }
 
             if ($responses[$itemKey] === null || $responses[$itemKey] === 'N/A' || $responses[$itemKey] === 'n/a') {
                 $normalized[$itemKey] = null;
+
                 continue;
             }
 
@@ -399,7 +410,7 @@ PROMPT;
         $imageDependentItems = $this->getImageDependentItems();
 
         foreach ($this->getItemKeys() as $itemKey) {
-            $responses[$itemKey] = (!$hasVisual && in_array($itemKey, $imageDependentItems, true))
+            $responses[$itemKey] = (! $hasVisual && in_array($itemKey, $imageDependentItems, true))
                 ? null
                 : 4;
         }
@@ -412,12 +423,13 @@ PROMPT;
         $responses = [];
 
         foreach ($this->getItemKeys() as $itemKey) {
-            if (preg_match('/"' . preg_quote($itemKey, '/') . '"\s*:\s*([1-7])/', $text, $matches)) {
+            if (preg_match('/"'.preg_quote($itemKey, '/').'"\s*:\s*([1-7])/', $text, $matches)) {
                 $responses[$itemKey] = (int) $matches[1];
+
                 continue;
             }
 
-            if (preg_match('/"' . preg_quote($itemKey, '/') . '"\s*:\s*(null|"N\/A"|"n\/a")/i', $text)) {
+            if (preg_match('/"'.preg_quote($itemKey, '/').'"\s*:\s*(null|"N\/A"|"n\/a")/i', $text)) {
                 $responses[$itemKey] = null;
             }
         }

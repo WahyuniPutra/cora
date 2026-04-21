@@ -10,11 +10,11 @@ class GeminiClient
     public function chat(array $messages, array $options = []): string
     {
         $apiKey = config('gemini.api_key');
-        $model = $options['model'] ?? config('gemini.model', 'gemini-flash-latest');
+        $model = $options['model'] ?? config('gemini.model', 'gemini-2.5-pro');
 
-        // Force override if the model is the deprecated 2.0-flash or 1.5-flash
+        // Force override if the model is deprecated
         if ($model === 'gemini-2.0-flash' || $model === 'gemini-1.5-flash') {
-            $model = 'gemini-flash-latest';
+            $model = 'gemini-2.5-pro';
         }
 
         $systemParts = [];
@@ -26,6 +26,7 @@ class GeminiClient
 
             if ($role === 'system') {
                 $systemParts[] = $content;
+
                 continue;
             }
 
@@ -65,7 +66,7 @@ class GeminiClient
             ],
         ];
 
-        if (!empty($systemParts)) {
+        if (! empty($systemParts)) {
             $payload['systemInstruction'] = [
                 'parts' => [
                     [
@@ -91,15 +92,16 @@ class GeminiClient
             throw new \Exception('Gemini API Key is missing.');
         }
 
-        $maxRetries = 5;
+        $timeoutSeconds = max(5, (int) ($options['timeout_seconds'] ?? 30));
+        $maxRetries = max(1, (int) ($options['max_retries'] ?? 3));
         $attempt = 0;
-        $baseDelay = 2000; // 2 seconds
+        $baseDelay = max(250, (int) ($options['base_delay_ms'] ?? 1000));
 
         while ($attempt < $maxRetries) {
             $attempt++;
-            
+
             try {
-                $response = Http::timeout(60)
+                $response = Http::timeout($timeoutSeconds)
                     ->withOptions(['verify' => false])
                     ->withHeaders([
                         'Content-Type' => 'application/json',
@@ -109,7 +111,7 @@ class GeminiClient
 
                 if ($response->successful()) {
                     $data = $response->json();
-                    
+
                     $text = '';
                     if (isset($data['candidates'][0]['content']['parts'])) {
                         foreach ($data['candidates'][0]['content']['parts'] as $part) {
@@ -118,14 +120,16 @@ class GeminiClient
                             }
                         }
                     }
+
                     return trim($text) !== '' ? $text : '[Error: No response content from Gemini]';
                 }
 
                 // Handle 429 specifically
                 if ($response->status() === 429) {
-                    $delay = $baseDelay * pow(2, $attempt - 1); // Exponential backoff: 2s, 4s, 8s, 16s...
+                    $delay = $baseDelay * pow(2, $attempt - 1);
                     Log::warning("Gemini API 429 Resource Exhausted. Retrying in {$delay}ms (Attempt {$attempt}/{$maxRetries})...");
-                    usleep($delay * 1000); // usleep takes microseconds
+                    usleep($delay * 1000);
+
                     continue;
                 }
 
@@ -141,20 +145,21 @@ class GeminiClient
                 $delay = $baseDelay * pow(2, $attempt - 1);
                 Log::warning("Gemini API Connection Error: {$e->getMessage()}. Retrying in {$delay}ms...");
                 usleep($delay * 1000);
+
                 continue;
             } catch (\Exception $e) {
                 // If it's the last attempt, rethrow
                 if ($attempt >= $maxRetries) {
                     throw $e;
                 }
-                
+
                 // If it was a 429 caught as exception (if throw() was called above for some reason, though we handled 429 explicitly)
                 // Or other retryable exceptions?
                 // Generally we rethrow non-connection exceptions unless we want to be very resilient
                 throw $e;
             }
         }
-        
+
         throw new \Exception("Gemini API failed after {$maxRetries} attempts.");
     }
 
@@ -175,20 +180,21 @@ class GeminiClient
         $payload = [
             'content' => [
                 'parts' => [
-                    ['text' => $text]
-                ]
-            ]
+                    ['text' => $text],
+                ],
+            ],
         ];
 
-        $maxRetries = 5;
+        $timeoutSeconds = 20;
+        $maxRetries = 3;
         $attempt = 0;
-        $baseDelay = 2000; // 2 seconds
+        $baseDelay = 1000;
 
         while ($attempt < $maxRetries) {
             $attempt++;
 
             try {
-                $response = Http::timeout(30)
+                $response = Http::timeout($timeoutSeconds)
                     ->withOptions(['verify' => false])
                     ->withHeaders([
                         'Content-Type' => 'application/json',
@@ -197,6 +203,7 @@ class GeminiClient
 
                 if ($response->successful()) {
                     $data = $response->json();
+
                     return $data['embedding']['values'] ?? [];
                 }
 
@@ -205,6 +212,7 @@ class GeminiClient
                     $delay = $baseDelay * pow(2, $attempt - 1);
                     Log::warning("Gemini Embedding API 429. Retrying in {$delay}ms...");
                     usleep($delay * 1000);
+
                     continue;
                 }
 
@@ -212,15 +220,18 @@ class GeminiClient
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
+
                 return []; // Return empty on non-retryable error
 
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
                 $delay = $baseDelay * pow(2, $attempt - 1);
                 Log::warning("Gemini Embedding Connection Error. Retrying in {$delay}ms...");
                 usleep($delay * 1000);
+
                 continue;
             } catch (\Exception $e) {
-                Log::error("Gemini Embedding Exception: " . $e->getMessage());
+                Log::error('Gemini Embedding Exception: '.$e->getMessage());
+
                 return [];
             }
         }

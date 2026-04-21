@@ -5,6 +5,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{{ config('app.name', 'Agen Wawancara Berbasis LLM') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('faviconbaru.png') }}" />
+    <link rel="apple-touch-icon" href="{{ asset('faviconbaru.png') }}" />
 
     {{-- Tailwind CDN + DaisyUI plugin (CDN mode) --}}
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />

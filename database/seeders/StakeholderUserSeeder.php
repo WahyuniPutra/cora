@@ -5,66 +5,73 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
 
 class StakeholderUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $users = [
-            [
-                'name' => 'Pak Slamet Riyadi',
-                'email' => 'slamet.riyadi@gmail.com',
-                'institution' => 'Perpustakaan Desa Sukamaju',
-                'position' => 'Pengelola Perpustakaan',
-                'password' => 'perpus123',
-                'date_of_birth' => '1968-04-12',
-                'education' => 'SMA',
+        $now = now();
+
+        $metadataByPrefix = [
+            'dokter' => [
+                'name' => 'dr. Raka Pratama',
+                'institution' => 'Klinik Kesehatan Komunitas',
+                'position' => 'Dokter Umum',
+                'date_of_birth' => '1990-08-14',
+                'gender' => 'Male',
+                'education' => 'Profesi Dokter',
+                'work_status' => 'Full-time',
+                'geographic_location' => 'Urban (Perkotaan)',
+                'family_environment' => 'Married with children',
             ],
-            [
-                'name' => 'Rina Putri',
-                'email' => 'rinaputri@student.com',
-                'institution' => 'SMA Negeri 1 Sukamaju',
-                'position' => 'Siswa',
-                'password' => 'siswa123',
-                'date_of_birth' => '2007-09-22',
-                'education' => 'SMA (sedang berjalan)',
+            'staffadministrasi' => [
+                'name' => 'Siti Nur Aisyah',
+                'institution' => 'Klinik Kesehatan Komunitas',
+                'position' => 'Staf Administrasi / Front Office',
+                'date_of_birth' => '1996-03-22',
+                'gender' => 'Female',
+                'education' => 'D3 Administrasi Perkantoran',
+                'work_status' => 'Full-time',
+                'geographic_location' => 'Suburban (Pinggiran Kota)',
+                'family_environment' => 'Married',
             ],
-            [
+            'pasien' => [
                 'name' => 'Budi Santoso',
-                'email' => 'budi.santoso@gmail.com',
-                'institution' => 'Masyarakat Desa Sukamaju',
-                'position' => 'Wirausaha',
-                'password' => 'warga123',
-                'date_of_birth' => '1985-05-05',
-                'education' => 'D3 Manajemen',
-            ],
-            [
-                'name' => 'Dwi Lestari',
-                'email' => 'dwi.lestari@disdik.id',
-                'institution' => 'Dinas Pendidikan Kabupaten',
-                'position' => 'Staf Pembinaan Literasi',
-                'password' => 'disdik123',
-                'date_of_birth' => '1992-01-18',
-                'education' => 'S1 Pendidikan',
+                'institution' => 'Masyarakat Umum',
+                'position' => 'Karyawan Swasta',
+                'date_of_birth' => '1987-11-05',
+                'gender' => 'Male',
+                'education' => 'SMA/SMK',
+                'work_status' => 'Full-time',
+                'geographic_location' => 'Rural (Pedesaan/Remote)',
+                'family_environment' => 'Married with children',
             ],
         ];
 
-        foreach ($users as $userData) {
-            DB::table('users')->updateOrInsert(
-                ['email' => $userData['email']],
-                [
-                    'name' => $userData['name'],
-                    'password' => Hash::make($userData['password']),
-                    'role' => 'stakeholder',
-                    'institution' => $userData['institution'],
-                    'position' => $userData['position'],
-                    'date_of_birth' => $userData['date_of_birth'],
-                    'education' => $userData['education'],
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]
-            );
+        foreach ($metadataByPrefix as $prefix => $meta) {
+            for ($i = 1; $i <= 11; $i++) {
+                $email = "{$prefix}kelompok{$i}@example.com";
+                $passwordPlain = "kelompok{$i}";
+
+                DB::table('users')->updateOrInsert(
+                    ['email' => $email],
+                    [
+                        'name' => $meta['name'],
+                        'password' => Hash::make($passwordPlain),
+                        'role' => 'stakeholder',
+                        'institution' => $meta['institution'],
+                        'position' => $meta['position'],
+                        'date_of_birth' => $meta['date_of_birth'],
+                        'gender' => $meta['gender'],
+                        'education' => $meta['education'],
+                        'work_status' => $meta['work_status'],
+                        'geographic_location' => $meta['geographic_location'],
+                        'family_environment' => $meta['family_environment'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]
+                );
+            }
         }
     }
 }

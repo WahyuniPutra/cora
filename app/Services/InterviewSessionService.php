@@ -16,6 +16,50 @@ class InterviewSessionService
         protected QuestionValidator $validator
     ) {}
 
+    protected function fastChatOptions(array $overrides = []): array
+    {
+        return array_merge([
+            'model' => (string) config('gemini.fast_model', 'gemini-2.5-flash'),
+            'timeout_seconds' => 20,
+            'max_retries' => 2,
+            'base_delay_ms' => 500,
+        ], $overrides);
+    }
+
+    protected function qualityChatOptions(array $overrides = []): array
+    {
+        return array_merge([
+            'model' => (string) config('gemini.quality_model', 'gemini-2.5-pro'),
+            'timeout_seconds' => 40,
+            'max_retries' => 1,
+            'base_delay_ms' => 750,
+        ], $overrides);
+    }
+
+    protected function sanitizeInterviewQuestion(string $text): string
+    {
+        $text = trim($text);
+        $text = preg_replace('/^"\s*(.*)\s*"$/su', '$1', $text);
+        $text = preg_replace('/\s+/u', ' ', $text);
+
+        $text = preg_replace('/^(mohon\s+maaf|maaf|sorry)\b[\s,.-]*/iu', '', $text);
+
+        $text = preg_replace(
+            '/^(sepertinya\s+)?(ada\s+)?(sedikit\s+)?kendala\s+teknis\b.*?(?:\.\s*|$)/iu',
+            '',
+            $text
+        );
+        $text = preg_replace(
+            '/^(tadi|barusan)\s+(kayaknya\s+)?(error|ngadat|lemot|timeout)\b.*?(?:\.\s*|$)/iu',
+            '',
+            $text
+        );
+
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+
+        return $text;
+    }
+
     protected function currentLocale(): string
     {
         $locale = app()->getLocale();
@@ -159,7 +203,9 @@ SYS;
             $response = $this->llm->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $this->isEnglish() ? 'Start the interview now.' : 'Mulai sesi wawancara sekarang.'],
-            ]);
+            ], $this->fastChatOptions([
+                'temperature' => 0.3,
+            ]));
         } catch (\Throwable $e) {
             Log::error('Gagal generate opening question: '.$e->getMessage());
 
@@ -417,7 +463,7 @@ SYS;
             }
 
             // 6. Panggil LLM → DRAF pertanyaan
-            $responseText = $this->llm->chat($chatMessages);
+            $responseText = $this->llm->chat($chatMessages, $this->fastChatOptions());
 
             if (! is_string($responseText) || trim($responseText) === '') {
                 Log::error('LLM mengembalikan teks kosong (attempt '.$attempt.') untuk session '.$session->id);
@@ -488,6 +534,8 @@ SYS;
                 }
             }
 
+            $questionText = $this->sanitizeInterviewQuestion((string) $questionText);
+
             if (trim($questionText) === '') {
                 Log::error('Hasil pertanyaan kosong setelah parsing CoT (attempt '.$attempt.')');
 
@@ -532,7 +580,7 @@ TUGAS ANDA:
 2. Ajukan SATU pertanyaan konkret untuk mulai menggali poin-poin yang belum tercapai di atas.
 3. Jangan minta maaf, langsung tanya saja.
 
-Output JSON: {"thought": "...", "question": "..."}
+Output JSON: {"question": "..."}
 CORRECTION;
 
                     try {
@@ -540,7 +588,9 @@ CORRECTION;
                         $correctionMessages[] = ['role' => 'assistant', 'content' => $responseText];
                         $correctionMessages[] = ['role' => 'user', 'content' => $correctionPrompt];
 
-                        $forcedResponse = $this->llm->chat($correctionMessages);
+                        $forcedResponse = $this->llm->chat($correctionMessages, $this->fastChatOptions([
+                            'temperature' => 0.2,
+                        ]));
 
                         // Simple parsing untuk forced response
                         $forcedClean = $forcedResponse;
@@ -571,6 +621,8 @@ CORRECTION;
                     }
                 }
             }
+
+            $questionText = $this->sanitizeInterviewQuestion($questionText);
 
             // 7. Simpan message agen (draf), belum tentu valid
             // Cek apakah pesan terakhir adalah pesan agen yang belum divalidasi
@@ -747,7 +799,9 @@ USER;
             $res = $this->llm->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $user],
-            ]);
+            ], $this->fastChatOptions([
+                'temperature' => 0.2,
+            ]));
         } catch (\Throwable $e) {
             Log::warning('Query rewriting gagal: '.$e->getMessage());
 
@@ -970,7 +1024,7 @@ Instruksi penting dalam bertanya:
 
 - CEK HISTORI PERCAKAPAN: Jangan pernah menanyakan kembali hal yang SUDAH ditanyakan sebelumnya atau sudah dijawab stakeholder.
 - PENANGANAN REFERENSI USER: Jika user berkata "seperti yang saya bilang", "sudah saya jelaskan", atau terlihat kesal karena pengulangan:
-  1. AKUI bahwa Anda terlewat (misal: "Maaf, saya mengerti Anda sudah menyinggung soal X...").
+  1. AKUI bahwa Anda menangkap poinnya (misal: "Baik, saya tangkap Anda sudah menyinggung soal X...").
   2. JANGAN tanya hal yang sama.
   3. Gali DETAIL SPESIFIK yang belum ada (Probe).
   Contoh SALAH: "Bagaimana cara memeriksa berkas?" (Mengulang pertanyaan umum).
@@ -987,42 +1041,14 @@ Instruksi penting dalam bertanya:
 - VALIDASI PERAN: Anda sedang mewawancarai seorang "{$roleLabel}".
   {$roleContext}
   Pastikan pertanyaan Anda relevan dengan wewenang, tugas, dan konteks sehari-hari seorang "{$roleLabel}". JANGAN tanyakan hal teknis, administratif, atau kebijakan di luar cakupan peran ini.
+- DILARANG menyebut atau menyinggung masalah teknis internal seperti: kendala teknis, error, timeout, jaringan, server, model AI, atau LLM. Jika Anda perlu mengulang arah pertanyaan, lakukan tanpa menyalahkan atau menyebut gangguan teknis.
 
-Langkah Berpikir (Wajib):
-1. ANALISIS SATURASI & KONTEN (CRITICAL CHECK):
-   - APAKAH JAWABAN STAKEHOLDER PANJANG (> 3 kalimat) DAN RINCI?
-     JIKA YA -> STOP MINTA DETAIL! DILARANG KERAS bertanya "Bisa ceritakan lebih detail?" atau "Jelaskan lebih lanjut".
-     AKSI -> Fokus ke PARAPHRASE ("Jadi intinya...") atau cari PAIN POINT ("Apa kendala terbesarnya?").
-   - Identifikasi SEMUA entitas/objek yang SUDAH disebutkan agar tidak ditanyakan ulang.
-2. REFLEKSI DIRI (SELF-CORRECTION):
-   - Cek riwayat pertanyaan saya sebelumnya. Apakah saya mengulang pertanyaan?
-   - Cek apakah pertanyaan yang akan saya ajukan SUDAH TERJAWAB di kalimat stakeholder barusan? Jika YA, BATALKAN pertanyaan itu.
-3. STRATEGI RESPON:
-   - Jika jawaban KABUR/SINGKAT → Minta KLARIFIKASI (How/Why/Example).
-   - Jika ada KONTEKS STAKEHOLDER LAIN → Gunakan untuk memancing diskusi. "Bapak A berpendapat X, bagaimana menurut Anda?"
-   - Jika jawaban SUDAH RINCI →
-        a) Jika ada bagian proses yang belum jelas -> Lakukan PROBING spesifik.
-        b) Jika semua sudah jelas -> Lakukan PARAPHRASE/KONFIRMASI ("Jadi intinya X dan Y?"), lalu lanjut ke pertanyaan baru.
-        c) DILARANG KERAS menggunakan frasa malas: "Bisa ceritakan lebih detail?", "Jelaskan lebih lanjut".
-   - CONTOH KASUS:
-     - Stakeholder: "Saya catat nama, alamat, dan poli tujuan secara manual di buku besar."
-     - BAD Response: "Bisa jelaskan lebih detail proses pencatatannya?" (MALAS! Sudah dibilang manual di buku besar).
-     - GOOD Response: "Apakah ada kendala khusus saat mencatat manual di buku besar tersebut, terutama saat pasien ramai?" (Mencari Pain Point).
-4. CEK & VALIDASI PERSONA (SCIENTIFIC CHECK):
-   - Cognitive Check: Apakah pertanyaan saya sudah sesuai dengan mental model persona?
-   - Affective Check: Apakah saya sudah menunjukkan empati pada frustrasi yang mungkin mereka rasakan?
-   - Linguistic Check: Apakah ada SATU KATA teknis yang lolos? Jika ada, HAPUS SEKARANG.
-   - Reality Check: Apakah jawaban stakeholder mengonfirmasi atau membantah persona awal? (Prioritaskan jawaban stakeholder).
-5. CEK ANTIPOLA: Bandingkan rencana pertanyaan saya dengan daftar antipola secara semantik.
-6. ADAPTASI: Jika mirip antipola, ubah kalimatnya.
-7. CEK KELENGKAPAN GOALS:
-   - Periksa apakah SEMUA "Tujuan wawancara dari tiket" sudah terjawab dengan memadai.
-   - Jika YA, dan stakeholder tidak membuka topik baru, putuskan untuk MENGAKHIRI sesi.
-   - Isi field "question" dengan string khusus: "WAWANCARA_SELESAI".
+Langkah Berpikir (Internal):
+- Lakukan analisis dan pengecekan secara internal saja.
+- JANGAN menuliskan langkah berpikir atau analisis Anda di output.
 
 Output Final (JSON):
 {
-    "thought": "Tuliskan analisis Anda di sini: 1. Apa yang stakeholder BARU SAJA katakan? 2. Apa detail yang SUDAH ada? 3. Mengapa saya memilih pertanyaan ini (bukan yang lain)?",
     "question": "Pertanyaan Anda ATAU 'WAWANCARA_SELESAI'"
 }
 HANYA JSON. JANGAN ada teks lain di luar JSON.
@@ -1087,7 +1113,9 @@ USER;
             $answer = $this->llm->chat([
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $userPrompt],
-            ]);
+            ], $this->fastChatOptions([
+                'temperature' => 0.0,
+            ]));
         } catch (\Throwable $e) {
             Log::warning('Gagal mengevaluasi tujuan wawancara: '.$e->getMessage());
 
@@ -1214,7 +1242,9 @@ USER;
         $summaryText = $this->llm->chat([
             ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $userPrompt],
-        ]);
+        ], $this->qualityChatOptions([
+            'temperature' => 0.2,
+        ]));
 
         if (! is_string($summaryText)) {
             $summaryText = $this->isEnglish()

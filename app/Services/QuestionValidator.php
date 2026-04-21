@@ -2,18 +2,44 @@
 
 namespace App\Services;
 
-use App\Models\Message;
-use App\Models\FalseValid;
 use App\Models\Antipola;
+use App\Models\FalseValid;
+use App\Models\Message;
 use App\Models\QuestionValidation;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class QuestionValidator
 {
     public function __construct(
         protected RagService $rag,
         protected GeminiClient $llm
-    ) {
+    ) {}
+
+    protected ?string $cachedAntipolaText = null;
+
+    protected array $cachedEmbeddingsByTextHash = [];
+
+    protected function fastChatOptions(array $overrides = []): array
+    {
+        return array_merge([
+            'model' => (string) config('gemini.fast_model', 'gemini-2.5-flash'),
+            'timeout_seconds' => 15,
+            'max_retries' => 1,
+            'base_delay_ms' => 500,
+        ], $overrides);
+    }
+
+    protected function sanitizeQuestion(string $text): string
+    {
+        $text = trim((string) $text);
+        $text = preg_replace('/^"\s*(.*)\s*"$/su', '$1', $text);
+        $text = preg_replace('/\s+/u', ' ', $text);
+        $text = preg_replace('/^(mohon\s+maaf|maaf|sorry)\b[\s,.-]*/iu', '', $text);
+        $text = preg_replace('/^(sepertinya\s+)?(ada\s+)?(sedikit\s+)?kendala\s+teknis\b.*?(?:\.\s*|$)/iu', '', $text);
+        $text = preg_replace('/^(tadi|barusan)\s+(kayaknya\s+)?(error|ngadat|lemot|timeout)\b.*?(?:\.\s*|$)/iu', '', $text);
+
+        return trim(preg_replace('/\s+/u', ' ', $text));
     }
 
     /**
@@ -35,7 +61,7 @@ class QuestionValidator
         }
 
         // tidak ada tanda tanya → bukan pertanyaan
-        if (!str_contains($question, '?')) {
+        if (! str_contains($question, '?')) {
             $violations[] = 'NOT_A_QUESTION';
         }
 
@@ -75,7 +101,9 @@ class QuestionValidator
      */
     protected function isRepetitive(string $current, array $history): bool
     {
-        if (empty($history)) return false;
+        if (empty($history)) {
+            return false;
+        }
 
         // 1. Cek Exact Match (sangat cepat, O(N))
         foreach ($history as $past) {
@@ -88,18 +116,21 @@ class QuestionValidator
         // Ambil top 5 yang paling mirip secara kata-kata untuk di-cek semantik-nya
         // Ini mengurangi API Call dari N ke 5.
         $candidates = $this->prefilterCandidates($current, $history, 5);
-        
-        if (empty($candidates)) return false;
+
+        if (empty($candidates)) {
+            return false;
+        }
 
         try {
             $vecCurrent = $this->llm->embed($current);
 
             foreach ($candidates as $past) {
                 $vecPast = $this->llm->embed($past);
-                
+
                 // Threshold 0.85 untuk kemiripan semantik tinggi
                 if ($this->cosineSimilarity($vecCurrent, $vecPast) > 0.85) {
-                    Log::warning("Repetitive detected (Semantic)", ['curr' => $current, 'past' => $past]);
+                    Log::warning('Repetitive detected (Semantic)', ['curr' => $current, 'past' => $past]);
+
                     return true;
                 }
             }
@@ -117,27 +148,32 @@ class QuestionValidator
     protected function prefilterCandidates(string $target, array $history, int $limit = 5): array
     {
         $targetTokens = $this->tokenize($target);
-        if (empty($targetTokens)) return [];
+        if (empty($targetTokens)) {
+            return [];
+        }
 
         $scores = [];
         foreach ($history as $item) {
             $itemTokens = $this->tokenize($item);
-            if (empty($itemTokens)) continue;
+            if (empty($itemTokens)) {
+                continue;
+            }
 
             $intersection = count(array_intersect($targetTokens, $itemTokens));
             // Union = |A| + |B| - |A n B| (karena tokens unik)
             $union = count($targetTokens) + count($itemTokens) - $intersection;
-            
+
             $score = $union > 0 ? $intersection / $union : 0;
-            
+
             // Hanya ambil yang ada kemiripan minimal (misal > 10% overlap)
             // Agar tidak buang-buang token embedding untuk kalimat yang jelas beda
-            if ($score > 0.1) { 
+            if ($score > 0.1) {
                 $scores[$item] = $score;
             }
         }
 
         arsort($scores);
+
         return array_keys(array_slice($scores, 0, $limit, true));
     }
 
@@ -145,6 +181,7 @@ class QuestionValidator
     {
         // Simple tokenization: lowercase, remove punctuation, split by space
         $clean = preg_replace('/[^\p{L}\p{N}\s]/u', '', strtolower($text));
+
         return array_unique(preg_split('/\s+/', $clean, -1, PREG_SPLIT_NO_EMPTY));
     }
 
@@ -176,20 +213,20 @@ class QuestionValidator
 
     /**
      * Verifikasi pelanggaran menggunakan NLI (Transformer) + SBERT (Semantic Guardrail).
-     * 
+     *
      * Algoritma:
      * 1. NLI: Cek apakah Hypothesis (Pertanyaan) mengimplikasikan Premise (Deskripsi Error).
      * 2. SBERT: Cek jarak semantik antara Pertanyaan dan Deskripsi Error sebagai guardrail.
      */
     protected function verifyViolationWithNliAndSbert(string $question, string $antipolaCode): bool
     {
-        $antipola = Antipola::where('code', $antipolaCode)->first();
-        if (!$antipola) {
+        $antipola = $this->getAntipolaByCode($antipolaCode);
+        if (! $antipola) {
             return false;
         }
 
         // 1. NLI Check (Transformer-based Logic)
-        $nliSystemPrompt = <<<SYS
+        $nliSystemPrompt = <<<'SYS'
 Anda adalah sistem Natural Language Inference (NLI) untuk validasi pertanyaan wawancara.
 Tugas Anda adalah menentukan hubungan logika antara PREMISE (Deskripsi Kesalahan) dan HYPOTHESIS (Pertanyaan).
 
@@ -216,46 +253,54 @@ USER;
             $nliResponse = $this->llm->chat([
                 ['role' => 'system', 'content' => $nliSystemPrompt],
                 ['role' => 'user', 'content' => $nliUserPrompt],
-            ], ['temperature' => 0.0]); // Suhu 0 agar deterministik
+            ], $this->fastChatOptions([
+                'temperature' => 0.0,
+            ]));
 
             $nliLabel = strtoupper(trim($nliResponse));
         } catch (\Throwable $e) {
             Log::error("NLI Check failed for {$antipolaCode}", ['error' => $e->getMessage()]);
+
             return false; // Fail safe
         }
 
         // Jika NLI tidak yakin (Neutral/Contradiction), maka bukan pelanggaran
-        if (!str_contains($nliLabel, 'ENTAILMENT')) {
+        if (! str_contains($nliLabel, 'ENTAILMENT')) {
             return false;
         }
 
         // 2. SBERT / Semantic Embedding Check (Guardrail)
         // Menghitung kemiripan semantik untuk memastikan konteksnya relevan.
         try {
-            $vecPremise = $this->llm->embed($antipola->description);
-            $vecHypothesis = $this->llm->embed($question);
-            
+            $vecPremise = is_array($antipola->embedding) && ! empty($antipola->embedding)
+                ? $antipola->embedding
+                : $this->getEmbeddingForText($antipola->description);
+
+            $vecHypothesis = $this->getEmbeddingForText($question);
+
             $similarity = $this->cosineSimilarity($vecPremise, $vecHypothesis);
 
             Log::info("NLI+SBERT Verification for {$antipolaCode}", [
                 'question' => $question,
                 'nli_label' => $nliLabel,
-                'similarity' => $similarity
+                'similarity' => $similarity,
             ]);
 
             // Threshold Guardrail
             // Nilai threshold bisa disesuaikan. Di sini kita pakai 0.25 sebagai batas bawah relevansi topik.
             // Tujuannya agar NLI tidak "berhalusinasi" mengaitkan topik yang sangat jauh berbeda.
             if ($similarity < 0.25) {
-                Log::warning("Violation rejected by Semantic Guardrail (Low Similarity)", [
+                Log::warning('Violation rejected by Semantic Guardrail (Low Similarity)', [
                     'code' => $antipolaCode,
-                    'similarity' => $similarity
+                    'similarity' => $similarity,
                 ]);
+
                 return false;
             }
 
         } catch (\Throwable $e) {
             Log::error("Embedding Check failed for {$antipolaCode}", ['error' => $e->getMessage()]);
+
             // Jika embedding gagal tapi NLI Entailment, kita bisa pilih strict atau lenient.
             // Di sini kita lenient (terima NLI saja jika embedding error).
             return true;
@@ -264,11 +309,88 @@ USER;
         return true;
     }
 
+    protected function getEmbeddingForText(string $text): array
+    {
+        $text = (string) $text;
+        $hash = md5($text);
+
+        if (array_key_exists($hash, $this->cachedEmbeddingsByTextHash)) {
+            return $this->cachedEmbeddingsByTextHash[$hash];
+        }
+
+        $embedding = $this->llm->embed($text);
+        $this->cachedEmbeddingsByTextHash[$hash] = is_array($embedding) ? $embedding : [];
+
+        return $this->cachedEmbeddingsByTextHash[$hash];
+    }
+
+    protected array $cachedAntipolaByCode = [];
+
+    protected function getAntipolaByCode(string $code): ?Antipola
+    {
+        if (array_key_exists($code, $this->cachedAntipolaByCode)) {
+            return $this->cachedAntipolaByCode[$code];
+        }
+
+        $row = Antipola::where('code', $code)->first();
+        $this->cachedAntipolaByCode[$code] = $row;
+
+        return $row;
+    }
+
+    protected function getAntipolaText(): string
+    {
+        if (is_string($this->cachedAntipolaText)) {
+            return $this->cachedAntipolaText;
+        }
+
+        $antipola = Antipola::all();
+        $this->cachedAntipolaText = $antipola->map(function ($row) {
+            $desc = preg_replace('/\s+/u', ' ', (string) $row->description);
+            $desc = Str::limit($desc, 140, '…');
+
+            return $row->code.' ('.$row->category.'): '.$desc;
+        })->implode("\n");
+
+        return $this->cachedAntipolaText;
+    }
+
+    protected function extractJsonFromText(string $text): ?array
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return null;
+        }
+
+        $text = preg_replace('/^```(?:json)?\s*/i', '', $text);
+        $text = preg_replace('/\s*```$/', '', $text);
+        $text = trim($text);
+
+        $data = json_decode($text, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
+            return $data;
+        }
+
+        $start = strpos($text, '{');
+        $end = strrpos($text, '}');
+        if ($start === false || $end === false || $end <= $start) {
+            return null;
+        }
+
+        $slice = substr($text, $start, $end - $start + 1);
+        $data = json_decode($slice, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
+            return $data;
+        }
+
+        return null;
+    }
+
     /**
      * VALIDASI UTAMA (tanpa repair):
      * - Mengembalikan ['passed' => bool, 'violations' => [kode Bano...]]
      */
-    public function validateWithAntipola(string $question): array
+    public function validateWithAntipola(string $question, bool $strict = false): array
     {
         $basic = $this->basicRuleViolations($question);
         $codes = $this->mapToBanoCodes($basic);
@@ -276,11 +398,7 @@ USER;
         // Tahap 1: Screening Awal (Candidate Generation) menggunakan LLM bulk check
         // Ini diperlukan untuk efisiensi agar tidak menjalankan NLI+Embedding ke semua 34 antipola.
         try {
-            $antipola = Antipola::all();
-            
-            $antipolaText = $antipola->map(function ($row) {
-                return $row->code . ' (' . $row->category . '): ' . $row->description;
-            })->implode("\n");
+            $antipolaText = $this->getAntipolaText();
 
             $systemPrompt = <<<SYS
 Anda adalah validator awal untuk menyaring potensi kesalahan pada pertanyaan wawancara.
@@ -290,8 +408,9 @@ Daftar Antipola:
 {$antipolaText}
 
 Tugas:
-Identifikasi kode antipola yang MUNGKIN dilanggar oleh pertanyaan. Jangan terlalu ketat, biarkan sistem verifikasi tahap lanjut yang memvalidasinya.
-Output JSON: {"candidates": ["QF1", "CS2"]}
+Identifikasi kode antipola yang MUNGKIN dilanggar oleh pertanyaan, tetapi hanya yang paling relevan dan berkonfidensi tinggi.
+Batasi maksimal 8 kode. Jika tidak ada indikasi jelas, kembalikan array kosong.
+Output HARUS JSON: {"candidates": ["QF1", "CS2"]}
 SYS;
 
             $userPrompt = "Pertanyaan: \"{$question}\"";
@@ -299,14 +418,35 @@ SYS;
             $response = $this->llm->chat([
                 ['role' => 'system', 'content' => $systemPrompt],
                 ['role' => 'user', 'content' => $userPrompt],
-            ]);
+            ], $this->fastChatOptions([
+                'temperature' => 0.1,
+            ]));
 
-            $data = json_decode((string) $response, true);
+            $data = $this->extractJsonFromText((string) $response);
+            if ($strict && ! is_array($data)) {
+                $response2 = $this->llm->chat([
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $userPrompt],
+                    ['role' => 'user', 'content' => 'Ulangi. Output harus HANYA JSON valid seperti: {"candidates": ["QF1"]}.'],
+                ], $this->fastChatOptions([
+                    'temperature' => 0.0,
+                ]));
+                $data = $this->extractJsonFromText((string) $response2);
+            }
+
+            if ($strict && ! is_array($data)) {
+                return [
+                    'passed' => false,
+                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                ];
+            }
             $candidates = $data['candidates'] ?? [];
-            
+
             if (is_array($candidates)) {
+                $candidates = array_values(array_filter($candidates, fn ($c) => is_string($c) && trim($c) !== ''));
+                $candidates = array_slice($candidates, 0, 8);
                 $candidates = array_unique(array_merge($codes, $candidates)); // Gabung dengan basic rules
-                
+
                 // Tahap 2: Verifikasi Mendalam (NLI + SBERT) untuk setiap kandidat
                 $verifiedCodes = [];
                 foreach ($candidates as $code) {
@@ -314,19 +454,138 @@ SYS;
                         $verifiedCodes[] = $code;
                     }
                 }
-                
+
                 $codes = $verifiedCodes;
+            } elseif ($strict) {
+                return [
+                    'passed' => false,
+                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                ];
             }
 
         } catch (\Throwable $e) {
             Log::warning('Validation pipeline failed', [
                 'error' => $e->getMessage(),
             ]);
+            if ($strict) {
+                return [
+                    'passed' => false,
+                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                ];
+            }
         }
 
         return [
             'passed' => empty($codes),
             'violations' => array_values(array_unique($codes)),
+        ];
+    }
+
+    public function validateWithAntipolaStrict(string $question): array
+    {
+        return $this->validateWithAntipola($question, true);
+    }
+
+    public function repairToPassStrict(string $question, int $maxAttempts = 3): array
+    {
+        $currentQuestion = $this->sanitizeQuestion($question);
+
+        if ($currentQuestion === '') {
+            return [
+                'final_question' => '',
+                'passed' => false,
+                'violations' => ['EMPTY_QUESTION'],
+                'repaired' => false,
+            ];
+        }
+
+        $result = $this->validateWithAntipolaStrict($currentQuestion);
+        if ((bool) ($result['passed'] ?? false)) {
+            return [
+                'final_question' => $currentQuestion,
+                'passed' => true,
+                'violations' => [],
+                'repaired' => false,
+            ];
+        }
+
+        $attempt = 0;
+        $repaired = false;
+        $currentViolations = $result['violations'] ?? [];
+
+        while ($attempt < $maxAttempts) {
+            $attempt++;
+
+            $antipolaText = '';
+            $codes = array_values(array_filter($currentViolations, fn ($c) => is_string($c) && $c !== 'VALIDATION_PIPELINE_FAILED'));
+
+            if (! empty($codes)) {
+                $antipolaRows = Antipola::whereIn('code', $codes)->get();
+                $antipolaText = $antipolaRows->map(function ($row) {
+                    return $row->code.' ('.$row->category."):\n"
+                        .'Deskripsi: '.$row->description."\n"
+                        .'Contoh salah: '.($row->bad_example ?? '-')."\n"
+                        .'Contoh benar: '.($row->good_example ?? '-');
+                })->implode("\n\n");
+            }
+
+            $systemPrompt = <<<'PROMPT'
+Anda adalah agen perbaikan pertanyaan wawancara kebutuhan perangkat lunak.
+Tugas Anda: perbaiki pertanyaan agar menjadi SATU pertanyaan yang jelas, spesifik, tidak menuntun jawaban, dan tidak melanggar antipola.
+Gunakan bahasa Indonesia formal yang natural.
+Jangan menyebut masalah teknis internal seperti kendala teknis, error, timeout, jaringan, server, model AI, atau LLM.
+Jangan meminta maaf.
+Output: tulis HANYA pertanyaan final tanpa awalan atau JSON.
+PROMPT;
+
+            if ($antipolaText !== '') {
+                $systemPrompt .= "\n\nDaftar antipola yang sedang dilanggar dan contoh:\n".$antipolaText;
+            }
+
+            try {
+                $repairText = $this->llm->chat([
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => 'Pertanyaan awal: '.$currentQuestion],
+                ], $this->fastChatOptions([
+                    'temperature' => 0.2,
+                    'timeout_seconds' => 20,
+                ]));
+            } catch (\Throwable $e) {
+                return [
+                    'final_question' => $currentQuestion,
+                    'passed' => false,
+                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                    'repaired' => $repaired,
+                ];
+            }
+
+            $repairText = is_string($repairText) ? trim($repairText) : $currentQuestion;
+            $repairText = $this->sanitizeQuestion($repairText);
+            $repairText = preg_replace('/^(Pertanyaan\s*(yang)?\s*diperbaiki|Hasil|Jawaban|Revisi)\s*:\s*/i', '', $repairText);
+            $repairText = preg_replace('/^"\s*(.*)\s*"$/', '$1', $repairText);
+
+            $repairResult = $this->validateWithAntipolaStrict($repairText);
+            if ((bool) ($repairResult['passed'] ?? false)) {
+                $repaired = true;
+
+                return [
+                    'final_question' => $repairText,
+                    'passed' => true,
+                    'violations' => [],
+                    'repaired' => true,
+                ];
+            }
+
+            $repaired = true;
+            $currentQuestion = $repairText;
+            $currentViolations = $repairResult['violations'] ?? [];
+        }
+
+        return [
+            'final_question' => $currentQuestion,
+            'passed' => false,
+            'violations' => $currentViolations,
+            'repaired' => $repaired,
         ];
     }
 
@@ -371,7 +630,7 @@ SYS;
      */
     public function validateAndRepair(Message $agentMessage): array
     {
-        $questionText = trim((string) $agentMessage->content);
+        $questionText = $this->sanitizeQuestion((string) $agentMessage->content);
 
         // Edge case: kalau konten kosong, langsung gagal dan dicatat
         if ($questionText === '') {
@@ -383,6 +642,7 @@ SYS;
             ];
 
             $this->persistValidation($agentMessage, $final);
+
             return $final;
         }
 
@@ -394,7 +654,7 @@ SYS;
         // karena satu user (ticket) bisa punya banyak sesi.
         $session = $agentMessage->session;
         // Eager load stakeholder untuk akses ticket_id (jika belum diload)
-        if (!$session->relationLoaded('stakeholder')) {
+        if (! $session->relationLoaded('stakeholder')) {
             $session->load('stakeholder');
         }
         $ticketId = $session->stakeholder->ticket_id ?? null;
@@ -413,7 +673,7 @@ SYS;
             // Fallback: Scope by Stakeholder & Project (Logic lama)
             $historyQuery->whereHas('session', function ($q) use ($session) {
                 $q->where('project_id', $session->project_id)
-                  ->where('stakeholder_id', $session->stakeholder_id);
+                    ->where('stakeholder_id', $session->stakeholder_id);
             });
         }
 
@@ -460,24 +720,24 @@ SYS;
         $currentViolations = $result['violations'];
         $repairResult = null;
 
-        while ($attempt < $maxAttempts && !$isRepaired) {
+        while ($attempt < $maxAttempts && ! $isRepaired) {
             $attempt++;
-            
+
             // Re-fetch antipola rows based on CURRENT violations
             $antipolaRows = Antipola::whereIn('code', $currentViolations)->get();
 
             $antipolaText = $antipolaRows->map(function ($row) {
-                return $row->code . ' (' . $row->category . "):\n"
-                    . 'Deskripsi: ' . $row->description . "\n"
-                    . 'Contoh salah: ' . ($row->bad_example ?? '-') . "\n"
-                    . 'Contoh benar: ' . ($row->good_example ?? '-') . "\n";
+                return $row->code.' ('.$row->category."):\n"
+                    .'Deskripsi: '.$row->description."\n"
+                    .'Contoh salah: '.($row->bad_example ?? '-')."\n"
+                    .'Contoh benar: '.($row->good_example ?? '-')."\n";
             })->implode("\n\n");
 
             // Tambahan instruksi khusus jika ada repetisi
             $repetitionInstruction = '';
             if (in_array('REPETITIVE_QUESTION', $currentViolations)) {
                 $repetitionInstruction = "\nPERINGATAN: Pertanyaan ini terdeteksi MENGULANG pertanyaan sebelumnya. \n"
-                    . "Instruksi Perbaikan: JANGAN tanyakan hal yang sama. Ganti topik atau gali detail (probing) dari jawaban sebelumnya.\n";
+                    ."Instruksi Perbaikan: JANGAN tanyakan hal yang sama. Ganti topik atau gali detail (probing) dari jawaban sebelumnya.\n";
             }
 
             $systemPrompt = <<<PROMPT
@@ -503,6 +763,8 @@ Tugas Anda:
 - Jika pertanyaan menyertakan kutipan atau pernyataan pihak lain, PERTAHANKAN esensi kutipan tersebut, hanya sederhanakan struktur kalimat tanyanya.
 - JIKA pertanyaan awal mencoba menggali "Latent Needs" (kebutuhan tersembunyi/alasan mendasar/emosi), PERTAHANKAN esensi penggalian tersebut. Jangan menyederhanakan pertanyaan hingga kehilangan daya "probing"-nya.
 - Gunakan bahasa Indonesia formal, natural, dan singkat.
+- DILARANG menyebut atau menyinggung masalah teknis internal seperti: kendala teknis, error, timeout, jaringan, server, model AI, atau LLM.
+- DILARANG meminta maaf atau menyalahkan kondisi teknis. Langsung ajukan pertanyaan.
 - PENTING: Langsung tuliskan pertanyaan hasil perbaikan TANPA awalan seperti "Pertanyaan yang diperbaiki:", "Hasil:", dsb.
 PROMPT;
 
@@ -510,15 +772,19 @@ PROMPT;
             try {
                 $repairText = $this->llm->chat([
                     ['role' => 'system', 'content' => $systemPrompt],
-                    ['role' => 'user', 'content' => 'Pertanyaan awal: ' . $currentQuestion],
-                ]);
+                    ['role' => 'user', 'content' => 'Pertanyaan awal: '.$currentQuestion],
+                ], $this->fastChatOptions([
+                    'temperature' => 0.2,
+                    'timeout_seconds' => 20,
+                ]));
             } catch (\Throwable $e) {
-                Log::error('LLM self-repair failed at attempt ' . $attempt, ['error' => $e->getMessage()]);
+                Log::error('LLM self-repair failed at attempt '.$attempt, ['error' => $e->getMessage()]);
                 // Jika error API, break loop dan biarkan fallback handle
                 break;
             }
 
             $repairText = is_string($repairText) ? trim($repairText) : $currentQuestion;
+            $repairText = $this->sanitizeQuestion($repairText);
 
             // Cleaning tambahan untuk menghapus prefix yang tidak diinginkan
             $repairText = preg_replace('/^(Pertanyaan\s*(yang)?\s*diperbaiki|Hasil|Jawaban|Revisi)\s*:\s*/i', '', $repairText);
@@ -526,7 +792,7 @@ PROMPT;
 
             // 5. Validasi ulang hasil repair
             $repairResult = $this->validateWithAntipola($repairText);
-            
+
             if ($repairResult['passed']) {
                 $isRepaired = true;
                 $currentQuestion = $repairText;
@@ -538,19 +804,19 @@ PROMPT;
         }
 
         // FALLBACK MECHANISM: Jika masih gagal setelah loop, paksa gunakan pertanyaan aman
-        if (!$isRepaired) {
+        if (! $isRepaired) {
             Log::warning("Self-repair failed after {$maxAttempts} attempts. Using FALLBACK safe question.");
-            
+
             // CEK REFERENSI: Jika pertanyaan awal mengandung referensi identitas (triangulasi), PERTAHANKAN.
             // Jangan ditimpa dengan generic probe.
             // Kita prioritaskan konteks identitas daripada kepatuhan antipola (misal panjang kalimat).
             if (preg_match('/(menyebutkan|mengatakan|berpendapat|menyampaikan|menurut|dr\.|bapak|ibu|sdr)/i', $questionText)) {
-                 $currentQuestion = $questionText; 
+                $currentQuestion = $this->sanitizeQuestion($questionText);
             } else {
-                 // Gunakan probing masalah (Pain Point) sebagai fallback yang lebih produktif daripada "ceritakan detail"
-                 $currentQuestion = "Dari penjelasan yang Bapak/Ibu sampaikan, apakah ada kendala atau kesulitan utama yang paling sering menghambat pekerjaan tersebut?";
+                // Gunakan probing masalah (Pain Point) sebagai fallback yang lebih produktif daripada "ceritakan detail"
+                $currentQuestion = 'Dari penjelasan yang Bapak/Ibu sampaikan, apakah ada kendala atau kesulitan utama yang paling sering menghambat pekerjaan tersebut?';
             }
-            
+
             // Force pass status
             $isRepaired = true;
             $repairResult = [

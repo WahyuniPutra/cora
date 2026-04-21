@@ -5,6 +5,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{{ config('app.name', 'CORA') }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('faviconbaru.png') }}" />
+    <link rel="apple-touch-icon" href="{{ asset('faviconbaru.png') }}" />
 
     {{-- Tailwind CDN + DaisyUI plugin (CDN mode) --}}
     <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.23/dist/full.min.css" rel="stylesheet" type="text/css" />
@@ -76,6 +78,10 @@
     </script>
 
     <style>
+        [x-cloak] {
+            display: none !important;
+        }
+
         .site-container {
             margin-left: auto;
             margin-right: auto;
@@ -405,7 +411,7 @@
         <div x-data="supportChat()" x-init="init()" class="fixed bottom-6 right-6 z-[9999]">
             
             {{-- Chat Box --}}
-            <div x-show="isOpen" 
+            <div x-cloak x-show="isOpen" 
                  x-transition:enter="transition ease-out duration-300"
                  x-transition:enter-start="opacity-0 translate-y-10 scale-95"
                  x-transition:enter-end="opacity-100 translate-y-0 scale-100"

@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Antipola;
 use App\Models\InterviewSession;
 use App\Models\Message;
-use App\Models\RagKnowledge;
-use App\Models\RagPersona;
 use App\Models\Persona;
 use App\Models\PersonaPerceptionEvaluation;
-use App\Models\Antipola;
+use App\Models\RagKnowledge;
+use App\Models\RagPersona;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -17,8 +17,8 @@ class RagService
     public function __construct(
         protected GeminiClient $llm,
         protected PersonaPerceptionScaleService $ppsService
-    ) {
-    }
+    ) {}
+
     public function findBestRagPersona(string $text): ?RagPersona
     {
         // 1. Generate Query Embedding
@@ -46,12 +46,14 @@ class RagService
             } else {
                 $item->similarity = $this->calculateCosineSimilarity($queryVec, $docVec);
             }
+
             return $item;
         });
 
         // 4. Sort & Get Best
         return $scored->sortByDesc('similarity')->first();
     }
+
     /**
      * Ambil antipola yang paling relevan secara semantik dengan konteks percakapan.
      * Tujuannya memberikan "Warning" spesifik agar agen tidak melakukan kesalahan tersebut.
@@ -80,6 +82,7 @@ class RagService
             } else {
                 $item->similarity = $this->calculateCosineSimilarity($queryVec, $docVec);
             }
+
             return $item;
         });
 
@@ -124,7 +127,11 @@ class RagService
         // 1. Generate Query Embedding
         $queryVec = $this->llm->embed($query);
         if (empty($queryVec)) {
-            return collect([]);
+            return RagKnowledge::whereNull('project_id')
+                ->where('source_type', 'admin_seed')
+                ->inRandomOrder()
+                ->limit($limit)
+                ->get();
         }
 
         // 2. Fetch Candidates
@@ -134,6 +141,12 @@ class RagService
             ->whereNotNull('embedding')
             ->latest()
             ->limit(100) // Ambil cukup banyak untuk di-scan
+            ->get();
+
+        $adminSeed = RagKnowledge::whereNull('project_id')
+            ->where('source_type', 'admin_seed')
+            ->latest()
+            ->limit(200)
             ->get();
 
         // b. Antipola Good Examples
@@ -152,27 +165,46 @@ class RagService
             $candidates->push($item);
         }
 
+        foreach ($adminSeed as $item) {
+            $sim = 0;
+            if (! empty($item->embedding)) {
+                $sim = $this->calculateCosineSimilarity($queryVec, $item->embedding);
+            }
+            $item->similarity = $sim;
+            $candidates->push($item);
+        }
+
         // Process Antipola
         foreach ($antipola as $a) {
             $sim = $this->calculateCosineSimilarity($queryVec, $a->embedding);
-            
+
             // Konversi ke struktur seragam
             $wrapper = new RagKnowledge([
                 'question' => $a->good_example,
-                'source_type' => 'antipola_good_' . $a->code,
+                'source_type' => 'antipola_good_'.$a->code,
             ]);
             $wrapper->similarity = $sim;
             // Hack: set ID negatif biar gak conflict kalau butuh ID
-            $wrapper->id = -1 * $a->id; 
-            
+            $wrapper->id = -1 * $a->id;
+
             $candidates->push($wrapper);
         }
 
         // 4. Sort & Take Top N
-        return $candidates
+        $top = $candidates
             ->sortByDesc('similarity')
             ->take($limit)
             ->values();
+
+        if ($top->isEmpty()) {
+            return RagKnowledge::whereNull('project_id')
+                ->where('source_type', 'admin_seed')
+                ->inRandomOrder()
+                ->limit($limit)
+                ->get();
+        }
+
+        return $top;
     }
 
     /**
@@ -210,22 +242,24 @@ class RagService
         $candidates = $baseQuery->get();
 
         // Calculate Similarity
-        if (!empty($queryVec)) {
+        if (! empty($queryVec)) {
             $candidates = $candidates->map(function ($item) use ($queryVec, $projectId) {
                 $sim = $this->calculateCosineSimilarity($queryVec, $item->embedding);
-                
+
                 // Boost sedikit untuk project yang sama agar lebih prioritas daripada global jika mirip
                 if ($item->project_id === $projectId) {
                     $sim += 0.05;
                 }
-                
+
                 $item->similarity = $sim;
+
                 return $item;
             });
         } else {
             // Fallback if embedding fails (shouldn't happen often)
             $candidates = $candidates->map(function ($item) {
                 $item->similarity = 0;
+
                 return $item;
             });
         }
@@ -251,7 +285,7 @@ class RagService
             if (is_array($contentData)) {
                 // Ambil bagian penting saja untuk konteks RAG
                 $result = $contentData['json_schema']['result'] ?? [];
-                
+
                 // Format teks ringkas untuk LLM
                 $narrative = $result['narative'] ?? '';
                 $internal = $result['internal_layer'] ?? [];
@@ -276,11 +310,11 @@ class RagService
                 if ($fullName !== '' || $occupation !== '') {
                     $lines[] = trim("Nama: {$fullName} | Peran: {$occupation}");
                 }
-                if (!empty($goals) && is_array($goals)) {
-                    $lines[] = "Goals:\n- " . implode("\n- ", array_slice($goals, 0, 5));
+                if (! empty($goals) && is_array($goals)) {
+                    $lines[] = "Goals:\n- ".implode("\n- ", array_slice($goals, 0, 5));
                 }
-                if (!empty($painPoints) && is_array($painPoints)) {
-                    $lines[] = "Pain Points:\n- " . implode("\n- ", array_slice($painPoints, 0, 5));
+                if (! empty($painPoints) && is_array($painPoints)) {
+                    $lines[] = "Pain Points:\n- ".implode("\n- ", array_slice($painPoints, 0, 5));
                 }
                 if (is_string($motivation) && trim($motivation) !== '') {
                     $lines[] = "Motivation:\n{$motivation}";
@@ -295,7 +329,7 @@ class RagService
                     $lines[] = "Narrative:\n{$narrative}";
                 }
 
-                if (!empty($lines)) {
+                if (! empty($lines)) {
                     $textContext = implode("\n\n", $lines);
                 } else {
                     $mixed = $result['mixed'] ?? '';
@@ -310,7 +344,7 @@ class RagService
 
             $personaChunk = new RagKnowledge([
                 'project_id' => $projectId,
-                'question' => "PERSONA STAKEHOLDER (HIPOTESIS/SIMULASI - TIDAK SEPENUHNYA BENAR):\n" . $textContext,
+                'question' => "PERSONA STAKEHOLDER (HIPOTESIS/SIMULASI - TIDAK SEPENUHNYA BENAR):\n".$textContext,
                 'validated_answer' => null,
                 'source_type' => 'persona',
             ]);
@@ -318,7 +352,7 @@ class RagService
             // supaya bisa di-sort bareng collection biasa
             $personaChunk->exists = false;
             $personaChunk->id = null;
-            
+
             // Persona selalu paling relevan
             $personaChunk->similarity = 2.0; // Max score > 1.0
 
@@ -492,7 +526,7 @@ PROMPT;
             $content = json_decode($content, true);
         }
 
-        if (!is_array($content)) {
+        if (! is_array($content)) {
             throw new \InvalidArgumentException("RagPersona {$ragPersona->id} tidak memiliki konten persona yang valid.");
         }
 
@@ -522,7 +556,7 @@ PROMPT;
                 'task_context' => $ppsEvaluation['task_context'] ?? $this->ppsService->getDefaultTaskContext(),
                 'evaluation_mode' => 'llm_auto',
                 'evaluator_label' => 'LLM PPS Auditor',
-                'llm_model' => $ppsEvaluation['llm_model'] ?? config('gemini.model', 'gemini-flash-latest'),
+                'llm_model' => $ppsEvaluation['llm_model'] ?? 'gemini-2.5-pro',
                 'responses' => $ppsEvaluation['responses'] ?? [],
                 'construct_scores' => $ppsEvaluation['construct_scores'] ?? [],
                 'overall_score' => $ppsEvaluation['overall_score'] ?? 4.0,
@@ -548,33 +582,33 @@ PROMPT;
     public function storePersonaAsRagEntry(Persona $persona, string $sourceType = 'learned'): ?RagPersona
     {
         $content = $persona->content;
-        
+
         // Ensure content is array
         if (is_string($content)) {
             $content = json_decode($content, true);
         }
 
-        if (!is_array($content)) {
+        if (! is_array($content)) {
             return null; // Invalid content
         }
 
         $taxonomy = $content['json_schema']['taxonomy'] ?? [];
         $domainLabel = $taxonomy['domain']['label'] ?? 'General';
         $domainKey = $taxonomy['domain']['key'] ?? 'general';
-        
+
         // Prioritize User Position, then Stakeholder Role Label
         $roleLabel = $persona->stakeholder->user->position ?? $persona->stakeholder->role_label ?? 'Stakeholder';
-        
+
         // Generate tags from narrative or taxonomy
         $tags = [];
         $tags[] = $domainKey;
         $tags[] = strtolower($roleLabel);
-        
+
         // Extract keywords from Scientific Structure (Cognitive/Affective)
         $result = $content['json_schema']['result'] ?? [];
         $scientific = $result['scientific_struct'] ?? [];
-        
-        if (!empty($scientific)) {
+
+        if (! empty($scientific)) {
             // Ambil keywords dari pain points, fears, motivations
             $affective = $scientific['affective_empathy'] ?? [];
             $sources = array_merge(
@@ -582,7 +616,7 @@ PROMPT;
                 $affective['fears'] ?? [],
                 $affective['motivations'] ?? []
             );
-            
+
             foreach ($sources as $text) {
                 // Jika pendek, jadikan tag langsung. Jika panjang, ambil kata kunci?
                 // Kita ambil phrase jika < 5 kata
@@ -590,7 +624,7 @@ PROMPT;
                     $tags[] = strtolower($text);
                 }
             }
-            
+
             // Ambil goals dari cognitive
             $goals = $scientific['cognitive_empathy']['goals'] ?? [];
             foreach ($goals as $g) {
@@ -612,13 +646,13 @@ PROMPT;
 
         // Add some keywords from detail
         if (isset($taxonomy['detail'])) {
-             // Simple tokenization
-             $words = preg_split('/\s+/', strtolower($taxonomy['detail']));
-             $tags = array_merge($tags, $words);
+            // Simple tokenization
+            $words = preg_split('/\s+/', strtolower($taxonomy['detail']));
+            $tags = array_merge($tags, $words);
         }
-        
+
         // Cleanup tags: remove duplicates, remove very short words, limit total count
-        $uniqueTags = array_unique(array_filter($tags, fn($t) => strlen($t) > 3));
+        $uniqueTags = array_unique(array_filter($tags, fn ($t) => strlen($t) > 3));
         $tagsString = implode(', ', array_slice($uniqueTags, 0, 15)); // Limit to 15 tags
 
         $originalInput = $persona->background_snapshot ?? '';
@@ -650,7 +684,7 @@ PROMPT;
                 'task_context' => $ppsEvaluation['task_context'] ?? $this->ppsService->getDefaultTaskContext(),
                 'evaluation_mode' => 'llm_auto',
                 'evaluator_label' => 'LLM PPS Auditor',
-                'llm_model' => $ppsEvaluation['llm_model'] ?? config('gemini.model', 'gemini-flash-latest'),
+                'llm_model' => $ppsEvaluation['llm_model'] ?? 'gemini-2.5-pro',
                 'responses' => $ppsEvaluation['responses'] ?? [],
                 'construct_scores' => $ppsEvaluation['construct_scores'] ?? [],
                 'overall_score' => $ppsEvaluation['overall_score'] ?? 4.0,
