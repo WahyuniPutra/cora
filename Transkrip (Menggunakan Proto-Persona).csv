@@ -1,0 +1,21 @@
+﻿"Nama Project :","Sistem Mobile untuk Janji Temu dan Konsultasi pada Klinik Kesehatan Komunitas"
+"Nama Stakeholder :","Siti Nur Aisyah"
+"Mitra :","Klinik Kesehatan Komunitas"
+"Role :","Staf Administrasi / Front Office"
+"Kode Ticket :",TKT-KTR78LQYA6
+"Mode Proto-Persona :","ON (Menggunakan Proto-Persona)"
+
+"List Pertanyaan agen :"
+1.,"Selamat Malam Bapak/Ibu Siti Nur Aisyah! Untuk memulai, bisa ceritakan bagaimana proses kerja Anda saat ini yang paling terkait dengan ""Sistem Mobile untuk Janji Temu dan Konsultasi pada Klinik Kesehatan Komunitas""?"
+2.,"Ibu Siti, terkait proses menghubungi pasien satu per satu dan memperbarui catatan saat ada perubahan jadwal, apa saja kesulitan yang sering muncul?"
+3.,"Bu Siti, mengingat catatan yang tidak sinkron sering mengharuskan Anda menghubungi pasien satu per satu, bagaimana proses tersebut biasanya Anda tangani?"
+4.,"Baik, Bu Siti, saya mengerti bahwa prosesnya sangat membutuhkan ketelitian dan waktu. Dari pengalaman Anda, apa dampak terbesar yang pernah terjadi ketika ada informasi perubahan jadwal yang terlewat atau tidak tersampaikan dengan baik kepada pasien atau dokter?"
+5.,"Bu Siti, untuk menghindari pasien menunggu lama dan antrean kacau, informasi penting apa yang sebaiknya tersedia?"
+6.,"Berdasarkan percakapan kita, saya memahami bahwa tujuan utama Anda adalah untuk menyederhanakan dan mengotomatisasi proses pengelolaan janji temu serta konsultasi di Klinik Kesehatan Komunitas. Anda ingin mengurangi beban kerja manual yang saat ini Anda hadapi, meminimalkan potensi kesalahan manusia, dan memastikan alur pasien serta dokter berjalan lebih lancar, sehingga pelayanan dapat menjadi lebih cepat dan keluhan dari pasien dapat berkurang.
+
+Saat ini, Anda menghadapi beberapa kendala signifikan dalam pekerjaan sehari-hari. Informasi janji temu seringkali tersebar di berbagai media seperti pesan WhatsApp, panggilan telepon, dan catatan manual, yang menyebabkan data tidak sinkron, rawan salah input, atau bahkan lupa melakukan konfirmasi. Proses manual untuk menghubungi pasien satu per satu saat terjadi perubahan jadwal dokter sangat memakan waktu dan seringkali tidak efisien, karena pasien tidak selalu merespons dengan cepat, sehingga memerlukan tindak lanjut berulang. Hal ini juga menyulitkan Anda untuk melacak status pasien secara real-time dan memberikan kepastian mengenai jam layanan, yang sering berujung pada antrean yang kacau, komplain dari pasien, dan peningkatan beban kerja. Dampak terbesarnya adalah pasien harus menunggu lama tanpa kepastian, suasana ruang tunggu menjadi tidak nyaman, dan efisiensi operasional klinik menurun, yang pada akhirnya dapat memengaruhi citra klinik.
+
+Untuk mengatasi masalah tersebut, Anda mengharapkan sebuah sistem terpusat yang dapat mengelola janji temu secara otomatis, mulai dari proses pendaftaran, konfirmasi, hingga pengiriman pengingat. Sistem ini diharapkan dapat menyediakan tampilan status setiap janji temu yang jelas, mencakup informasi apakah pasien sudah konfirmasi, batal, atau dijadwal ulang. Selain itu, Anda membutuhkan kemampuan untuk dengan mudah melakukan penjadwalan ulang atau pembatalan janji temu tanpa perlu melakukan pekerjaan ganda. Penting juga agar sistem dapat menampilkan status antrean secara real-time pada hari H, termasuk urutan antrean, status kehadiran pasien, dan perkiraan giliran. Fitur notifikasi otomatis untuk perubahan jadwal dokter atau kondisi lainnya kepada pasien dan dokter juga sangat krusial, disertai catatan bahwa notifikasi tersebut sudah diterima. Terakhir, adanya informasi sederhana mengenai prioritas atau urgensi pasien akan sangat membantu dalam penataan antrean yang lebih tertib. Dengan demikian, semua informasi janji temu akan sinkron, dapat diakses oleh semua pihak, dan mengurangi kebutuhan koordinasi manual yang berulang.
+
+Mohon dikoreksi jika ada poin yang kurang tepat atau perlu ditambahkan. Apakah rangkuman ini sudah sesuai dengan kebutuhan Anda?"
+7.,"Terima kasih, sesi wawancara telah diakhiri. Ringkasan kebutuhan Anda akan digunakan sebagai dasar perancangan sistem."

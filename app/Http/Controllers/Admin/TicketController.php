@@ -40,6 +40,7 @@ class TicketController extends Controller
             'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
             'goal' => 'required|string',
+            'use_proto_persona' => 'nullable|boolean',
             'users' => 'required|array|min:1',
             'users.*' => 'exists:users,id',
         ], [
@@ -48,6 +49,9 @@ class TicketController extends Controller
 
         // Max uses disesuaikan dengan jumlah stakeholder yang dipilih
         $maxUses = count($data['users']);
+        $useProtoPersona = $request->has('use_proto_persona')
+            ? $request->boolean('use_proto_persona')
+            : true;
 
         $ticket = Ticket::create([
             'project_id' => $project->id,
@@ -57,6 +61,7 @@ class TicketController extends Controller
             'end_time' => $data['end_time'],
             'expires_at' => $data['end_time'], // Fallback ke legacy column
             'goal' => $data['goal'],
+            'use_proto_persona' => $useProtoPersona,
         ]);
 
         if (!empty($data['users'])) {

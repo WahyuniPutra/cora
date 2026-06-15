@@ -53,8 +53,17 @@
 
                 async checkUnread() {
                     try {
-                        const res = await fetch('{{ route("admin.support.checkUnread") }}');
+                        const res = await fetch('{{ route("admin.support.checkUnread", [], false) }}', {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
                         if (!res.ok) throw new Error('Network response was not ok');
+                        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+                        if (!contentType.includes('application/json') && !contentType.includes('+json')) {
+                            throw new Error('Server mengembalikan response non-JSON.');
+                        }
                         const data = await res.json();
                         const newCount = parseInt(data.unread_count) || 0;
                         
@@ -519,7 +528,19 @@
 
                     async fetchMessages() {
                         try {
-                            const res = await fetch('{{ route("stakeholder.support.index") }}');
+                            const res = await fetch('{{ route("stakeholder.support.index", [], false) }}', {
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                }
+                            });
+                            const contentType = (res.headers.get('content-type') || '').toLowerCase();
+                            if (!res.ok) {
+                                throw new Error('Network response was not ok');
+                            }
+                            if (!contentType.includes('application/json') && !contentType.includes('+json')) {
+                                throw new Error('Server mengembalikan response non-JSON.');
+                            }
                             const data = await res.json();
                             if (data.conversation && data.conversation.messages) {
                                 this.messages = data.conversation.messages;
@@ -537,11 +558,13 @@
                         this.newMessage = ''; // Clear input immediately for better UX
 
                         try {
-                            const res = await fetch('{{ route("stakeholder.support.store") }}', {
+                            const res = await fetch('{{ route("stakeholder.support.store", [], false) }}', {
                                 method: 'POST',
                                 headers: {
                                     'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest'
                                 },
                                 body: JSON.stringify({ content: content })
                             });

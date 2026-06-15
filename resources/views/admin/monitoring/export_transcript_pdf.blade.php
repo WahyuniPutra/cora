@@ -148,6 +148,10 @@
                 <td>{{ $ticket_code }}</td>
             </tr>
             <tr>
+                <td class="meta-label">Mode Proto-Persona</td>
+                <td>{{ $proto_persona_mode ?? '-' }}</td>
+            </tr>
+            <tr>
                 <td class="meta-label">Status Sesi</td>
                 <td>{{ $session_status }}</td>
             </tr>

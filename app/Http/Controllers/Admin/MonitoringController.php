@@ -86,6 +86,32 @@ class MonitoringController extends Controller
         ));
     }
 
+    public function downloadRagPersonaPdf($id)
+    {
+        $persona = RagPersona::with([
+            'ppsEvaluation',
+        ])->findOrFail($id);
+
+        $ppsConstructs = $this->ppsService->getConstructs();
+        $ppsSummary = $persona->ppsEvaluation
+            ? $this->ppsService->summarizeEvaluations([$persona->ppsEvaluation])
+            : $this->ppsService->summarizeEvaluations([]);
+
+        $safeDomain = Str::slug($persona->domain ?? 'domain');
+        $safeRole = Str::slug($persona->role ?? 'role');
+        $pdfFileName = "rag-persona-{$persona->id}-{$safeDomain}-{$safeRole}-" . date('Y-m-d') . '.pdf';
+
+        $pdf = Pdf::loadView('admin.monitoring.rag_persona_pdf', [
+            'persona' => $persona,
+            'ppsConstructs' => $ppsConstructs,
+            'ppsSummary' => $ppsSummary,
+            'exportedAt' => now(),
+            'logoDataUri' => $this->getPdfLogoDataUri(),
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download($pdfFileName);
+    }
+
     public function exportSessionQuestions(InterviewSession $session)
     {
         // Load relationships needed for header info
@@ -122,7 +148,11 @@ class MonitoringController extends Controller
             $mitra = $session->stakeholder->user->institution ?? '-';
             // Role: Position from user
             $role = $session->stakeholder->user->position ?? '-';
-            $ticketCode = $session->stakeholder->ticket->code ?? '-';
+            $ticket = $session->stakeholder->ticket;
+            $ticketCode = $ticket->code ?? '-';
+            $useProtoPersona = $ticket?->use_proto_persona;
+            $useProtoPersona = $useProtoPersona === null ? true : (bool) $useProtoPersona;
+            $protoPersonaLabel = $useProtoPersona ? 'ON (Menggunakan Proto-Persona)' : 'OFF (Tanpa Proto-Persona)';
 
             // Row 1: Nama Project
             fputcsv($file, ['Nama Project :', $projectName]);
@@ -134,11 +164,13 @@ class MonitoringController extends Controller
             fputcsv($file, ['Role :', $role]);
             // Row 5: Kode Ticket
             fputcsv($file, ['Kode Ticket :', $ticketCode]);
+            // Row 6: Mode Proto-Persona
+            fputcsv($file, ['Mode Proto-Persona :', $protoPersonaLabel]);
             
-            // Row 6: Empty
+            // Row 7: Empty
             fputcsv($file, []);
 
-            // Row 7: List Pertanyaan agen
+            // Row 8: List Pertanyaan agen
             fputcsv($file, ['List Pertanyaan agen :']);
 
             $i = 1;
@@ -183,6 +215,9 @@ class MonitoringController extends Controller
         $ticket = $stakeholder->ticket;
         $summaryModel = $stakeholder->summary;
         $storedSummary = trim((string) ($summaryModel->summary ?? ''));
+        $useProtoPersona = $ticket?->use_proto_persona;
+        $useProtoPersona = $useProtoPersona === null ? true : (bool) $useProtoPersona;
+        $protoPersonaLabel = $useProtoPersona ? 'ON (Menggunakan Proto-Persona)' : 'OFF (Tanpa Proto-Persona)';
 
         $transcriptRows = $session->messages->values()->map(function ($message, $index) {
             $senderLabel = match ($message->sender) {
@@ -236,6 +271,8 @@ class MonitoringController extends Controller
             'mitra' => $user->institution ?? '-',
             'role' => $user->position ?? ($stakeholder->role_label ?? '-'),
             'ticket_code' => $ticket->code ?? '-',
+            'use_proto_persona' => $useProtoPersona,
+            'proto_persona_mode' => $protoPersonaLabel,
             'session_status' => $session->status ?? '-',
             'started_at' => optional($session->started_at)->format('d M Y H:i:s') ?? '-',
             'ended_at' => optional($session->ended_at)->format('d M Y H:i:s') ?? '-',

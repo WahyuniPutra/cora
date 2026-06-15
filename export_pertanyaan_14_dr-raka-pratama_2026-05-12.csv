@@ -1,0 +1,23 @@
+﻿"Nama Project :","Sistem Mobile untuk Janji Temu dan Konsultasi pada Klinik Kesehatan Komunitas"
+"Nama Stakeholder :","dr. Raka Pratama"
+"Mitra :","Klinik Kesehatan Komunitas"
+"Role :","Dokter Umum"
+"Kode Ticket :",TKT-8XV1FXZTSP
+
+"List Pertanyaan agen :"
+1.,"Selamat Siang Bapak/Ibu dr. Raka Pratama! Untuk memulai, bisa ceritakan bagaimana proses kerja Anda saat ini yang paling terkait dengan ""Sistem Mobile untuk Janji Temu dan Konsultasi pada Klinik Kesehatan Komunitas""?"
+2.,"dr. Raka, bagaimana Anda biasanya menyesuaikan antrean antara pasien yang sudah membuat janji dan pasien yang datang langsung?"
+3.,"dr. Raka, Anda tadi menyebutkan penyesuaian antrean. Kriteria apa yang Anda gunakan untuk memprioritaskan pasien yang mendesak, baik dari walk-in maupun yang sudah janji?"
+4.,"dr. Raka, dari kriteria yang Anda sebutkan tadi, apa kesulitan terbesar Anda saat harus menyeimbangkan prioritas pasien secara manual, terutama ketika ada banyak pasien yang membutuhkan perhatian mendesak bersamaan?"
+5.,"Saya memahami sekali tantangan yang dr. Raka hadapi. Dengan kondisi seperti itu, bagaimana dampak terbesar yang dr. Raka rasakan terhadap efisiensi waktu konsultasi dan kualitas pelayanan pasien secara keseluruhan?"
+6.,"dr. Raka, dengan proses penjadwalan dan antrean yang masih manual, informasi apa yang paling penting untuk Anda lihat dalam satu tampilan agar Anda bisa fokus pada pasien tanpa terganggu antrean?"
+7.,"Yth. dr. Raka Pratama,
+
+Terima kasih atas waktu dan penjelasan yang telah Anda berikan. Berdasarkan diskusi kita, kami memahami bahwa tujuan utama Anda adalah untuk meningkatkan efisiensi alur kerja harian agar dapat mendedikasikan lebih banyak waktu dan fokus pada penanganan pasien, bukan pada urusan administrasi penjadwalan.
+
+Saat ini, Anda menghadapi kendala karena proses penjadwalan yang masih manual melalui WhatsApp dan telepon. Hal ini menyebabkan jadwal sering tidak terprediksi, antrean menjadi tidak teratur, dan Anda kesulitan menyeimbangkan antara pasien yang sudah memiliki janji dengan pasien darurat yang datang langsung. Keterbatasan informasi secara real-time membuat Anda harus membagi fokus antara memeriksa pasien dan mengelola antrean, yang pada akhirnya mengurangi efisiensi waktu konsultasi dan berdampak pada pengalaman pasien yang harus menunggu tanpa kepastian.
+
+Untuk mengatasi tantangan tersebut, Anda membutuhkan sebuah sistem yang dapat menyajikan seluruh informasi penting dalam satu tampilan yang ringkas dan mudah diakses. Anda berharap dapat melihat daftar antrean pasien secara langsung, lengkap dengan status kedatangan mereka, informasi apakah pasien tersebut datang dengan janji temu atau sebagai pasien walk-in, serta catatan singkat mengenai keluhan awal atau tingkat urgensinya. Dengan adanya notifikasi untuk setiap perubahan jadwal seperti pembatalan atau keterlambatan, Anda dapat mengelola alur kerja dengan lebih baik dan memusatkan seluruh perhatian pada pelayanan medis kepada pasien.
+
+Mohon dikoreksi jika ada poin yang kurang tepat atau perlu ditambahkan. Apakah rangkuman ini sudah sesuai dengan kebutuhan Anda?"
+8.,"Terima kasih, sesi wawancara telah diakhiri. Ringkasan kebutuhan Anda akan digunakan sebagai dasar perancangan sistem."

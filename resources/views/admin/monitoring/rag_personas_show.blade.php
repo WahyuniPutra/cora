@@ -56,7 +56,16 @@
                     <h1 class="text-3xl font-bold text-slate-900">Detail Persona</h1>
                     <p class="text-slate-500 mt-1">Informasi lengkap mengenai persona yang tersimpan.</p>
                 </div>
-                <div>
+                <div class="flex items-center gap-2">
+                    @if (\Illuminate\Support\Facades\Route::has('admin.monitoring.rag_personas.download_pdf'))
+                        <a href="{{ route('admin.monitoring.rag_personas.download_pdf', $persona->id) }}" class="btn btn-primary btn-sm text-white normal-case">
+                            Download PDF
+                        </a>
+                    @else
+                        <a href="{{ url('/admin/monitoring/rag-personas/' . $persona->id . '/download-pdf') }}" class="btn btn-primary btn-sm text-white normal-case">
+                            Download PDF
+                        </a>
+                    @endif
                     <a href="{{ $ragPersonasUrl }}" class="btn btn-outline btn-sm normal-case">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                         Kembali

@@ -125,6 +125,9 @@ Route::middleware(['auth', 'isAdmin'])
         Route::get('projects/{project}/resume/download-pdf', [ProjectResumeController::class, 'downloadPdf'])
             ->name('projects.resume.download_pdf');
 
+        Route::get('projects/{project}/tickets/{ticket}/proto-persona/download-pdf', [ProjectController::class, 'downloadProtoPersonaPdf'])
+            ->name('projects.tickets.proto_persona.download_pdf');
+
         Route::post('projects/{project}/resume/generate', [ProjectResumeController::class, 'generate'])
             ->name('projects.resume.generate');
 
@@ -154,6 +157,7 @@ Route::middleware(['auth', 'isAdmin'])
         Route::get('monitoring/falsevalid', [MonitoringController::class, 'falseValid'])->name('monitoring.falsevalid');
         Route::get('monitoring/rag-knowledge', [MonitoringController::class, 'ragKnowledge'])->name('monitoring.rag_knowledge');
         Route::get('monitoring/rag-personas', [MonitoringController::class, 'ragPersonas'])->name('monitoring.rag_personas');
+        Route::get('monitoring/rag-personas/{id}/download-pdf', [MonitoringController::class, 'downloadRagPersonaPdf'])->name('monitoring.rag_personas.download_pdf');
         Route::get('monitoring/rag-personas/{id}', [MonitoringController::class, 'showRagPersona'])->name('monitoring.rag_personas.show');
         Route::get('monitoring/{session}', [MonitoringController::class, 'show'])->name('monitoring.show');
         Route::get('analysis', [AnalysisController::class, 'index'])->name('analysis.index');
@@ -219,14 +223,30 @@ Route::middleware(['auth', 'isStakeholder'])->group(function () {
     // Room wawancara
     Route::get('/interview/{session}', [InterviewController::class, 'show'])
         ->name('interview.show');
+    Route::get('/interview/{session}/message', function (\Illuminate\Http\Request $request, \App\Models\InterviewSession $session) {
+        if ($request->expectsJson()) {
+            return response()->json(['error' => 'Method not allowed. Use POST.'], 405);
+        }
+
+        return redirect()->route('interview.show', $session);
+    });
     Route::post('/interview/{session}/message', [InterviewController::class, 'sendMessage'])
         ->name('interview.message');
+    Route::get('/interview/{session}/poll', [InterviewController::class, 'poll'])
+        ->name('interview.poll');
 
     // Tombol "Akhiri wawancara" → generate summary + konfirmasi
     Route::post('/interview/{session}/end', [InterviewController::class, 'requestEnd'])
         ->name('interview.end');
 
     // Kirim pesan (route yang diminta Blade: interview.send)
+    Route::get('/interview/{session}/send', function (\Illuminate\Http\Request $request, \App\Models\InterviewSession $session) {
+        if ($request->expectsJson()) {
+            return response()->json(['error' => 'Method not allowed. Use POST.'], 405);
+        }
+
+        return redirect()->route('interview.show', $session);
+    });
     Route::post('/interview/{session}/send', [InterviewController::class, 'sendMessage'])
         ->name('interview.send');
 

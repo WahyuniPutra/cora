@@ -14,7 +14,7 @@ class GeminiCheck extends Command
 
     public function handle(GeminiClient $gemini): int
     {
-        $model = (string) ($this->option('model') ?: config('gemini.model'));
+        $model = (string) ($this->option('model') ?: config('gemini.fast_model'));
 
         if ($model === '') {
             $this->error('Model is empty. Set GEMINI_MODEL in .env or pass --model=...');

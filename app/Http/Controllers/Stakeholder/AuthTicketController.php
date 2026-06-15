@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Stakeholder;
 
 use App\Http\Controllers\Controller;
-use App\Models\Ticket;
-use App\Models\Stakeholder;
 use App\Models\InterviewSession;
+use App\Models\Stakeholder;
+use App\Models\Ticket;
 use App\Services\PersonaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,6 +33,9 @@ class AuthTicketController extends Controller
 
         // Ambil semua session wawancara terkait stakeholder-stakeholder tersebut
         $sessions = InterviewSession::whereIn('stakeholder_id', $stakeholderIds)
+            ->whereHas('stakeholder', function ($q) {
+                $q->whereNotNull('ticket_id');
+            })
             ->with(['project', 'stakeholder.summary']) // pastikan relasi ada
             ->orderByDesc('started_at')
             ->get();
@@ -57,11 +60,11 @@ class AuthTicketController extends Controller
 
         // Gabungkan input terstruktur menjadi satu string background (DEPRECATED: Now saved to individual columns)
         // $background = "Peran & Rutinitas: " . $request->bg_role . "\n\n" . ...
-        
+
         // 1. Cari tiket
         $ticket = Ticket::where('code', $request->code)->first();
 
-        if (!$ticket) {
+        if (! $ticket) {
             return back()->withErrors(['code' => 'Tiket tidak ditemukan.'])->withInput();
         }
 
@@ -71,18 +74,18 @@ class AuthTicketController extends Controller
         $endTime = $ticket->end_time ?? $ticket->expires_at; // Fallback ke expires_at jika end_time null
 
         if ($startTime && $now->lt($startTime)) {
-            return back()->withErrors(['code' => 'Tiket belum bisa digunakan. Wawancara baru dibuka pada ' . $startTime->format('d M Y H:i') . '.'])->withInput();
+            return back()->withErrors(['code' => 'Tiket belum bisa digunakan. Wawancara baru dibuka pada '.$startTime->format('d M Y H:i').'.'])->withInput();
         }
 
         if ($endTime && $now->gt($endTime)) {
-            return back()->withErrors(['code' => 'Tiket sudah kadaluarsa (berakhir pada ' . $endTime->format('d M Y H:i') . ').'])->withInput();
+            return back()->withErrors(['code' => 'Tiket sudah kadaluarsa (berakhir pada '.$endTime->format('d M Y H:i').').'])->withInput();
         }
 
         $user = Auth::user();
 
         // 2b. Cek otorisasi tiket (jika tiket dibatasi untuk user tertentu)
         if ($ticket->users()->exists()) {
-            if (!$ticket->users()->where('user_id', $user->id)->exists()) {
+            if (! $ticket->users()->where('user_id', $user->id)->exists()) {
                 return back()->withErrors(['code' => 'Tiket ini bersifat privat dan Anda tidak terdaftar sebagai penerima tiket ini.'])->withInput();
             }
         }
@@ -93,7 +96,7 @@ class AuthTicketController extends Controller
             ->where('ticket_id', $ticket->id)
             ->first();
 
-        if (!$existingStakeholder) {
+        if (! $existingStakeholder) {
             // User baru untuk tiket ini → cek kuota max_uses
 
             // Hitung berapa stakeholder yang sudah memakai tiket ini
@@ -101,7 +104,7 @@ class AuthTicketController extends Controller
 
             if ($currentUses >= $ticket->max_uses) {
                 return back()->withErrors([
-                    'code' => 'Tiket ini sudah mencapai batas penggunaan (max ' . $ticket->max_uses . ' pengguna).',
+                    'code' => 'Tiket ini sudah mencapai batas penggunaan (max '.$ticket->max_uses.' pengguna).',
                 ])->withInput();
             }
 
@@ -137,16 +140,21 @@ class AuthTicketController extends Controller
             $stakeholder->personas()->where('project_id', $ticket->project_id)->delete();
         }
 
-        // 4. Generate / pastikan persona untuk stakeholder + project ini
-        try {
-            $this->personaService->ensurePersonaForStakeholderProject($stakeholder);
-        } catch (\Throwable $e) {
-            // Jangan blokir user hanya karena persona gagal, cukup log
-            Log::warning('Gagal generate persona', [
-                'stakeholder_id' => $stakeholder->id,
-                'background_snapshot' => $stakeholder->daily_routine, // Use daily_routine as proxy for background logging
-                'error' => $e->getMessage(),
-            ]);
+        $stakeholderId = $stakeholder->id;
+        $useProtoPersona = $ticket->use_proto_persona ?? true;
+
+        if ($useProtoPersona) {
+            try {
+                $freshStakeholder = Stakeholder::with(['project', 'user'])->find($stakeholderId);
+                if ($freshStakeholder) {
+                    app(PersonaService::class)->ensurePersonaForStakeholderProject($freshStakeholder);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Gagal generate persona', [
+                    'stakeholder_id' => $stakeholderId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         // 5. Cari session wawancara yang masih ongoing untuk stakeholder ini
@@ -155,7 +163,7 @@ class AuthTicketController extends Controller
             ->where('status', 'ongoing')
             ->first();
 
-        if (!$session) {
+        if (! $session) {
             // Kalau belum ada session ongoing, buat baru
             $session = InterviewSession::create([
                 'stakeholder_id' => $stakeholder->id,
@@ -168,6 +176,4 @@ class AuthTicketController extends Controller
         // 6. Arahkan ke halaman interview
         return redirect()->route('interview.show', $session->id);
     }
-
-
 }

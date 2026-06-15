@@ -127,7 +127,7 @@
                 {{-- Footer: composer --}}
                 <div class="p-4 md:p-6 bg-white border-t border-blue-100">
                     @if($canInteract)
-                                <form id="interview-form" method="POST" action="{{ route('interview.send', $session->id) }}">
+                                <form id="interview-form" method="POST" action="{{ route('interview.message', $session->id, false) }}">
                                     @csrf
                                     <label for="content" class="sr-only">{{ __('Pesan') }}</label>
                                     <textarea id="content" name="content" rows="3"
@@ -209,6 +209,103 @@
             // Initial scroll
             scrollToBottom();
 
+            function pollForNewMessages(pollUrl, afterId, btn, originalBtnContent) {
+                const maxAttempts = 30;
+                let attempt = 0;
+                let delayMs = 1500;
+
+                const pollOnce = () => {
+                    attempt++;
+
+                    fetch(`${pollUrl}?after_id=${encodeURIComponent(afterId)}`, {
+                        method: 'GET',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    })
+                    .then(async response => {
+                        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                        const isJson = contentType.includes('application/json') || contentType.includes('+json');
+
+                        if (!isJson) {
+                            const text = await response.text();
+                            const trimmed = (text || '').trim();
+                            if (trimmed.startsWith('<')) {
+                                const err = new Error('Server mengembalikan HTML (bukan JSON).');
+                                err.status = response.status;
+                                throw err;
+                            }
+                            try {
+                                return JSON.parse(trimmed);
+                            } catch (e) {
+                                const err = new Error('Response server bukan JSON yang valid.');
+                                err.status = response.status;
+                                throw err;
+                            }
+                        }
+
+                        const data = await response.json();
+                        if (!response.ok) {
+                            throw data || { error: 'Terjadi kesalahan pada server.' };
+                        }
+                        return data;
+                    })
+                    .then(data => {
+                        const messages = (data && data.messages) ? data.messages : [];
+                        if (messages.length > 0) {
+                            scheduleHideTyping(0);
+                            messages.forEach(msg => {
+                                appendAgentMessage(msg.content);
+                            });
+                            scrollToBottom();
+
+                            if (data.notification) {
+                                showNotification(data.notification.type, data.notification.message);
+                            }
+
+                            if (btn) {
+                                btn.disabled = false;
+                                btn.innerHTML = originalBtnContent;
+                            }
+
+                            return;
+                        }
+
+                        if (attempt >= maxAttempts) {
+                            throw new Error('Jawaban agen masih diproses. Silakan coba lagi sebentar.');
+                        }
+
+                        delayMs = Math.min(delayMs + 500, 5000);
+                        setTimeout(pollOnce, delayMs);
+                    })
+                    .catch(error => {
+                        console.error('Poll error:', error);
+                        scheduleHideTyping(0);
+
+                        let msg = i18nSystemBusyRetry;
+                        if (error && error.error) {
+                            msg = error.error;
+                        } else if (error && error.status === 401) {
+                            msg = 'Sesi Anda telah berakhir. Silakan login ulang.';
+                        } else if (error && error.status === 419) {
+                            msg = 'Sesi Anda telah berakhir. Silakan muat ulang halaman lalu kirim ulang pesan.';
+                        } else if (error && error.message && error.message !== 'Failed to fetch' && error.message !== 'Server Error') {
+                            msg = error.message;
+                        }
+
+                        showNotification('error', msg);
+
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = originalBtnContent;
+                        }
+                    });
+                };
+
+                pollOnce();
+            }
+
             if (form) {
                 form.addEventListener('submit', function (e) {
                     e.preventDefault();
@@ -232,26 +329,83 @@
                         btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span> ' + i18nSending;
                     }
 
-                    // 3. Send AJAX Request
-                    fetch(form.action, {
+                    const requestHeaders = {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    };
+                    const requestBody = JSON.stringify({ content: message });
+
+                    const postJson = (url, allowRetryRedirect = true) => fetch(url, {
                         method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
-                            'Accept': 'application/json' // Tell controller we want JSON
-                        },
-                        body: JSON.stringify({ content: message })
-                    })
-                    .then(response => {
-                        if (!response.ok) {
-                            return response.json().then(err => { throw err; });
+                        headers: requestHeaders,
+                        body: requestBody
+                    }).then(async response => {
+                        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                        const isJson = contentType.includes('application/json') || contentType.includes('+json');
+
+                        if (response.redirected && response.url && !isJson) {
+                            const targetUrl = response.url;
+                            const lowerUrl = targetUrl.toLowerCase();
+                            if (lowerUrl.includes('/login')) {
+                                window.location.href = targetUrl;
+                                return null;
+                            }
+
+                            if (allowRetryRedirect) {
+                                try {
+                                    const originPath = new URL(url, window.location.href).pathname;
+                                    const targetPath = new URL(targetUrl, window.location.href).pathname;
+                                    if (originPath === targetPath) {
+                                        return postJson(targetUrl, false);
+                                    }
+                                } catch (e) {}
+                            }
+
+                            const err = new Error('Request diarahkan ulang oleh server. Silakan muat ulang halaman lalu coba lagi.');
+                            err.status = response.status;
+                            err.url = targetUrl;
+                            throw err;
                         }
-                        return response.json();
-                    })
+
+                        let data = null;
+                        if (isJson) {
+                            data = await response.json();
+                        } else {
+                            const text = await response.text();
+                            const trimmed = (text || '').trim();
+                            if (trimmed.startsWith('<')) {
+                                const err = new Error('Server mengembalikan HTML (bukan JSON). Kemungkinan sesi habis / redirect / error server.');
+                                err.status = response.status;
+                                err.url = response.url;
+                                throw err;
+                            }
+                            try {
+                                data = JSON.parse(trimmed);
+                            } catch (e) {
+                                const err = new Error('Response server bukan JSON yang valid.');
+                                err.status = response.status;
+                                err.url = response.url;
+                                throw err;
+                            }
+                        }
+
+                        if (!response.ok) {
+                            throw data || { error: 'Terjadi kesalahan pada server.' };
+                        }
+
+                        return data;
+                    });
+
+                    postJson(form.action)
                     .then(data => {
+                        if (!data) return;
                         if (data.redirect) {
                             // If controller says redirect (e.g. session completed), do it
                             window.location.href = data.redirect;
+                        } else if (data.processing && data.poll_url) {
+                            pollForNewMessages(data.poll_url, data.after_id || 0, btn, originalBtnContent);
                         } else {
                             scheduleHideTyping(0);
                             // Handle messages
@@ -285,6 +439,10 @@
                         // Use specific server error if available and safe to show
                         if (error.error) {
                             msg = error.error;
+                        } else if (error.status === 401) {
+                            msg = 'Sesi Anda telah berakhir. Silakan login ulang.';
+                        } else if (error.status === 419) {
+                            msg = 'Sesi Anda telah berakhir. Silakan muat ulang halaman lalu kirim ulang pesan.';
                         } else if (error.message && error.message !== 'Failed to fetch' && error.message !== 'Server Error') {
                              msg = error.message;
                         }

@@ -214,7 +214,8 @@ class RagService
     public function retrieveContextForSession(
         InterviewSession $session,
         string $query,
-        int $limit = 10
+        int $limit = 10,
+        bool $includePersona = true
     ): Collection {
         $projectId = $session->project_id;
 
@@ -222,7 +223,7 @@ class RagService
         $persona = null;
         $stakeholder = $session->stakeholder;
 
-        if (method_exists($stakeholder, 'personas')) {
+        if ($includePersona && method_exists($stakeholder, 'personas')) {
             $persona = $stakeholder->personas()
                 ->where('project_id', $projectId)
                 ->latest()
@@ -265,7 +266,7 @@ class RagService
         }
 
         // ========== 4. Kalau ada persona, jadikan “virtual knowledge chunk” ==========
-        if ($persona && $persona->content) {
+        if ($includePersona && $persona && $persona->content) {
             // Konten persona bisa berupa array (dari JSON) atau string
             $contentData = $persona->content;
 
@@ -441,6 +442,7 @@ class RagService
         int $attempt,
         int $maxRepairAttempts
     ): ?array {
+        $model = (string) config('gemini.fast_model', config('gemini.model', 'gemini-2.5-flash'));
         $contentJson = json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         $evaluationJson = json_encode([
             'overall_score' => $evaluation['overall_score'] ?? null,
@@ -480,8 +482,12 @@ PROMPT;
             $response = $this->llm->chat([
                 ['role' => 'user', 'content' => $prompt],
             ], [
+                'model' => $model,
                 'temperature' => 0.2,
                 'top_p' => 0.9,
+                'timeout_seconds' => 60,
+                'max_retries' => 2,
+                'base_delay_ms' => 750,
             ]);
         } catch (\Throwable $e) {
             Log::warning('Persona self-repair failed', [
@@ -556,7 +562,7 @@ PROMPT;
                 'task_context' => $ppsEvaluation['task_context'] ?? $this->ppsService->getDefaultTaskContext(),
                 'evaluation_mode' => 'llm_auto',
                 'evaluator_label' => 'LLM PPS Auditor',
-                'llm_model' => $ppsEvaluation['llm_model'] ?? 'gemini-2.5-pro',
+                'llm_model' => $ppsEvaluation['llm_model'] ?? 'gemini-2.5-flash',
                 'responses' => $ppsEvaluation['responses'] ?? [],
                 'construct_scores' => $ppsEvaluation['construct_scores'] ?? [],
                 'overall_score' => $ppsEvaluation['overall_score'] ?? 4.0,
@@ -684,7 +690,7 @@ PROMPT;
                 'task_context' => $ppsEvaluation['task_context'] ?? $this->ppsService->getDefaultTaskContext(),
                 'evaluation_mode' => 'llm_auto',
                 'evaluator_label' => 'LLM PPS Auditor',
-                'llm_model' => $ppsEvaluation['llm_model'] ?? 'gemini-2.5-pro',
+                'llm_model' => $ppsEvaluation['llm_model'] ?? 'gemini-2.5-flash',
                 'responses' => $ppsEvaluation['responses'] ?? [],
                 'construct_scores' => $ppsEvaluation['construct_scores'] ?? [],
                 'overall_score' => $ppsEvaluation['overall_score'] ?? 4.0,

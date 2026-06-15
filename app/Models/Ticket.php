@@ -19,12 +19,14 @@ class Ticket extends Model
         'end_time',
         'expires_at', // Legacy, bisa dihapus nanti atau disamakan dengan end_time
         'goal',
+        'use_proto_persona',
     ];
 
     protected $casts = [
         'start_time' => 'datetime',
         'end_time' => 'datetime',
         'expires_at' => 'datetime',
+        'use_proto_persona' => 'boolean',
     ];
 
     protected static function booted()

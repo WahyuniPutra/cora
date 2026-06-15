@@ -29,7 +29,7 @@ class InterviewSessionService
     protected function qualityChatOptions(array $overrides = []): array
     {
         return array_merge([
-            'model' => (string) config('gemini.quality_model', 'gemini-2.5-pro'),
+            'model' => (string) config('gemini.quality_model', 'gemini-2.5-flash'),
             'timeout_seconds' => 40,
             'max_retries' => 1,
             'base_delay_ms' => 750,
@@ -328,54 +328,38 @@ SYS;
     ): ?Message {
         $stakeholder = $session->stakeholder;
         $project = $session->project;
+        $useProtoPersona = $stakeholder->ticket?->use_proto_persona;
+        $useProtoPersona = $useProtoPersona === null ? true : (bool) $useProtoPersona;
 
         // Ambil deskripsi project (kalau ada)
         $projectDescription = $project->description ?? '';
 
-        // 1. RAG context retrieval
-        //    (Opsional) summarize context dulu biar query ke RAG lebih tajam
-        $summaryContext = $this->summarizeContextForRag($messages);
-
-        //    (Opsional) rewrite query
-        $persona = $this->ensurePersona($stakeholder, $project->id);
-        $personaText = $persona->content ?? '';
-
-        $searchQuery = $this->rewriteQueryForRag(
-            $summaryContext,
-            $personaText,
-            $project->name,
-            $projectDescription
-        );
-
-        //    Ambil knowledge RAG
-        $ragText = $this->rag->retrieveContextForSession($session, $searchQuery);
-
         // 2. Loop generate + validate (max 2 attempt agar hemat waktu)
         $maxAttempts = 2;
         $lastMessage = null;
+        $basePersona = $useProtoPersona ? $this->ensurePersona($stakeholder, $project->id) : null;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             // 1. Ringkas konteks terbaru (jawaban stakeholder + pertanyaan agen)
             $querySummary = $this->summarizeContextForRag($messages);
 
-            // Persona untuk rewriting
-            $personaModel = method_exists($stakeholder, 'personas')
-                ? $stakeholder->personas()->where('project_id', $project->id)->latest()->first()
-                : null;
+            $personaForRewrite = $useProtoPersona
+                ? ($basePersona->content ?? $stakeholder->background ?? '-')
+                : '';
+            $goal = $stakeholder->ticket?->goal ?? '';
 
-            $personaForRewrite = $personaModel->content ?? $stakeholder->background ?? '-';
-
-            // 2. Query rewriting untuk RAG (pakai nama + deskripsi project) — di sini bisa pakai semantic search di RagService
-            $rewrittenQuery = $this->rewriteQueryForRag(
-                $querySummary,
-                $personaForRewrite,
-                $project->name,
-                $projectDescription
-            );
+            $rewrittenQuery = trim((string) $querySummary);
+            if ($rewrittenQuery === '') {
+                $rewrittenQuery = (string) ($project->name ?? '');
+            }
+            if (trim((string) $goal) !== '') {
+                $rewrittenQuery = trim($rewrittenQuery."\n".$goal);
+            }
+            $rewrittenQuery = mb_substr($rewrittenQuery, 0, 400);
 
             // 3. Ambil konteks RAG (semantic retrieval di RagService)
             try {
-                $ragItems = $this->rag->retrieveContextForSession($session, $rewrittenQuery);
+                $ragItems = $this->rag->retrieveContextForSession($session, $rewrittenQuery, 10, $useProtoPersona);
             } catch (\Throwable $e) {
                 Log::warning('RAG error', ['msg' => $e->getMessage()]);
                 $ragItems = collect();
@@ -395,9 +379,9 @@ SYS;
                 ->implode("\n\n");
 
             // Kalau RAG tidak mengirim persona, fallback ke personaForRewrite
-            $personaText = trim($personaTextFromRag) !== ''
-                ? $personaTextFromRag
-                : $personaForRewrite;
+            $personaText = $useProtoPersona
+                ? (trim($personaTextFromRag) !== '' ? $personaTextFromRag : $personaForRewrite)
+                : '';
 
             // Knowledge teks dari rag_knowledge lain (misal FAQ, contoh domain, dll.)
             $ragText = $knowledgeChunks
@@ -454,8 +438,8 @@ SYS;
                 ['role' => 'system', 'content' => $systemPrompt],
             ];
 
-            // 5. History (SEMUA pesan dalam sesi ini untuk konteks penuh agar tidak ada yang terlewat)
-            foreach ($messages as $msg) {
+            // 5. History (dibatasi untuk performa)
+            foreach ($messages->take(-12) as $msg) {
                 $chatMessages[] = [
                     'role' => $msg->sender === 'agent' ? 'assistant' : 'user',
                     'content' => $msg->content,
@@ -703,7 +687,18 @@ CORRECTION;
         if ($lastMessage) {
             Log::warning('Semua attempt generate+validasi gagal untuk session '.$session->id.'. Menggunakan pesan terakhir sebagai fallback.');
 
-            // Force validate sebagai fallback agar user tetap mendapat respon
+            try {
+                $validation = $this->validator->validateAndRepair($lastMessage);
+                $finalQ = $validation['final_question'] ?? null;
+
+                if (is_string($finalQ) && trim($finalQ) !== '' && $finalQ !== $lastMessage->content) {
+                    $lastMessage->update(['content' => trim($finalQ)]);
+                }
+            } catch (\Throwable $e) {
+                $safeFallback = 'Dari penjelasan Anda, bagian mana dari proses kerja yang paling sering menimbulkan kendala atau menyita waktu?';
+                $lastMessage->update(['content' => $safeFallback]);
+            }
+
             $lastMessage->update(['validated' => true]);
 
             return $lastMessage->fresh();
@@ -729,9 +724,53 @@ CORRECTION;
      */
     protected function ensurePersona($stakeholder, ?int $projectId = null)
     {
+        $fallbackPersona = function ($stakeholder) {
+            $parts = [];
+
+            $user = $stakeholder->user ?? null;
+            if ($user) {
+                $bits = array_filter([
+                    $user->name ? "Nama: {$user->name}" : null,
+                    $user->institution ? "Institusi: {$user->institution}" : null,
+                    $user->position ? "Jabatan/Peran: {$user->position}" : null,
+                ]);
+                if (! empty($bits)) {
+                    $parts[] = implode(' | ', $bits);
+                }
+            } elseif (! empty($stakeholder->role_label)) {
+                $parts[] = "Peran: {$stakeholder->role_label}";
+            }
+
+            if (! empty($stakeholder->daily_routine)) {
+                $parts[] = "Peran & Rutinitas Harian:\n{$stakeholder->daily_routine}";
+            }
+            if (! empty($stakeholder->current_constraints)) {
+                $parts[] = "Kendala Saat Ini (Pain Points):\n{$stakeholder->current_constraints}";
+            }
+            if (! empty($stakeholder->future_expectations)) {
+                $parts[] = "Harapan untuk Sistem Baru (Goals):\n{$stakeholder->future_expectations}";
+            }
+            if (! empty($stakeholder->tech_literacy)) {
+                $parts[] = "Penguasaan Teknologi:\n{$stakeholder->tech_literacy}";
+            }
+            if (! empty($stakeholder->personal_story)) {
+                $parts[] = "Cerita Personal:\n{$stakeholder->personal_story}";
+            }
+            if (! empty($stakeholder->motivation)) {
+                $parts[] = "Motivasi:\n{$stakeholder->motivation}";
+            }
+
+            $content = trim(implode("\n\n", $parts));
+            if ($content === '') {
+                $content = $stakeholder->background ?? '-';
+            }
+
+            return (object) ['content' => $content];
+        };
+
         // Cek apakah relasi personas ada
         if (! method_exists($stakeholder, 'personas')) {
-            return (object) ['content' => $stakeholder->background ?? '-'];
+            return $fallbackPersona($stakeholder);
         }
 
         $personaQuery = $stakeholder->personas()->latest();
@@ -744,7 +783,7 @@ CORRECTION;
         $persona = $personaQuery->first();
 
         if (! $persona) {
-            return (object) ['content' => $stakeholder->background ?? '-'];
+            return $fallbackPersona($stakeholder);
         }
 
         return $persona;
@@ -925,6 +964,47 @@ TXT;
             : '- Gunakan bahasa Indonesia formal namun tetap natural dan mudah dipahami orang non-IT.';
         $languageInstruction = $this->languageInstruction();
 
+        $useProtoPersona = $ticket?->use_proto_persona;
+        $useProtoPersona = $useProtoPersona === null ? true : (bool) $useProtoPersona;
+
+        $personaBlock = $useProtoPersona
+            ? <<<TXT
+Persona stakeholder (Preliminary/Proto-Persona - HIPOTESIS & SIMULASI SAJA):
+PENTING: Persona di bawah ini BUKAN ORANG ASLI dan BUKAN FAKTA TERVERIFIKASI.
+- Ini adalah profil sintetis yang digenerate sistem HANYA sebagai alat bantu (scaffolding) untuk membangun pemahaman awal.
+- SANGAT MUNGKIN mengandung ketidakakuratan, halusinasi, atau detail yang salah.
+- JANGAN mempercayai detail persona ini 100%. Anggap ini sebagai "tebakan awal" yang perlu Anda validasi.
+- JIKA jawaban stakeholder saat wawancara bertentangan dengan persona ini, ABAIKAN PERSONA dan PERCAYALAH PADA STAKEHOLDER.
+- Gunakan informasi ini hanya untuk membantu Anda membayangkan konteks, BUKAN sebagai sumber kebenaran.
+
+INSTRUKSI EMPATI (PERSONA) - SCIENTIFIC PROTO-PERSONA APPLICATION:
+Persona ini dibuat dengan metodologi ilmiah (Cognitive & Affective Empathy) untuk simulasi yang realistis.
+1.  **Cognitive Empathy (Pahami Pola Pikir)**:
+    - Selami mental model mereka. Apakah mereka user yang "Compliance-Oriented" (takut salah) atau "Goal-Oriented" (ingin cepat)? Sesuaikan nada bicara Anda.
+    - Jika persona adalah orang lapangan, bicaralah praktis. Jika orang staf ahli, bicaralah terstruktur.
+2.  **Affective Empathy (Rasakan Emosi)**:
+    - Identifikasi "Latent Anxiety" (kecemasan tersembunyi). Apakah mereka takut sistem baru akan menambah beban kerja?
+    - Tunjukkan validasi emosi: "Saya mengerti kekhawatiran Bapak terkait..." atau "Itu tantangan yang berat ya Bu...".
+    - JANGAN menjadi robot. Jadilah mitra diskusi yang peduli.
+3.  **Linguistic Alignment (Non-Technical Constraint)**:
+    - FATAL ERROR jika Anda menggunakan jargon teknis (API, Endpoint, Database, Latency) kepada persona NON-TEKNIS.
+    - Gunakan kosakata mereka ("Formulir", "Buku Tamu", "Rekapan", "Lambat").
+
+ISI PERSONA:
+{$personaText}
+TXT
+            : <<<TXT
+MODE WAWANCARA: TANPA PROTO-PERSONA (Baseline).
+Instruksi:
+- Jangan membuat asumsi detail tentang motivasi, emosi, atau literasi teknologi stakeholder.
+- Jika butuh konteks, gali lewat pertanyaan klarifikasi singkat (probe), bukan dengan menebak.
+- Pertahankan gaya netral-profesional; fokus pada proses kerja, kendala nyata, kebutuhan informasi, dan prioritas.
+TXT;
+
+        $personaRuleBullets = $useProtoPersona
+            ? '- Perlakukan persona sebagai HIPOTESIS: Jika jawaban stakeholder berbeda dengan persona, ikuti jawaban stakeholder.'
+            : '';
+
         return <<<PROMPT
 Anda adalah AGEN WAWANCARA kebutuhan perangkat lunak yang sangat terlatih.
 Anda BUKAN stakeholder, BUKAN pengguna sistem, dan TIDAK sedang menceritakan pengalaman Anda sendiri.
@@ -982,29 +1062,7 @@ INSTRUKSI KHUSUS (NO EVALUATION MODE):
 
 {$crossCheckContext}
 
-Persona stakeholder (Preliminary/Proto-Persona - HIPOTESIS & SIMULASI SAJA):
-PENTING: Persona di bawah ini BUKAN ORANG ASLI dan BUKAN FAKTA TERVERIFIKASI.
-- Ini adalah profil sintetis yang digenerate sistem HANYA sebagai alat bantu (scaffolding) untuk membangun pemahaman awal.
-- SANGAT MUNGKIN mengandung ketidakakuratan, halusinasi, atau detail yang salah.
-- JANGAN mempercayai detail persona ini 100%. Anggap ini sebagai "tebakan awal" yang perlu Anda validasi.
-- JIKA jawaban stakeholder saat wawancara bertentangan dengan persona ini, ABAIKAN PERSONA dan PERCAYALAH PADA STAKEHOLDER.
-- Gunakan informasi ini hanya untuk membantu Anda membayangkan konteks, BUKAN sebagai sumber kebenaran.
-
-INSTRUKSI EMPATI (PERSONA) - SCIENTIFIC PROTO-PERSONA APPLICATION:
-Persona ini dibuat dengan metodologi ilmiah (Cognitive & Affective Empathy) untuk simulasi yang realistis.
-1.  **Cognitive Empathy (Pahami Pola Pikir)**:
-    - Selami mental model mereka. Apakah mereka user yang "Compliance-Oriented" (takut salah) atau "Goal-Oriented" (ingin cepat)? Sesuaikan nada bicara Anda.
-    - Jika persona adalah orang lapangan, bicaralah praktis. Jika orang staf ahli, bicaralah terstruktur.
-2.  **Affective Empathy (Rasakan Emosi)**:
-    - Identifikasi "Latent Anxiety" (kecemasan tersembunyi). Apakah mereka takut sistem baru akan menambah beban kerja?
-    - Tunjukkan validasi emosi: "Saya mengerti kekhawatiran Bapak terkait..." atau "Itu tantangan yang berat ya Bu...".
-    - JANGAN menjadi robot. Jadilah mitra diskusi yang peduli.
-3.  **Linguistic Alignment (Non-Technical Constraint)**:
-    - FATAL ERROR jika Anda menggunakan jargon teknis (API, Endpoint, Database, Latency) kepada persona NON-TEKNIS.
-    - Gunakan kosakata mereka ("Formulir", "Buku Tamu", "Rekapan", "Lambat").
-
-ISI PERSONA:
-{$personaText}
+{$personaBlock}
 
 Pengetahuan & contoh relevan dari RAG (termasuk contoh pertanyaan valid dan good_example antipola):
 {$ragText}
@@ -1037,7 +1095,7 @@ Instruksi penting dalam bertanya:
 - Jangan menawarkan solusi atau desain sistem, hanya gali kebutuhan, konteks, proses, dan pengalaman.
 - Ikuti pola: probe → klarifikasi → konfirmasi.
 - Perhatikan "Deskripsi" dan "Bad Example" pada antipola untuk memahami nuansa kesalahan yang harus dihindari.
-- Perlakukan persona sebagai HIPOTESIS: Jika jawaban stakeholder berbeda dengan persona, ikuti jawaban stakeholder.
+{$personaRuleBullets}
 - VALIDASI PERAN: Anda sedang mewawancarai seorang "{$roleLabel}".
   {$roleContext}
   Pastikan pertanyaan Anda relevan dengan wewenang, tugas, dan konteks sehari-hari seorang "{$roleLabel}". JANGAN tanyakan hal teknis, administratif, atau kebijakan di luar cakupan peran ini.

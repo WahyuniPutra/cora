@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diagram Pipeline RAG CORA</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 40px 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #1a202c;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            margin-bottom: 40px;
+            font-size: 1.1em;
+        }
+        
+        .diagram-section {
+            background: #f7fafc;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .mermaid {
+            text-align: center;
+        }
+        
+        .details-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 40px;
+        }
+        
+        .detail-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .detail-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .detail-card .icon {
+            font-size: 2.5em;
+            margin-bottom: 15px;
+        }
+        
+        .detail-card h3 {
+            font-size: 1.3em;
+            margin-bottom: 10px;
+        }
+        
+        .detail-card p {
+            font-size: 0.95em;
+            line-height: 1.6;
+            opacity: 0.95;
+        }
+        
+        .save-instructions {
+            background: #edf2f7;
+            border-left: 4px solid #4299e1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 40px;
+        }
+        
+        .save-instructions h3 {
+            color: #2b6cb0;
+            margin-bottom: 10px;
+        }
+        
+        .save-instructions ol {
+            margin-left: 20px;
+            color: #4a5568;
+            line-height: 1.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Pipeline RAG CORA</h1>
+        <p class="subtitle">Retrieval-Augmented Generation untuk Wawancara Kebutuhan Perangkat Lunak</p>
+        
+        <div class="diagram-section">
+            <div class="mermaid">
+graph TD
+    Start[🚀 Mulai Sesi Wawancara] --> ContextSumm[📝 Ringkas Konteks Percakapan]
+    ContextSumm --> QueryPrep[🔍 Siapkan Query RAG]
+    
+    QueryPrep --> RetrieveRag[📚 Ambil Konteks RAG]
+    
+    subgraph RAG_Retrieval [Proses Pengambilan RAG]
+        direction TB
+        RetrieveRag --> EmbedQuery[🧬 Generate Embedding Query]
+        EmbedQuery --> VectorSearch[🎯 Pencarian Vektor]
+        
+        VectorSearch --> KnowledgeChunks[📖 Chunk Pengetahuan Relevan]
+        VectorSearch --> PersonaChunks[👤 Konteks Persona]
+        VectorSearch --> GoodExamples[✅ Contoh Pertanyaan Baik]
+        VectorSearch --> AntipolaWarnings[⚠️ Peringatan Antipola]
+        
+        KnowledgeChunks --> MergeContext[🔗 Gabungkan Semua Konteks]
+        PersonaChunks --> MergeContext
+        GoodExamples --> MergeContext
+        AntipolaWarnings --> MergeContext
+    end
+    
+    MergeContext --> BuildPrompt[📋 Bangun System Prompt]
+    
+    BuildPrompt --> AddHistory[💬 Tambah Riwayat Percakapan]
+    
+    AddHistory --> LLMGenerate[🤖 LLM Generate Draf Pertanyaan]
+    
+    LLMGenerate --> ValidateQuestion[✅ Validasi & Perbaiki Pertanyaan]
+    
+    ValidateQuestion --> Pass{Valid?}
+    
+    Pass -->|Ya| StoreValid[💾 Simpan ke RAG Knowledge]
+    StoreValid --> ReturnQuestion[🗣️ Kirim ke Stakeholder]
+    
+    Pass -->|Tidak| Retry{Percobaan Tersisa?}
+    
+    Retry -->|Ya| LLMGenerate
+    Retry -->|Tidak| Fallback[🔄 Gunakan Pertanyaan Fallback]
+    
+    Fallback --> ReturnQuestion
+            </div>
+        </div>
+        
+        <div class="details-section">
+            <div class="detail-card">
+                <div class="icon">📝</div>
+                <h3>1. Ringkas Konteks</h3>
+                <p>Mengambil 6 pesan terakhir untuk membuat ringkasan percakapan yang ringkas sebagai dasar pencarian RAG.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">🔍</div>
+                <h3>2. Siapkan Query</h3>
+                <p>Menggabungkan ringkasan percakapan dengan tujuan proyek untuk membuat query pencarian yang relevan.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">📚</div>
+                <h3>3. Pengambilan RAG</h3>
+                <p>Melakukan pencarian vektor di rag_knowledge, rag_personas, dan antipola menggunakan cosine similarity.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">🧬</div>
+                <h3>4. Embedding</h3>
+                <p>Mengubah teks query menjadi vektor numerik menggunakan LLM untuk perhitungan kesamaan semantik.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">🎯</div>
+                <h3>5. Pencarian Vektor</h3>
+                <p>Mencari chunk pengetahuan yang paling relevan dengan menghitung cosine similarity antara query dan knowledge base.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">📋</div>
+                <h3>6. Bangun Prompt</h3>
+                <p>Menggabungkan konteks RAG dengan persona, deskripsi proyek, dan instruksi tahap AOC.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">🤖</div>
+                <h3>7. Generate Pertanyaan</h3>
+                <p>LLM (Gemini) menghasilkan draf pertanyaan berdasarkan prompt yang telah disusun.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">✅</div>
+                <h3>8. Validasi</h3>
+                <p>Memvalidasi pertanyaan terhadap antipola dan melakukan self-repair jika diperlukan (max 2 percobaan).</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">💾</div>
+                <h3>9. Self-Learning</h3>
+                <p>Pertanyaan yang lolos validasi disimpan kembali ke rag_knowledge untuk meningkatkan kinerja di masa depan.</p>
+            </div>
+            
+            <div class="detail-card">
+                <div class="icon">🗣️</div>
+                <h3>10. Kirim ke Stakeholder</h3>
+                <p>Pertanyaan final dikirim ke stakeholder untuk melanjutkan sesi wawancara.</p>
+            </div>
+        </div>
+        
+        <div class="save-instructions">
+            <h3>💾 Cara Menyimpan sebagai PNG:</h3>
+            <ol>
+                <li>Tekan <strong>Ctrl + Shift + I</strong> (Windows) atau <strong>Cmd + Option + I</strong> (Mac) untuk membuka DevTools</li>
+                <li>Tekan <strong>Ctrl + Shift + P</strong> (Windows) atau <strong>Cmd + Shift + P</strong> (Mac) untuk membuka Command Palette</li>
+                <li>Ketik <strong>"Capture full size screenshot"</strong> dan pilih opsi tersebut</li>
+                <li>Gambar akan otomatis diunduh sebagai PNG</li>
+                <li>Atau, gunakan fitur screenshot sistem operasi Anda (misal: Snipping Tool di Windows)</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'default',
+            themeVariables: {
+                primaryColor: '#e0e7ff',
+                primaryTextColor: '#1e40af',
+                primaryBorderColor: '#4f46e5',
+                lineColor: '#4f46e5',
+                secondaryColor: '#dbeafe',
+                tertiaryColor: '#f0f9ff'
+            }
+        });
+    </script>
+</body>
+</html>

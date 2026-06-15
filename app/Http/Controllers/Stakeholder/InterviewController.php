@@ -9,6 +9,7 @@ use App\Services\GeminiClient;
 use App\Services\InterviewSessionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class InterviewController extends Controller
 {
@@ -38,7 +39,17 @@ class InterviewController extends Controller
             ->get();
 
         if ($messages->isEmpty()) {
-            $greeting = $this->interviewService->generateOpeningQuestion($session);
+            $hour = now()->setTimezone('Asia/Jakarta')->hour;
+            $greetingTime = match (true) {
+                $hour >= 4 && $hour < 11 => 'Selamat Pagi',
+                $hour >= 11 && $hour < 15 => 'Selamat Siang',
+                $hour >= 15 && $hour < 18 => 'Selamat Sore',
+                default => 'Selamat Malam',
+            };
+
+            $name = $session->stakeholder->user->name ?? 'Bapak/Ibu';
+            $projectName = $session->project->name ?? 'project ini';
+            $greeting = "{$greetingTime} Bapak/Ibu {$name}! Untuk memulai, bisa ceritakan bagaimana proses kerja Anda saat ini yang paling terkait dengan \"{$projectName}\"?";
 
             $session->messages()->create([
                 'sender' => 'agent',
@@ -53,6 +64,9 @@ class InterviewController extends Controller
 
         // Info tiket & status
         $ticket = $session->stakeholder->ticket;
+        if (! $ticket) {
+            abort(404);
+        }
 
         // Cek validasi waktu
         $now = now();
@@ -98,6 +112,9 @@ class InterviewController extends Controller
         }
 
         $ticket = $session->stakeholder->ticket;
+        if (! $ticket) {
+            abort(404);
+        }
 
         // Cek validasi waktu
         $now = now();
@@ -313,76 +330,101 @@ class InterviewController extends Controller
         ]);
         $lastId = $msg->id;
 
-        // Cek dulu apakah tujuan sudah tercapai SEBELUM generate pertanyaan baru
-        if ($this->interviewService->shouldEndBasedOnGoal($session)) {
-            try {
-                $this->interviewService->generateAndStoreSummary($session);
-            } catch (\Throwable $e) {
-                if ($request->wantsJson()) {
-                    // Fallback to redirect to show error
-                    return response()->json(['redirect' => route('interview.show', $session->id)]);
+        if ($request->wantsJson()) {
+            $sessionId = $session->id;
+
+            dispatch(function () use ($sessionId) {
+                $session = InterviewSession::with(['stakeholder.user', 'stakeholder.ticket', 'project'])->find($sessionId);
+                if (! $session || $session->status !== 'ongoing') {
+                    return;
                 }
 
-                return redirect()
-                    ->route('interview.show', $session->id)
-                    ->withErrors(['end' => __('Gagal membuat ringkasan otomatis: :message', ['message' => $e->getMessage()])]);
-            }
+                try {
+                    set_time_limit(120);
 
-            if ($request->wantsJson()) {
-                $newMessages = $session->messages()->where('id', '>', $lastId)->get();
+                    $service = app(InterviewSessionService::class);
 
-                return response()->json([
-                    'messages' => $newMessages,
-                    'notification' => [
-                        'type' => 'success',
-                        'message' => __('Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.'),
-                    ],
-                ]);
-            }
+                    if ($service->shouldEndBasedOnGoal($session)) {
+                        $service->generateAndStoreSummary($session);
 
-            return redirect()
-                ->route('interview.show', $session->id)
-                ->with('success', __('Sistem menilai tujuan wawancara sudah tercapai. Ringkasan telah dikirim untuk konfirmasi.'));
-        }
+                        return;
+                    }
 
-        // Jika belum tercapai, baru generate pertanyaan lanjutan
-        // Perpanjang timeout PHP untuk proses LLM yang lama
-        set_time_limit(120);
+                    $result = $service->handleTurn($session);
+                    if (! $result) {
+                        $session->messages()->create([
+                            'sender' => 'agent',
+                            'content' => __('Baik. Untuk memperjelas, bagian mana dari proses kerja Anda yang paling sering menyita waktu atau paling sering menimbulkan kendala?'),
+                            'is_question' => true,
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    Log::error('Async interview generation failed', [
+                        'session_id' => $sessionId,
+                        'error' => $e->getMessage(),
+                    ]);
 
-        $errorMessage = __('Maaf, agen sedang sibuk atau mengalami gangguan koneksi. Silakan coba kirim pesan Anda lagi.');
-
-        try {
-            $response = $this->interviewService->handleTurn($session);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('InterviewService handleTurn failed: '.$e->getMessage());
-            // Ambil pesan error asli untuk debugging (tampilkan ke user jika perlu)
-            $errorMessage = __('Terjadi kesalahan sistem: :message', ['message' => $e->getMessage()]);
-            $response = null;
-        }
-
-        if (! $response) {
-            if ($request->wantsJson()) {
-                return response()->json([
-                    'error' => $errorMessage,
-                ], 500);
-            }
-
-            return redirect()
-                ->route('interview.show', $session->id)
-                ->withErrors(['content' => $errorMessage]);
-        }
-
-        $session->refresh();
-
-        if ($request->wantsJson()) {
-            $newMessages = $session->messages()->where('id', '>', $lastId)->get();
+                    try {
+                        $session->messages()->create([
+                            'sender' => 'agent',
+                            'content' => __('Baik, saya tangkap. Untuk melanjutkan, bisa ceritakan contoh kasus terbaru yang Anda alami terkait proses tersebut (kapan terjadi dan apa dampaknya)?'),
+                            'is_question' => true,
+                        ]);
+                    } catch (\Throwable $e2) {
+                    }
+                }
+            })->afterResponse();
 
             return response()->json([
-                'messages' => $newMessages,
-            ]);
+                'processing' => true,
+                'poll_url' => route('interview.poll', $session->id, false),
+                'after_id' => $lastId,
+            ], 202);
         }
 
         return redirect()->route('interview.show', $session->id);
+    }
+
+    public function poll(Request $request, InterviewSession $session)
+    {
+        if (! $request->expectsJson()) {
+            abort(404);
+        }
+
+        $userId = Auth::id();
+        if (! $userId) {
+            abort(403);
+        }
+        $user = User::findOrFail($userId);
+
+        if ($session->stakeholder->user_id !== $user->id) {
+            abort(403);
+        }
+
+        if (! $session->stakeholder->ticket) {
+            abort(404);
+        }
+
+        $afterId = (int) $request->query('after_id', 0);
+
+        $newMessages = $session->messages()
+            ->where('id', '>', $afterId)
+            ->where(function ($q) {
+                $q->where('sender', 'stakeholder')
+                    ->orWhere(function ($q2) {
+                        $q2->where('sender', 'agent')
+                            ->where(function ($q3) {
+                                $q3->where('is_question', false)
+                                    ->orWhere('validated', true);
+                            });
+                    });
+            })
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'messages' => $newMessages,
+        ]);
     }
 
     /**
@@ -460,6 +502,9 @@ class InterviewController extends Controller
             'stakeholder_id',
             $stakeholders->pluck('id')
         )
+            ->whereHas('stakeholder', function ($q) {
+                $q->whereNotNull('ticket_id');
+            })
             ->with(['project', 'messages', 'stakeholder.ticket']) // Load ticket untuk cek expired
             ->latest()
             ->get();
@@ -467,7 +512,7 @@ class InterviewController extends Controller
         // Lazy update status expired di list
         foreach ($sessions as $s) {
             $t = $s->stakeholder->ticket;
-            $endTime = $t->end_time ?? $t->expires_at;
+            $endTime = $t ? ($t->end_time ?? $t->expires_at) : null;
 
             if ($t && $endTime && now()->gt($endTime) && $s->status !== 'completed') {
                 $s->update([

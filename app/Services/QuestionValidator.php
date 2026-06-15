@@ -42,6 +42,18 @@ class QuestionValidator
         return trim(preg_replace('/\s+/u', ' ', $text));
     }
 
+    protected function isMultiQuestion(string $question): bool
+    {
+        if (substr_count($question, '?') > 1) {
+            return true;
+        }
+
+        $pattern = '/\b(di\s+mana|dimana|apakah|mengapa|kenapa|bagaimana|kapan|siapa|berapa|seberapa|dapatkah|bisakah|bolehkah|maukah|apa)\b/iu';
+        $count = preg_match_all($pattern, $question, $matches);
+
+        return $count >= 2;
+    }
+
     /**
      * Validasi dasar (aturan umum, tidak spesifik Bano).
      * Return: array kode pelanggaran pseudo → nanti dipetakan ke Bano.
@@ -51,7 +63,7 @@ class QuestionValidator
         $violations = [];
 
         // lebih dari satu tanda tanya → multi-question
-        if (substr_count($question, '?') > 1) {
+        if ($this->isMultiQuestion($question)) {
             $violations[] = 'MULTI_QUESTION';
         }
 
@@ -393,7 +405,8 @@ USER;
     public function validateWithAntipola(string $question, bool $strict = false): array
     {
         $basic = $this->basicRuleViolations($question);
-        $codes = $this->mapToBanoCodes($basic);
+        $basicCodes = $this->mapToBanoCodes($basic);
+        $codes = $basicCodes;
 
         // Tahap 1: Screening Awal (Candidate Generation) menggunakan LLM bulk check
         // Ini diperlukan untuk efisiensi agar tidak menjalankan NLI+Embedding ke semua 34 antipola.
@@ -437,7 +450,7 @@ SYS;
             if ($strict && ! is_array($data)) {
                 return [
                     'passed' => false,
-                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                    'violations' => array_values(array_unique(array_merge($basicCodes, ['VALIDATION_PIPELINE_FAILED']))),
                 ];
             }
             $candidates = $data['candidates'] ?? [];
@@ -445,21 +458,24 @@ SYS;
             if (is_array($candidates)) {
                 $candidates = array_values(array_filter($candidates, fn ($c) => is_string($c) && trim($c) !== ''));
                 $candidates = array_slice($candidates, 0, 8);
-                $candidates = array_unique(array_merge($codes, $candidates)); // Gabung dengan basic rules
+                $candidates = array_unique(array_merge($basicCodes, $candidates)); // Gabung dengan basic rules
 
                 // Tahap 2: Verifikasi Mendalam (NLI + SBERT) untuk setiap kandidat
-                $verifiedCodes = [];
+                $verifiedCodes = $basicCodes;
                 foreach ($candidates as $code) {
+                    if (in_array($code, $basicCodes, true)) {
+                        continue;
+                    }
                     if ($this->verifyViolationWithNliAndSbert($question, $code)) {
                         $verifiedCodes[] = $code;
                     }
                 }
 
-                $codes = $verifiedCodes;
+                $codes = array_values(array_unique($verifiedCodes));
             } elseif ($strict) {
                 return [
                     'passed' => false,
-                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                    'violations' => array_values(array_unique(array_merge($basicCodes, ['VALIDATION_PIPELINE_FAILED']))),
                 ];
             }
 
@@ -470,7 +486,7 @@ SYS;
             if ($strict) {
                 return [
                     'passed' => false,
-                    'violations' => ['VALIDATION_PIPELINE_FAILED'],
+                    'violations' => array_values(array_unique(array_merge($basicCodes, ['VALIDATION_PIPELINE_FAILED']))),
                 ];
             }
         }
@@ -688,8 +704,14 @@ PROMPT;
         }
 
         if ($result['passed']) {
-            // Lolos langsung → masukkan ke RAG
-            $this->rag->storeQuestionFromMessage($agentMessage, 'self_learned');
+            try {
+                $this->rag->storeQuestionFromMessage($agentMessage, 'self_learned');
+            } catch (\Throwable $e) {
+                Log::warning('Gagal simpan pertanyaan ke RAG (self_learned)', [
+                    'message_id' => $agentMessage->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
 
             $final = [
                 'final_question' => $questionText,
@@ -844,7 +866,14 @@ PROMPT;
 
         // 7. Kalau repair berhasil (atau fallback) → update message & masuk RAG
         $agentMessage->update(['content' => $currentQuestion]);
-        $this->rag->storeQuestionFromMessage($agentMessage, 'self_repaired');
+        try {
+            $this->rag->storeQuestionFromMessage($agentMessage, 'self_repaired');
+        } catch (\Throwable $e) {
+            Log::warning('Gagal simpan pertanyaan ke RAG (self_repaired)', [
+                'message_id' => $agentMessage->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         return $final;
     }

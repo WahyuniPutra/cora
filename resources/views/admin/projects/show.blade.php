@@ -127,6 +127,26 @@
                             </p>
                         </div>
 
+                        <div class="md:col-span-12">
+                            <label class="label">
+                                <span class="label-text text-sm font-medium text-slate-700">
+                                    Mode Wawancara
+                                </span>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 border rounded-lg bg-slate-50">
+                                <input type="hidden" name="use_proto_persona" value="0">
+                                <input type="checkbox" name="use_proto_persona" value="1"
+                                    class="checkbox checkbox-primary mt-0.5" checked>
+                                <div class="flex-1">
+                                    <div class="font-medium text-sm text-slate-800">Gunakan Proto-Persona (Disarankan)</div>
+                                    <div class="text-xs text-slate-500 mt-0.5">
+                                        Jika dimatikan, agen akan bertanya tanpa konteks proto-persona (mode baseline untuk evaluasi).
+                                    </div>
+                                </div>
+                            </label>
+                        </div>
+
                         {{-- Pilih Stakeholder --}}
                         <div class="md:col-span-12">
                             <label class="label">
@@ -447,6 +467,16 @@
                                 </td>
                                 <td class="align-top">
                                     <div class="flex flex-col gap-2">
+                                        <a href="{{ route('admin.projects.tickets.proto_persona.download_pdf', [$project->id, $ticket->id]) }}"
+                                            class="btn btn-sm btn-primary text-white w-full justify-start normal-case font-normal h-8 min-h-0">
+                                            <svg aria-hidden="true" class="w-4 h-4 mr-2" xmlns="http://www.w3.org/2000/svg"
+                                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M12 16v-8m0 8l-3-3m3 3l3-3M4 20h16" />
+                                            </svg>
+                                            Download Proto Persona
+                                        </a>
+
                                         <form action="{{ route('admin.tickets.destroy', $ticket->id) }}" method="POST"
                                             onsubmit="return confirm('Hapus tiket ini?')" class="w-full">
                                             @csrf

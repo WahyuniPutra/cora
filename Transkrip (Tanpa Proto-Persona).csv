@@ -1,0 +1,22 @@
+﻿"Nama Project :","Sistem Mobile untuk Janji Temu dan Konsultasi pada Klinik Kesehatan Komunitas"
+"Nama Stakeholder :","Siti Nur Aisyah"
+"Mitra :","Klinik Kesehatan Komunitas"
+"Role :","Staf Administrasi / Front Office"
+"Kode Ticket :",TKT-J2OMQT5U56
+"Mode Proto-Persona :","OFF (Tanpa Proto-Persona)"
+
+"List Pertanyaan agen :"
+1.,"Selamat Malam Bapak/Ibu Siti Nur Aisyah! Untuk memulai, bisa ceritakan bagaimana proses kerja Anda saat ini yang paling terkait dengan ""Sistem Mobile untuk Janji Temu dan Konsultasi pada Klinik Kesehatan Komunitas""?"
+2.,"Bu Siti, Anda menyebutkan mencatat data pasien. Alat atau metode apa yang Anda gunakan untuk mencatat data pasien?"
+3.,"Bu Siti, apa kendala utama Anda ketika informasi pasien dan jadwal tersebar di berbagai tempat?"
+4.,"Bu Siti, kami memahami bahwa informasi yang tersebar bisa menyebabkan jadwal dobel atau perubahan yang terlewat. Bagaimana tim Anda saat ini menangani situasi ketika jadwal dobel atau perubahan terlewat itu terjadi?"
+5.,"Baik, Bu Siti, saya mengerti bahwa prosesnya sangat membutuhkan ketelitian dan waktu. Dari pengalaman Anda, apa dampak terbesar yang pernah terjadi ketika ada informasi perubahan jadwal yang terlewat atau tidak tersampaikan dengan baik kepada pasien atau dokter?"
+6.,"Bu Siti, apakah tujuan utama Anda adalah menyederhanakan dan mengotomatisasi pengelolaan janji temu serta konsultasi di klinik ini?"
+7.,"Berdasarkan diskusi kita, tujuan utama Anda adalah untuk menyederhanakan dan mengotomatisasi pengelolaan janji temu serta konsultasi di klinik, sehingga pekerjaan administrasi menjadi lebih teratur dan risiko kesalahan dapat berkurang.
+
+Saat ini, Anda menghadapi kendala signifikan karena proses pengelolaan janji temu dan data pasien masih dilakukan secara manual dan tersebar di berbagai media, seperti catatan di WhatsApp, buku harian, dan spreadsheet. Hal ini menyebabkan kesulitan dalam memastikan informasi yang paling terbaru dan akurat, sehingga rawan terjadi jadwal dobel, perubahan yang terlewat, atau catatan yang belum terbarui. Proses pencarian informasi yang memakan waktu juga memperlambat pelayanan administrasi, terutama saat kondisi ramai, dan dapat memicu miskomunikasi. Dampak terbesarnya adalah pasien seringkali harus menunggu lama karena jadwal yang tidak sesuai, yang berujung pada keluhan dan penurunan kepuasan pasien. Selain itu, dokter juga bisa menjadi tidak siap dengan urutan pasien atau perubahan jadwal, sehingga antrean menjadi kurang tertib dan waktu pelayanan menjadi kurang efisien.
+
+Oleh karena itu, Anda mengharapkan sebuah solusi yang dapat menyediakan satu tempat yang jelas sebagai sumber informasi tunggal untuk jadwal dan status pasien. Dengan demikian, tim tidak perlu lagi bolak-balik mengecek berbagai sumber, kesalahan seperti jadwal dobel atau informasi perubahan yang terlewat dapat diminimalisir, pasien mendapatkan kepastian jadwal dan antrean yang lebih tertib, serta dokter dapat fokus pada pelayanan tanpa terganggu oleh urusan koordinasi jadwal.
+
+Mohon dikoreksi jika ada poin yang kurang tepat atau perlu ditambahkan. Apakah rangkuman ini sudah sesuai dengan kebutuhan Anda?"
+8.,"Terima kasih, sesi wawancara telah diakhiri. Ringkasan kebutuhan Anda akan digunakan sebagai dasar perancangan sistem."

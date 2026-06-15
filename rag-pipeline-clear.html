@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipeline RAG CORA - Detail</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Times New Roman', serif;
+            background: #ffffff;
+            padding: 40px;
+        }
+        
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+        
+        .mermaid {
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Pipeline RAG CORA</h1>
+        <div class="mermaid">
+graph TB
+    Start[Mulai Sesi Wawancara] --> Context[Ringkas Konteks Percakapan]
+    Context --> Query[Siapkan Query RAG]
+    Query --> RagSub[Proses Pengambilan RAG]
+    
+    subgraph RagSub[Proses Pengambilan RAG]
+        direction TB
+        A[📚 Ambil Konteks RAG] --> B[🧬 Generate Embedding Query]
+        B --> C[🎯 Pencarian Vektor]
+        C --> D1[📖 Chunk Pengetahuan Relevan]
+        C --> D2[👤 Konteks Persona]
+        C --> D3[✅ Contoh Pertanyaan Baik]
+        C --> D4[⚠️ Peringatan Antipola]
+        D1 --> E[🔗 Gabungkan Semua Konteks]
+        D2 --> E
+        D3 --> E
+        D4 --> E
+    end
+    
+    E --> BuildPrompt[📋 Bangun System Prompt]
+    BuildPrompt --> AddHistory[💬 Tambah Riwayat Percakapan]
+    AddHistory --> LLM[🤖 LLM Generate Pertanyaan]
+    LLM --> Validate[✅ Validasi Pertanyaan]
+    Validate --> Store[💾 Simpan ke Knowledge Base]
+    Store --> End[🗣️ Kirim ke Stakeholder]
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'default',
+            themeVariables: {
+                primaryColor: '#fff3cd',
+                primaryTextColor: '#856404',
+                primaryBorderColor: '#856404',
+                lineColor: '#333',
+                secondaryColor: '#fff3cd',
+                tertiaryColor: '#fff3cd'
+            }
+        });
+    </script>
+</body>
+</html>

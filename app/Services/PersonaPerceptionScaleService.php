@@ -227,13 +227,18 @@ class PersonaPerceptionScaleService
         $taskContext ??= $this->getDefaultTaskContext();
         $hasVisual = $this->personaHasVisualRepresentation($personaContent);
         $prompt = $this->buildEvaluationPrompt($personaContent, $originalInput, $taskContext, $hasVisual);
+        $model = (string) config('gemini.fast_model', config('gemini.model', 'gemini-2.5-flash'));
 
         try {
             $response = $this->llm->chat([
                 ['role' => 'user', 'content' => $prompt],
             ], [
+                'model' => $model,
                 'temperature' => 0.1,
                 'top_p' => 0.8,
+                'timeout_seconds' => 60,
+                'max_retries' => 2,
+                'base_delay_ms' => 750,
             ]);
 
             $parsed = $this->parseEvaluationResponse($response);
@@ -247,7 +252,7 @@ class PersonaPerceptionScaleService
                 'overall_score' => $scores['overall_score'] ?? 4.0,
                 'rating_1_to_10' => $this->convertOverallScoreToTenPoint($scores['overall_score'] ?? 4.0),
                 'reasoning' => $parsed['reasoning'] ?? 'Evaluasi PPS otomatis berhasil dihitung oleh LLM.',
-                'llm_model' => $this->normalizeChatModelName((string) config('gemini.model', 'gemini-2.5-pro')),
+                'llm_model' => $this->normalizeChatModelName($model),
                 'adaptation_note' => ! $hasVisual ? $this->getAdaptationNote() : null,
                 'has_visual' => $hasVisual,
                 'raw_result' => $parsed,
@@ -267,7 +272,7 @@ class PersonaPerceptionScaleService
                 'overall_score' => $scores['overall_score'] ?? 4.0,
                 'rating_1_to_10' => $this->convertOverallScoreToTenPoint($scores['overall_score'] ?? 4.0),
                 'reasoning' => 'LLM gagal memberikan audit PPS, sehingga sistem memakai skor netral sebagai fallback.',
-                'llm_model' => $this->normalizeChatModelName((string) config('gemini.model', 'gemini-2.5-pro')),
+                'llm_model' => $this->normalizeChatModelName($model),
                 'adaptation_note' => ! $hasVisual ? $this->getAdaptationNote() : null,
                 'has_visual' => $hasVisual,
                 'raw_result' => [
@@ -281,7 +286,7 @@ class PersonaPerceptionScaleService
     {
         $model = trim($model);
         if ($model === '' || $model === 'gemini-flash-latest' || $model === 'gemini-2.0-flash' || $model === 'gemini-1.5-flash') {
-            return 'gemini-2.5-pro';
+            return 'gemini-2.5-flash';
         }
 
         return $model;
