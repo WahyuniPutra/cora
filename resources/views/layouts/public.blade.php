@@ -165,6 +165,37 @@
                             <a href="{{ route('contact') }}" class="font-medium text-base-content">{{ __('Kontak') }}</a>
                         </li>
 
+                        <li>
+                            <details>
+                                <summary class="font-semibold text-primary bg-primary/10 hover:bg-primary/20 border border-primary/20 rounded-lg px-3 py-1.5 flex items-center gap-1.5 transition-all cursor-pointer">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                    </svg>
+                                    <span>{{ __('Panduan') }}</span>
+                                </summary>
+                                <ul class="p-2 bg-base-100 min-w-[220px] z-[100] border border-base-300 shadow-xl rounded-box">
+                                    <li>
+                                        <a href="{{ route('guide.stakeholder') }}" class="{{ request()->routeIs('guide.stakeholder') ? 'active' : '' }}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                                            {{ __('Panduan Stakeholder') }}
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('guide.elicitor') }}" class="{{ request()->routeIs('guide.elicitor') ? 'active' : '' }}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                            {{ __('Panduan Elicitor') }}
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a href="{{ route('guide.faq') }}" class="{{ request()->routeIs('guide.faq') ? 'active' : '' }}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            {{ __('FAQ') }}
+                                        </a>
+                                    </li>
+                                </ul>
+                            </details>
+                        </li>
+
                             {{-- MENU KHUSUS STAKEHOLDER --}}
                             @if(auth()->check() && auth()->user()->role === 'stakeholder')
                             <li>
@@ -268,9 +299,27 @@
                                                 {{ __('Analisis & Laporan') }}
                                             </a>
                                         </li>
+                                        <li>
+                                            <a href="{{ route('admin.withdrawals.index') }}" class="{{ request()->routeIs('admin.withdrawals.*') ? 'active' : '' }}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                {{ __('Penarikan Data') }}
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a href="{{ route('admin.monitoring.llm_usage') }}" class="{{ request()->routeIs('admin.monitoring.llm_usage*') ? 'active' : '' }}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                                                {{ __('Monitoring API LLM') }}
+                                            </a>
+                                        </li>
                                         
                                         <li class="menu-title px-4 py-2 text-xs uppercase text-base-content/50 font-semibold tracking-wider mt-2">
-                                            {{ __('Bantuan') }}
+                                            {{ __('Pengaturan & Bantuan') }}
+                                        </li>
+                                        <li>
+                                            <a href="{{ route('admin.manual-books.index') }}" class="{{ request()->routeIs('admin.manual-books.*') ? 'active' : '' }}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                                                {{ __('Manual Book CORA') }}
+                                            </a>
                                         </li>
                                         <li>
                                             <a href="{{ route('admin.support.index') }}" class="{{ request()->routeIs('admin.support.*') ? 'active' : '' }}">
@@ -288,17 +337,29 @@
                 </div>
 
                 {{-- Desktop auth area --}}
-                <div class="hidden sm:flex items-center gap-3">
+                <div class="hidden sm:flex items-center gap-2.5 shrink-0">
                     <div class="dropdown dropdown-end">
-                        <label tabindex="0" class="btn btn-sm btn-ghost normal-case border border-base-300">
-                            {{ strtoupper(app()->getLocale()) }}
+                        <label tabindex="0" class="btn btn-sm btn-ghost normal-case border border-base-300 gap-1.5 flex items-center">
+                            @if(app()->getLocale() === 'id')
+                                <svg class="w-4 h-3 rounded-[2px] shadow-xs border border-slate-200 inline-block shrink-0" viewBox="0 0 640 480"><g fill-rule="evenodd"><path fill="#e70011" d="M0 0h640v240H0z"/><path fill="#ffffff" d="M0 240h640v240H0z"/></g></svg>
+                                <span>ID</span>
+                            @else
+                                <svg class="w-4 h-3 rounded-[2px] shadow-xs border border-slate-200 inline-block shrink-0" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#FFF" d="m75 0 245 184v112L75 480H0V330l197-150L0 30V0h75zm490 0L320 184v112l245 184h75V330L443 180 640 30V0h-75z"/><path stroke="#FFF" stroke-width="80" d="M320 0v480M0 240h640"/><path stroke="#C8102E" stroke-width="48" d="M320 0v480M0 240h640"/><path fill="#C8102E" d="m0 0 240 180h-46L0 35V0zm640 0L400 180h46l194-145V0zm0 480L400 300h46l194 145v35zM0 480l240-180h-46L0 445v35z"/></svg>
+                                <span>EN</span>
+                            @endif
                         </label>
-                        <ul tabindex="0" class="dropdown-content menu p-2 shadow bg-base-100 rounded-box w-24">
+                        <ul tabindex="0" class="dropdown-content menu p-2 shadow-lg bg-base-100 rounded-box w-28 z-[100] border border-base-300">
                             <li>
-                                <a href="{{ route('locale.switch', 'id') }}" class="{{ app()->getLocale() === 'id' ? 'active' : '' }}">ID</a>
+                                <a href="{{ route('locale.switch', 'id') }}" class="flex items-center gap-2 {{ app()->getLocale() === 'id' ? 'active' : '' }}">
+                                    <svg class="w-4 h-3 rounded-[2px] shadow-xs border border-slate-200 shrink-0" viewBox="0 0 640 480"><g fill-rule="evenodd"><path fill="#e70011" d="M0 0h640v240H0z"/><path fill="#ffffff" d="M0 240h640v240H0z"/></g></svg>
+                                    <span>ID</span>
+                                </a>
                             </li>
                             <li>
-                                <a href="{{ route('locale.switch', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'active' : '' }}">EN</a>
+                                <a href="{{ route('locale.switch', 'en') }}" class="flex items-center gap-2 {{ app()->getLocale() === 'en' ? 'active' : '' }}">
+                                    <svg class="w-4 h-3 rounded-[2px] shadow-xs border border-slate-200 shrink-0" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#FFF" d="m75 0 245 184v112L75 480H0V330l197-150L0 30V0h75zm490 0L320 184v112l245 184h75V330L443 180 640 30V0h-75z"/><path stroke="#FFF" stroke-width="80" d="M320 0v480M0 240h640"/><path stroke="#C8102E" stroke-width="48" d="M320 0v480M0 240h640"/><path fill="#C8102E" d="m0 0 240 180h-46L0 35V0zm640 0L400 180h46l194-145V0zm0 480L400 300h46l194 145v35zM0 480l240-180h-46L0 445v35z"/></svg>
+                                    <span>EN</span>
+                                </a>
                             </li>
                         </ul>
                     </div>
@@ -314,18 +375,21 @@
                                     </div>
                                 </div>
                             @endif
-                            <span class="hidden lg:inline">{{ __('Halo,') }} <span class="font-semibold text-primary">{{ Auth::user()->name }}</span></span>
+                            <span class="hidden xl:inline-flex items-center gap-1 whitespace-nowrap">
+                                <span>{{ __('Halo,') }}</span>
+                                <span class="font-semibold text-primary truncate max-w-[120px]" title="{{ Auth::user()->name }}">{{ Auth::user()->name }}</span>
+                            </span>
                         </span>
 
                         <a href="{{ route('profile.show') }}"
-                            class="btn btn-sm btn-ghost normal-case border border-base-300 text-base-content">{{ __('Profil') }}</a>
+                            class="btn btn-sm btn-ghost normal-case border border-base-300 text-base-content whitespace-nowrap shrink-0">{{ __('Profil') }}</a>
 
                         <form method="POST"
                             action="{{ auth()->user()->role === 'admin' ? route('admin.logout') : route('stakeholder.logout') }}"
-                            class="inline"
+                            class="inline shrink-0"
                             onsubmit="return confirm('{{ __('Yakin ingin logout?') }}')">
                             @csrf
-                            <button type="submit" class="btn btn-sm btn-error normal-case text-white">{{ __('Logout') }}</button>
+                            <button type="submit" class="btn btn-sm btn-error normal-case text-white whitespace-nowrap shrink-0">{{ __('Logout') }}</button>
 
                         </form>
                 @endauth
@@ -345,6 +409,18 @@
                             <li><a href="{{ route('home') }}">{{ __('Beranda') }}</a></li>
                             <li><a href="{{ route('about') }}">{{ __('Tentang') }}</a></li>
                             <li><a href="{{ route('contact') }}">{{ __('Kontak') }}</a></li>
+                            <li>
+                                <details>
+                                    <summary class="font-semibold text-primary">
+                                        {{ __('Panduan') }}
+                                    </summary>
+                                    <ul>
+                                        <li><a href="{{ route('guide.stakeholder') }}">{{ __('Panduan Stakeholder') }}</a></li>
+                                        <li><a href="{{ route('guide.elicitor') }}">{{ __('Panduan Elicitor') }}</a></li>
+                                        <li><a href="{{ route('guide.faq') }}">{{ __('FAQ') }}</a></li>
+                                    </ul>
+                                </details>
+                            </li>
 
                             @guest
                                 <li class="mt-2 border-t border-base-200 pt-2"></li>
@@ -378,6 +454,7 @@
                                             <li><a href="{{ route('admin.monitoring.rag_knowledge') }}">RAG Knowledge</a></li>
                                             <li><a href="{{ route('admin.monitoring.rag_personas') }}">RAG Personas</a></li>
                                             <li><a href="{{ route('admin.analysis.index') }}">{{ __('Analisis') }}</a></li>
+                                            <li><a href="{{ route('admin.manual-books.index') }}">{{ __('Manual Book CORA') }}</a></li>
                                             <li>
                                                 <a href="{{ route('admin.support.index') }}">
                                                     Support Chat
@@ -400,8 +477,18 @@
                             @endauth
 
                             <li class="mt-2 border-t border-base-200 pt-2"></li>
-                            <li><a href="{{ route('locale.switch', 'id') }}" class="{{ app()->getLocale() === 'id' ? 'active' : '' }}">Bahasa: ID</a></li>
-                            <li><a href="{{ route('locale.switch', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'active' : '' }}">Language: EN</a></li>
+                            <li>
+                                <a href="{{ route('locale.switch', 'id') }}" class="flex items-center gap-2 {{ app()->getLocale() === 'id' ? 'active' : '' }}">
+                                    <svg class="w-4 h-3 rounded-[2px] shadow-xs border border-slate-200 shrink-0" viewBox="0 0 640 480"><g fill-rule="evenodd"><path fill="#e70011" d="M0 0h640v240H0z"/><path fill="#ffffff" d="M0 240h640v240H0z"/></g></svg>
+                                    <span>Bahasa: ID</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('locale.switch', 'en') }}" class="flex items-center gap-2 {{ app()->getLocale() === 'en' ? 'active' : '' }}">
+                                    <svg class="w-4 h-3 rounded-[2px] shadow-xs border border-slate-200 shrink-0" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#FFF" d="m75 0 245 184v112L75 480H0V330l197-150L0 30V0h75zm490 0L320 184v112l245 184h75V330L443 180 640 30V0h-75z"/><path stroke="#FFF" stroke-width="80" d="M320 0v480M0 240h640"/><path stroke="#C8102E" stroke-width="48" d="M320 0v480M0 240h640"/><path fill="#C8102E" d="m0 0 240 180h-46L0 35V0zm640 0L400 180h46l194-145V0zm0 480L400 300h46l194 145v35zM0 480l240-180h-46L0 445v35z"/></svg>
+                                    <span>Language: EN</span>
+                                </a>
+                            </li>
                         </ul>
                     </div>
                 </div>

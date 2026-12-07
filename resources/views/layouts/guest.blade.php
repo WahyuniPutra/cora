@@ -19,10 +19,16 @@
     <body class="font-sans text-gray-900 antialiased">
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
             <div class="w-full max-w-7xl px-4 flex justify-end">
-                <div class="inline-flex items-center gap-2 text-sm text-gray-600">
-                    <a href="{{ route('locale.switch', 'id') }}" class="{{ app()->getLocale() === 'id' ? 'font-semibold text-gray-900' : '' }}">ID</a>
+                <div class="inline-flex items-center gap-3 text-sm text-gray-600">
+                    <a href="{{ route('locale.switch', 'id') }}" class="inline-flex items-center gap-1.5 {{ app()->getLocale() === 'id' ? 'font-semibold text-gray-900' : '' }}">
+                        <svg class="w-4 h-3 rounded-[2px] border border-gray-200 shrink-0" viewBox="0 0 640 480"><g fill-rule="evenodd"><path fill="#e70011" d="M0 0h640v240H0z"/><path fill="#ffffff" d="M0 240h640v240H0z"/></g></svg>
+                        <span>ID</span>
+                    </a>
                     <span class="text-gray-300">|</span>
-                    <a href="{{ route('locale.switch', 'en') }}" class="{{ app()->getLocale() === 'en' ? 'font-semibold text-gray-900' : '' }}">EN</a>
+                    <a href="{{ route('locale.switch', 'en') }}" class="inline-flex items-center gap-1.5 {{ app()->getLocale() === 'en' ? 'font-semibold text-gray-900' : '' }}">
+                        <svg class="w-4 h-3 rounded-[2px] border border-gray-200 shrink-0" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#FFF" d="m75 0 245 184v112L75 480H0V330l197-150L0 30V0h75zm490 0L320 184v112l245 184h75V330L443 180 640 30V0h-75z"/><path stroke="#FFF" stroke-width="80" d="M320 0v480M0 240h640"/><path stroke="#C8102E" stroke-width="48" d="M320 0v480M0 240h640"/><path fill="#C8102E" d="m0 0 240 180h-46L0 35V0zm640 0L400 180h46l194-145V0zm0 480L400 300h46l194 145v35zM0 480l240-180h-46L0 445v35z"/></svg>
+                        <span>EN</span>
+                    </a>
                 </div>
             </div>
             <div>

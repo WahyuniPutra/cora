@@ -65,7 +65,7 @@ class AuthTicketController extends Controller
         $ticket = Ticket::where('code', $request->code)->first();
 
         if (! $ticket) {
-            return back()->withErrors(['code' => 'Tiket tidak ditemukan.'])->withInput();
+            return back()->withErrors(['code' => __('Tiket tidak ditemukan.')])->withInput();
         }
 
         // 2. Cek Validasi Waktu (Start & End Time)
@@ -74,11 +74,11 @@ class AuthTicketController extends Controller
         $endTime = $ticket->end_time ?? $ticket->expires_at; // Fallback ke expires_at jika end_time null
 
         if ($startTime && $now->lt($startTime)) {
-            return back()->withErrors(['code' => 'Tiket belum bisa digunakan. Wawancara baru dibuka pada '.$startTime->format('d M Y H:i').'.'])->withInput();
+            return back()->withErrors(['code' => __('Tiket belum bisa digunakan. Wawancara baru dibuka pada :time.', ['time' => $startTime->format('d M Y H:i')])])->withInput();
         }
 
         if ($endTime && $now->gt($endTime)) {
-            return back()->withErrors(['code' => 'Tiket sudah kadaluarsa (berakhir pada '.$endTime->format('d M Y H:i').').'])->withInput();
+            return back()->withErrors(['code' => __('Tiket sudah kadaluarsa (berakhir pada :time).', ['time' => $endTime->format('d M Y H:i')])])->withInput();
         }
 
         $user = Auth::user();
@@ -86,7 +86,7 @@ class AuthTicketController extends Controller
         // 2b. Cek otorisasi tiket (jika tiket dibatasi untuk user tertentu)
         if ($ticket->users()->exists()) {
             if (! $ticket->users()->where('user_id', $user->id)->exists()) {
-                return back()->withErrors(['code' => 'Tiket ini bersifat privat dan Anda tidak terdaftar sebagai penerima tiket ini.'])->withInput();
+                return back()->withErrors(['code' => __('Tiket ini bersifat privat dan Anda tidak terdaftar sebagai penerima tiket ini.')])->withInput();
             }
         }
 
@@ -104,7 +104,7 @@ class AuthTicketController extends Controller
 
             if ($currentUses >= $ticket->max_uses) {
                 return back()->withErrors([
-                    'code' => 'Tiket ini sudah mencapai batas penggunaan (max '.$ticket->max_uses.' pengguna).',
+                    'code' => __('Tiket ini sudah mencapai batas penggunaan (maksimal :max pengguna).', ['max' => $ticket->max_uses]),
                 ])->withInput();
             }
 
@@ -164,16 +164,23 @@ class AuthTicketController extends Controller
             ->first();
 
         if (! $session) {
-            // Kalau belum ada session ongoing, buat baru
+            // Kalau belum ada session ongoing, buat baru dalam status pending_consent (Consent Gateway)
             $session = InterviewSession::create([
                 'stakeholder_id' => $stakeholder->id,
                 'project_id' => $ticket->project_id,
                 'status' => 'ongoing',
+                'session_state' => InterviewSession::SESSION_PENDING_CONSENT,
+                'transcript_state' => InterviewSession::TRANSCRIPT_DRAFT,
+                'data_usage_state' => InterviewSession::DATA_HELD,
                 'started_at' => now(),
             ]);
         }
 
-        // 6. Arahkan ke halaman interview
+        // 6. Arahkan ke AI-Consent Gateway terlebih dahulu jika persetujuan belum diberikan
+        if ($session->requiresConsentGateway()) {
+            return redirect()->route('interview.consent.show', $session->id);
+        }
+
         return redirect()->route('interview.show', $session->id);
     }
 }

@@ -16,7 +16,7 @@ class ProjectController extends Controller
 {
     public function index()
     {
-        $projects = Project::with('creator')->latest()->get();
+        $projects = Project::with(['creator', 'consent'])->latest()->get();
         return view('admin.projects.index', compact('projects'));
     }
 
@@ -40,13 +40,13 @@ class ProjectController extends Controller
 
         return redirect()
             ->route('admin.projects.show', $project->id)
-            ->with('success', 'Project berhasil dibuat.');
+            ->with('success', __('Project berhasil dibuat.'));
     }
 
     public function show(Project $project)
     {
-        // Load tickets beserta data penggunaan untuk progress bar
-        $project->load(['tickets.stakeholders.sessions']);
+        // Load tickets beserta data penggunaan untuk progress bar, konfigurasi AI-Consent, & audit RMAR
+        $project->load(['tickets.stakeholders.sessions', 'consent.approver', 'rmarEvaluations']);
 
         $stakeholders = User::where('role', 'stakeholder')
             ->orderBy('name')
@@ -70,7 +70,7 @@ class ProjectController extends Controller
 
         return redirect()
             ->route('admin.projects.index')
-            ->with('success', 'Project berhasil dihapus. Data RagKnowledge telah diamankan (unlink).');
+            ->with('success', __('Project berhasil dihapus. Data RagKnowledge telah diamankan (unlink).'));
     }
 
     public function downloadProtoPersonaPdf(Project $project, Ticket $ticket)
@@ -88,7 +88,7 @@ class ProjectController extends Controller
         ]);
 
         if ($ticket->stakeholders->isEmpty()) {
-            return back()->with('error', 'Belum ada stakeholder pada tiket ini.');
+            return back()->with('error', __('Belum ada stakeholder pada tiket ini.'));
         }
 
         $stakeholderExports = $ticket->stakeholders

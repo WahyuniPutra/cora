@@ -34,6 +34,28 @@ class TicketController extends Controller
      */
     public function store(Request $request, Project $project)
     {
+        // Gatekeeper Tahap 1: Blokir publikasi tiket jika AI-Consent belum lengkap & disetujui peneliti
+        if (! $project->isConsentReadyForRelease()) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'consent' => __('Publikasi tiket diblokir: Konfigurasi AI-Consent untuk proyek ini belum lengkap atau belum berstatus Disetujui Peneliti. Silakan lengkapi dan setujui pada halaman Konfigurasi AI-Consent terlebih dahulu.'),
+                ]);
+        }
+
+        // Gatekeeper Tahap 2 (RMAR): Blokir publikasi tiket jika ada checkpoint RMAR bernilai 0 atau 1
+        if (! $project->isRmarReadyForRelease(false)) {
+            $blockingIds = $project->rmarBlockingCheckpoints();
+
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'rmar' => __('Publikasi tiket diblokir oleh Gatekeeper RMAR: masih ada checkpoint berstatus rating 0/1 atau N/A tanpa alasan (:ids). Selesaikan perbaikan dan uji ulang pada halaman Audit RMAR terlebih dahulu.', [
+                        'ids' => implode(', ', $blockingIds),
+                    ]),
+                ]);
+        }
+
         $data = $request->validate([
             'label' => 'required|string|max:255',
             'max_uses' => 'nullable|integer|min:1',
@@ -44,7 +66,7 @@ class TicketController extends Controller
             'users' => 'required|array|min:1',
             'users.*' => 'exists:users,id',
         ], [
-            'end_time.after' => 'Waktu selesai harus setelah waktu mulai (pastikan ada rentang waktu).',
+            'end_time.after' => __('Waktu selesai harus setelah waktu mulai (pastikan ada rentang waktu).'),
         ]);
 
         // Max uses disesuaikan dengan jumlah stakeholder yang dipilih
@@ -94,7 +116,7 @@ class TicketController extends Controller
 
         return back()->with(
             'success',
-            'Tiket berhasil dibuat dengan kode: ' . $ticket->code
+            __('Tiket berhasil dibuat dengan kode: :code', ['code' => $ticket->code])
         );
     }
 
@@ -113,7 +135,7 @@ class TicketController extends Controller
 
         if (empty($userIds)) {
             return back()->withErrors([
-                'users' => 'Belum ada penerima yang terkait dengan tiket ini.',
+                'users' => __('Belum ada penerima yang terkait dengan tiket ini.'),
             ]);
         }
 
@@ -124,7 +146,7 @@ class TicketController extends Controller
                 ->queue(new InterviewTicketMail($ticket, $user));
         }
 
-        return back()->with('success', 'Email berhasil dikirim ulang.');
+        return back()->with('success', __('Email berhasil dikirim ulang.'));
     }
 
 
@@ -135,6 +157,6 @@ class TicketController extends Controller
     {
         $ticket->delete();
 
-        return back()->with('success', 'Tiket berhasil dihapus.');
+        return back()->with('success', __('Tiket berhasil dihapus.'));
     }
 }

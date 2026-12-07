@@ -8,28 +8,30 @@ use Illuminate\Http\Client\RequestException;
 
 class GeminiCheck extends Command
 {
-    protected $signature = 'gemini:check {--model= : Override model name (default: GEMINI_MODEL / config)}';
+    protected $signature = 'gemini:check {--model= : Override model name}';
 
-    protected $description = 'Check whether the configured Gemini API key can call the configured model.';
+    protected $description = 'Check whether the configured LLM provider (OpenAI / Gemini) API key is responding.';
 
-    public function handle(GeminiClient $gemini): int
+    public function handle(GeminiClient $llm): int
     {
-        $model = (string) ($this->option('model') ?: config('gemini.fast_model'));
+        $provider = $llm->activeProvider();
+        $model = $llm->activeModel($this->option('model') ?: null);
 
         if ($model === '') {
-            $this->error('Model is empty. Set GEMINI_MODEL in .env or pass --model=...');
+            $this->error('Model is empty. Check OPENAI_MODEL or GEMINI_MODEL in .env.');
 
             return self::FAILURE;
         }
 
+        $this->info("Provider: {$provider}");
         $this->info("Model: {$model}");
 
         try {
-            $text = $gemini->chat(
+            $text = $llm->chat(
                 [
                     [
                         'role' => 'user',
-                        'content' => 'Balas dengan satu kata: OK',
+                        'content' => 'Reply with one word: OK',
                     ],
                 ],
                 [

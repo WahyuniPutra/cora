@@ -545,7 +545,18 @@ SYS;
                 })->implode("\n\n");
             }
 
-            $systemPrompt = <<<'PROMPT'
+            $isEnglish = app()->getLocale() === 'en';
+
+            $systemPrompt = $isEnglish
+                ? <<<'PROMPT'
+You are a software requirements interview question repair agent.
+Your task: rewrite the question so it becomes ONE clear, specific, neutral, non-leading question that does not violate any anti-pattern.
+STRICT LANGUAGE RULE: Write the final repaired question ONLY in natural, clear, polite English (never Indonesian).
+Do not mention internal technical issues such as errors, timeouts, network, server, AI models, or LLMs.
+Do not apologize.
+Output: write ONLY the final question without any prefix or JSON.
+PROMPT
+                : <<<'PROMPT'
 Anda adalah agen perbaikan pertanyaan wawancara kebutuhan perangkat lunak.
 Tugas Anda: perbaiki pertanyaan agar menjadi SATU pertanyaan yang jelas, spesifik, tidak menuntun jawaban, dan tidak melanggar antipola.
 Gunakan bahasa Indonesia formal yang natural.
@@ -555,13 +566,13 @@ Output: tulis HANYA pertanyaan final tanpa awalan atau JSON.
 PROMPT;
 
             if ($antipolaText !== '') {
-                $systemPrompt .= "\n\nDaftar antipola yang sedang dilanggar dan contoh:\n".$antipolaText;
+                $systemPrompt .= ($isEnglish ? "\n\nViolated anti-patterns and examples:\n" : "\n\nDaftar antipola yang sedang dilanggar dan contoh:\n").$antipolaText;
             }
 
             try {
                 $repairText = $this->llm->chat([
                     ['role' => 'system', 'content' => $systemPrompt],
-                    ['role' => 'user', 'content' => 'Pertanyaan awal: '.$currentQuestion],
+                    ['role' => 'user', 'content' => ($isEnglish ? 'Original question: ' : 'Pertanyaan awal: ').$currentQuestion],
                 ], $this->fastChatOptions([
                     'temperature' => 0.2,
                     'timeout_seconds' => 20,
@@ -577,7 +588,7 @@ PROMPT;
 
             $repairText = is_string($repairText) ? trim($repairText) : $currentQuestion;
             $repairText = $this->sanitizeQuestion($repairText);
-            $repairText = preg_replace('/^(Pertanyaan\s*(yang)?\s*diperbaiki|Hasil|Jawaban|Revisi)\s*:\s*/i', '', $repairText);
+            $repairText = preg_replace('/^(Pertanyaan\s*(yang)?\s*diperbaiki|Revised\s*question|Repaired\s*question|Question|Hasil|Result|Jawaban|Answer|Revisi)\s*:\s*/i', '', $repairText);
             $repairText = preg_replace('/^"\s*(.*)\s*"$/', '$1', $repairText);
 
             $repairResult = $this->validateWithAntipolaStrict($repairText);
@@ -628,6 +639,119 @@ PROMPT;
                 'message_id' => $message->id ?? null,
             ]);
         }
+    }
+
+    /**
+     * Ekstrak data AI-Consent aktif (prioritas consent_snapshot sesi, fallback ke publishedViewData proyek).
+     */
+    protected function resolveSessionConsentData($session): array
+    {
+        if (! $session) {
+            return [];
+        }
+
+        if (is_array($session->consent_snapshot) && ! empty($session->consent_snapshot)) {
+            return $session->consent_snapshot;
+        }
+
+        if (! $session->relationLoaded('project')) {
+            $session->load('project.consent');
+        } elseif ($session->project && ! $session->project->relationLoaded('consent')) {
+            $session->project->load('consent');
+        }
+
+        $consent = $session->project?->consent;
+        if ($consent) {
+            $published = $consent->publishedViewData();
+            if (is_array($published) && ! empty($published)) {
+                return $published;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Deteksi pelanggaran guardrail AI-Consent pada pertanyaan agen:
+     * 1) CONSENT_TEXT_ONLY_VIOLATION: Meminta rekaman audio/video/foto/kamera/voice note.
+     * 2) CONSENT_EXCLUDED_TOPIC: Menanyakan atau meminta data dari daftar "Topik yang Dilarang / Dikecualikan".
+     *
+     * @return array<int, string>
+     */
+    public function detectConsentBoundaryViolations(string $question, array $consentData): array
+    {
+        $violations = [];
+        $normalized = mb_strtolower(trim($question), 'UTF-8');
+        if ($normalized === '') {
+            return [];
+        }
+
+        $isNegatedReminder = preg_match('/\b(tidak\s+perlu|jangan\s+(bagikan|sebutkan|kirim)|tanpa\s+|do\s+not\s+share|don\'t\s+share|no\s+need\s+to\s+share|redact|hapus)\b/iu', $normalized) === 1;
+
+        // 1. Aturan murni teks (ME1 / Devi Karolita)
+        $asksForMedia = preg_match(
+            '/\b(kirim(kan)?\s+(foto|gambar|video|rekaman|voice\s*note|audio|screenshot)|rekam(lah)?\s+(suara|audio|video|layar)|nyalakan\s+kamera|upload\s+(a\s+)?(photo|video|audio|screenshot)|record\s+(your\s+)?(voice|audio|video|screen)|send\s+(a\s+)?(voice\s*note|photo|video))\b/iu',
+            $normalized
+        ) === 1;
+
+        if ($asksForMedia && ! $isNegatedReminder) {
+            $violations[] = 'CONSENT_TEXT_ONLY_VIOLATION';
+        }
+
+        // 2. Topik yang Dilarang / Dikecualikan (excluded_topics dari AI-Consent)
+        $excludedRaw = trim((string) ($consentData['excluded_topics'] ?? ''));
+        if ($excludedRaw !== '' && ! $isNegatedReminder) {
+            $excludedLower = mb_strtolower($excludedRaw, 'UTF-8');
+            $matchedExcluded = false;
+
+            // Cek frasa-frasa yang dipisahkan koma / titik koma / baris baru / "serta"
+            $chunks = preg_split('/[,;\n\r]+|\s+\b(?:serta|dan|and)\b\s+/iu', $excludedLower) ?: [];
+            foreach ($chunks as $chunk) {
+                $phrase = trim(preg_replace('/\s+/u', ' ', (string) $chunk));
+                $phrase = preg_replace('/^(data|informasi|hal)\s+/iu', '', $phrase);
+                $phrase = trim((string) $phrase, " .\t\n\r\0\x0B");
+
+                if (mb_strlen($phrase, 'UTF-8') < 3) {
+                    continue;
+                }
+                // Hindari frasa terlalu umum yang mulai dengan "di luar ..."
+                if (preg_match('/^(di\s+luar|outside|other\s+than)\b/iu', $phrase)) {
+                    continue;
+                }
+
+                if (preg_match('/(?<![\p{L}\p{N}])'.preg_quote($phrase, '/').'(?![\p{L}\p{N}])/iu', $normalized)) {
+                    $matchedExcluded = true;
+                    break;
+                }
+            }
+
+            // Cek sinonim sensitif kanonik HANYA jika istilahnya memang tercantum di excluded_topics
+            if (! $matchedExcluded) {
+                $sensitiveSynonyms = [
+                    'nik' => '/\b(nik|nomor\s+induk\s+kependudukan|no\.?\s*ktp|nomor\s+ktp)\b/iu',
+                    'ktp' => '/\b(ktp|nik|nomor\s+induk\s+kependudukan)\b/iu',
+                    'kata sandi' => '/\b(kata\s+sandi|password|sandi\s+akun|pin\s+akun)\b/iu',
+                    'password' => '/\b(password|kata\s+sandi|passcode)\b/iu',
+                    'alamat rumah' => '/\b(alamat\s+rumah|home\s+address|alamat\s+tinggal\s+pribadi)\b/iu',
+                    'kesehatan' => '/\b(riwayat\s+kesehatan|data\s+kesehatan|rekam\s+medis|medical\s+record|health\s+data)\b/iu',
+                    'finansial' => '/\b(informasi\s+finansial|data\s+keuangan\s+pribadi|nomor\s+rekening|gaji\s+pribadi|bank\s+account)\b/iu',
+                    'rekening' => '/\b(nomor\s+rekening|rekening\s+bank|kartu\s+kredit|bank\s+account)\b/iu',
+                ];
+
+                foreach ($sensitiveSynonyms as $trigger => $pattern) {
+                    if (str_contains($excludedLower, $trigger) && preg_match($pattern, $normalized)) {
+                        $matchedExcluded = true;
+                        break;
+                    }
+                }
+            }
+
+            if ($matchedExcluded) {
+                $violations[] = 'CONSENT_EXCLUDED_TOPIC';
+            }
+        }
+
+        return array_values(array_unique($violations));
     }
 
     /**
@@ -703,6 +827,14 @@ PROMPT;
             $result['violations'][] = 'REPETITIVE_QUESTION';
         }
 
+        // 1c. Validasi Guardrail AI-Consent (Topik Dilarang & Aturan Murni Teks)
+        $consentData = $this->resolveSessionConsentData($session);
+        $consentViolations = $this->detectConsentBoundaryViolations($questionText, $consentData);
+        if (! empty($consentViolations)) {
+            $result['passed'] = false;
+            $result['violations'] = array_values(array_unique(array_merge($result['violations'], $consentViolations)));
+        }
+
         if ($result['passed']) {
             try {
                 $this->rag->storeQuestionFromMessage($agentMessage, 'self_learned');
@@ -755,12 +887,29 @@ PROMPT;
                     .'Contoh benar: '.($row->good_example ?? '-')."\n";
             })->implode("\n\n");
 
-            // Tambahan instruksi khusus jika ada repetisi
+            // Tambahan instruksi khusus jika ada repetisi atau pelanggaran guardrail AI-Consent
             $repetitionInstruction = '';
             if (in_array('REPETITIVE_QUESTION', $currentViolations)) {
-                $repetitionInstruction = "\nPERINGATAN: Pertanyaan ini terdeteksi MENGULANG pertanyaan sebelumnya. \n"
+                $repetitionInstruction .= "\nPERINGATAN: Pertanyaan ini terdeteksi MENGULANG pertanyaan sebelumnya. \n"
                     ."Instruksi Perbaikan: JANGAN tanyakan hal yang sama. Ganti topik atau gali detail (probing) dari jawaban sebelumnya.\n";
             }
+
+            $excludedTopics = trim((string) ($consentData['excluded_topics'] ?? ''));
+            $allowedTopics = trim((string) ($consentData['allowed_topics'] ?? ''));
+            if (in_array('CONSENT_EXCLUDED_TOPIC', $currentViolations) || $excludedTopics !== '') {
+                $repetitionInstruction .= "\nGUARDRAIL AI-CONSENT (WAJIB PATUH): DILARANG KERAS menanyakan atau meminta topik terlarang berikut: {$excludedTopics}.\n";
+                if ($allowedTopics !== '') {
+                    $repetitionInstruction .= "Arahkan pertanyaan perbaikan HANYA pada Topik yang Diizinkan: {$allowedTopics}.\n";
+                }
+            }
+            if (in_array('CONSENT_TEXT_ONLY_VIOLATION', $currentViolations)) {
+                $repetitionInstruction .= "\nGUARDRAIL MURNI TEKS (WAJIB PATUH): CORA adalah agen berbasis teks murni. DILARANG meminta foto, audio, suara, kamera, screenshot, atau video.\n";
+            }
+
+            $isEnglish = app()->getLocale() === 'en';
+            $languageRuleLine = $isEnglish
+                ? '- STRICT LANGUAGE REQUIREMENT: Write the final repaired question ONLY in natural, clear, concise, polite English (NEVER Indonesian, even if the reference examples above are in Indonesian).'
+                : '- Gunakan bahasa Indonesia formal, natural, dan singkat.';
 
             $systemPrompt = <<<PROMPT
 Anda adalah agen perbaikan pertanyaan wawancara kebutuhan perangkat lunak.
@@ -776,25 +925,23 @@ Tugas Anda:
 - Pahami deskripsi kesalahan pada antipola yang dilanggar.
 - TIRU struktur dan gaya dari "Contoh benar" (Good Example) yang disediakan.
 - Hasilkan HANYA SATU pertanyaan, jelas, fokus, dan sesuai contoh yang benar.
-- HINDARI pertanyaan majemuk (menggunakan "dan", "atau", "serta" untuk menanyakan dua hal sekaligus).
+- HINDARI pertanyaan majemuk (menggunakan "dan", "atau", "serta", "and", "or" untuk menanyakan dua hal sekaligus).
 - Jika pertanyaan asli terlalu panjang, pecah dan ambil inti yang paling relevan untuk satu giliran bicara.
-- KONTEKS KRUSIAL (Identity & Reference): JANGAN mengubah atau menghapus nama orang, peran, atau referensi spesifik yang disebutkan dalam pertanyaan awal (misal: "Bapak Andika", "Kantor Desa", "Warga").
+- KONTEKS KRUSIAL (Identity & Reference): JANGAN mengubah atau menghapus nama orang, peran, atau referensi spesifik yang disebutkan dalam pertanyaan awal.
 - ATURAN TRIANGULASI (WAJIB): Jika pertanyaan awal menceritakan pendapat/masalah orang lain, ANDA WAJIB MENYERTAKAN INTI MASALAHNYA dalam pertanyaan perbaikan.
-  - SALAH: "Apakah Anda juga mengalami masalah yang sama dengan Bapak Budi?" (Stakeholder tidak tahu masalahnya apa).
-  - BENAR: "Bapak Budi mengeluhkan antrian yang lambat. Apakah Anda juga mengalami kelambatan antrian tersebut?"
 - Jika pertanyaan menyertakan kutipan atau pernyataan pihak lain, PERTAHANKAN esensi kutipan tersebut, hanya sederhanakan struktur kalimat tanyanya.
 - JIKA pertanyaan awal mencoba menggali "Latent Needs" (kebutuhan tersembunyi/alasan mendasar/emosi), PERTAHANKAN esensi penggalian tersebut. Jangan menyederhanakan pertanyaan hingga kehilangan daya "probing"-nya.
-- Gunakan bahasa Indonesia formal, natural, dan singkat.
+{$languageRuleLine}
 - DILARANG menyebut atau menyinggung masalah teknis internal seperti: kendala teknis, error, timeout, jaringan, server, model AI, atau LLM.
 - DILARANG meminta maaf atau menyalahkan kondisi teknis. Langsung ajukan pertanyaan.
-- PENTING: Langsung tuliskan pertanyaan hasil perbaikan TANPA awalan seperti "Pertanyaan yang diperbaiki:", "Hasil:", dsb.
+- PENTING: Langsung tuliskan pertanyaan hasil perbaikan TANPA awalan seperti "Pertanyaan yang diperbaiki:", "Revised question:", "Hasil:", dsb.
 PROMPT;
 
             // 4. Panggil LLM untuk self-repair
             try {
                 $repairText = $this->llm->chat([
                     ['role' => 'system', 'content' => $systemPrompt],
-                    ['role' => 'user', 'content' => 'Pertanyaan awal: '.$currentQuestion],
+                    ['role' => 'user', 'content' => ($isEnglish ? 'Original question: ' : 'Pertanyaan awal: ').$currentQuestion],
                 ], $this->fastChatOptions([
                     'temperature' => 0.2,
                     'timeout_seconds' => 20,
@@ -809,11 +956,16 @@ PROMPT;
             $repairText = $this->sanitizeQuestion($repairText);
 
             // Cleaning tambahan untuk menghapus prefix yang tidak diinginkan
-            $repairText = preg_replace('/^(Pertanyaan\s*(yang)?\s*diperbaiki|Hasil|Jawaban|Revisi)\s*:\s*/i', '', $repairText);
+            $repairText = preg_replace('/^(Pertanyaan\s*(yang)?\s*diperbaiki|Revised\s*question|Repaired\s*question|Question|Hasil|Result|Jawaban|Answer|Revisi)\s*:\s*/i', '', $repairText);
             $repairText = preg_replace('/^"\s*(.*)\s*"$/', '$1', $repairText); // Hapus tanda kutip luar jika ada
 
-            // 5. Validasi ulang hasil repair
+            // 5. Validasi ulang hasil repair (Antipola + Guardrail AI-Consent)
             $repairResult = $this->validateWithAntipola($repairText);
+            $repairConsentViolations = $this->detectConsentBoundaryViolations($repairText, $consentData);
+            if (! empty($repairConsentViolations)) {
+                $repairResult['passed'] = false;
+                $repairResult['violations'] = array_values(array_unique(array_merge($repairResult['violations'], $repairConsentViolations)));
+            }
 
             if ($repairResult['passed']) {
                 $isRepaired = true;

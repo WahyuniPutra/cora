@@ -21,11 +21,17 @@
             <!-- Settings Dropdown -->
             <div class="hidden sm:flex sm:items-center sm:ms-6">
                 <div class="me-3">
-                    <x-dropdown align="right" width="24">
+                    <x-dropdown align="right" width="28">
                         <x-slot name="trigger">
                             <button
-                                class="inline-flex items-center px-3 py-2 border border-gray-300 text-sm leading-4 font-medium rounded-md text-gray-600 bg-white hover:text-gray-800 hover:bg-gray-50 focus:outline-none transition ease-in-out duration-150">
-                                {{ strtoupper(app()->getLocale()) }}
+                                class="inline-flex items-center gap-1.5 px-3 py-2 border border-gray-300 text-sm leading-4 font-medium rounded-md text-gray-600 bg-white hover:text-gray-800 hover:bg-gray-50 focus:outline-none transition ease-in-out duration-150">
+                                @if(app()->getLocale() === 'id')
+                                    <svg class="w-4 h-3 rounded-[2px] border border-gray-200 inline-block shrink-0" viewBox="0 0 640 480"><g fill-rule="evenodd"><path fill="#e70011" d="M0 0h640v240H0z"/><path fill="#ffffff" d="M0 240h640v240H0z"/></g></svg>
+                                    <span>ID</span>
+                                @else
+                                    <svg class="w-4 h-3 rounded-[2px] border border-gray-200 inline-block shrink-0" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#FFF" d="m75 0 245 184v112L75 480H0V330l197-150L0 30V0h75zm490 0L320 184v112l245 184h75V330L443 180 640 30V0h-75z"/><path stroke="#FFF" stroke-width="80" d="M320 0v480M0 240h640"/><path stroke="#C8102E" stroke-width="48" d="M320 0v480M0 240h640"/><path fill="#C8102E" d="m0 0 240 180h-46L0 35V0zm640 0L400 180h46l194-145V0zm0 480L400 300h46l194 145v35zM0 480l240-180h-46L0 445v35z"/></svg>
+                                    <span>EN</span>
+                                @endif
                                 <div class="ms-1">
                                     <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg"
                                         viewBox="0 0 20 20">
@@ -37,11 +43,13 @@
                             </button>
                         </x-slot>
                         <x-slot name="content">
-                            <x-dropdown-link :href="route('locale.switch', 'id')">
-                                ID
+                            <x-dropdown-link :href="route('locale.switch', 'id')" class="flex items-center gap-2">
+                                <svg class="w-4 h-3 rounded-[2px] border border-gray-200 shrink-0" viewBox="0 0 640 480"><g fill-rule="evenodd"><path fill="#e70011" d="M0 0h640v240H0z"/><path fill="#ffffff" d="M0 240h640v240H0z"/></g></svg>
+                                <span>ID</span>
                             </x-dropdown-link>
-                            <x-dropdown-link :href="route('locale.switch', 'en')">
-                                EN
+                            <x-dropdown-link :href="route('locale.switch', 'en')" class="flex items-center gap-2">
+                                <svg class="w-4 h-3 rounded-[2px] border border-gray-200 shrink-0" viewBox="0 0 640 480"><path fill="#012169" d="M0 0h640v480H0z"/><path fill="#FFF" d="m75 0 245 184v112L75 480H0V330l197-150L0 30V0h75zm490 0L320 184v112l245 184h75V330L443 180 640 30V0h-75z"/><path stroke="#FFF" stroke-width="80" d="M320 0v480M0 240h640"/><path stroke="#C8102E" stroke-width="48" d="M320 0v480M0 240h640"/><path fill="#C8102E" d="m0 0 240 180h-46L0 35V0zm640 0L400 180h46l194-145V0zm0 480L400 300h46l194 145v35zM0 480l240-180h-46L0 445v35z"/></svg>
+                                <span>EN</span>
                             </x-dropdown-link>
                         </x-slot>
                     </x-dropdown>

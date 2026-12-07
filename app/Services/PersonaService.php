@@ -213,6 +213,11 @@ RAG ini berfungsi untuk meningkatkan kualitas narasi, bukan sebagai validasi keb
 EXAMPLE;
         }
 
+        $personaLanguage = app()->getLocale() === 'en' ? 'English' : 'Indonesia';
+        $personaLanguageRule = app()->getLocale() === 'en'
+            ? '- Output ALL descriptive JSON values in clear, natural English.'
+            : '- Tuliskan semua nilai deskriptif JSON dalam Bahasa Indonesia yang jelas dan natural.';
+
         $systemPrompt = <<<SYS
 CONTEXT MANAGER:
 Anda adalah asisten AI yang berpartisipasi dalam pengembangan produk perangkat lunak menggunakan metodologi Proto-Persona yang ditingkatkan (ENASE).
@@ -231,12 +236,13 @@ INSTRUKSI STRUKTUR (WAJIB):
 CONSTRAINT & TEMPLATE:
 - Output WAJIB format JSON.
 - JANGAN gunakan teks pengantar.
+{$personaLanguageRule}
 {$demographicsInstruction}
 
 TEMPLATE OUTPUT (JSON STRICT):
 {
   "json_schema": {
-    "language": "Indonesia",
+    "language": "{$personaLanguage}",
     "result": {
       "internal_layer": {
           "full_name": "string",

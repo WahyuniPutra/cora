@@ -57,19 +57,111 @@
             {{-- Card --}}
             <div class="card bg-white border border-blue-100 shadow-sm overflow-hidden">
                 <div
-                    class="card-body p-4 md:p-6 flex items-center justify-between bg-gradient-to-r from-blue-600 to-blue-500 text-white">
+                    class="card-body p-4 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-blue-600 to-blue-500 text-white">
                     <div>
                         <div class="text-sm font-semibold">{{ __('Room Chat') }} - {{ $session->stakeholder->role_label }}</div>
-                        <div class="text-xs opacity-90">{{ __('Proyek') }}: {{ $session->project->name ?? '-' }}</div>
+                        <div class="text-xs opacity-90">
+                            {{ __('Proyek') }}: {{ $session->project->name ?? '-' }}
+                            • {{ __('Kode Sesi') }}: <span class="font-mono font-bold">{{ $session->session_code }}</span>
+                        </div>
                     </div>
-                    <div>
-                        @if($session->status === 'completed')
-                            <span class="badge badge-success">{{ __('Selesai') }}</span>
+                    <div class="flex items-center gap-2">
+                        @if($session->status === 'completed' || $session->session_state === \App\Models\InterviewSession::SESSION_COMPLETED)
+                            <span class="badge badge-success text-white">{{ __('Selesai') }}</span>
+                        @elseif(!empty($isPaused))
+                            <span class="badge badge-warning">{{ __('Dijeda (Paused)') }}</span>
                         @else
                             <span class="badge badge-outline badge-lg bg-white text-slate-800">{{ __('Berjalan') }}</span>
                         @endif
                     </div>
                 </div>
+
+                {{-- ALWAYS-AVAILABLE PERSISTENT ACTION BAR (AU4, RV1, RV2, RV3, RV4) --}}
+                <div class="px-4 py-3 bg-slate-50 border-b border-blue-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($canInteract)
+                            <form action="{{ route('interview.skip', $session->id) }}" method="POST" class="inline">
+                                @csrf
+                                <button type="submit" class="btn btn-xs h-8 min-h-0 px-3 gap-1.5 btn-outline border-slate-300 bg-white text-slate-700 hover:bg-slate-100 normal-case">
+                                    <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8.688c0-.864.933-1.405 1.683-.977l7.108 4.062a1.125 1.125 0 010 1.953l-7.108 4.062A1.125 1.125 0 013 16.81V8.688zM12.75 8.688c0-.864.933-1.405 1.683-.977l7.108 4.062a1.125 1.125 0 010 1.953l-7.108 4.062a1.125 1.125 0 01-1.683-.977V8.688z" />
+                                    </svg>
+                                    <span>{{ __('Lewati (Skip)') }}</span>
+                                </button>
+                            </form>
+
+                            <form action="{{ route('interview.pause', $session->id) }}" method="POST" class="inline">
+                                @csrf
+                                <button type="submit" class="btn btn-xs h-8 min-h-0 px-3 gap-1.5 bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 normal-case">
+                                    <svg aria-hidden="true" class="w-3.5 h-3.5 text-amber-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5" />
+                                    </svg>
+                                    <span>{{ __('Jeda (Pause)') }}</span>
+                                </button>
+                            </form>
+
+                            <form action="{{ route('interview.stop', $session->id) }}" method="POST" class="inline"
+                                onsubmit="return confirm(@js(__('Akhiri sesi wawancara sekarang? Percakapan akan berhenti seketika dan Anda akan diarahkan ke halaman Review Transkrip untuk meninjau, mengoreksi, atau mengecualikan data.')));">
+                                @csrf
+                                <button type="submit" class="btn btn-xs h-8 min-h-0 px-3 gap-1.5 bg-rose-600 hover:bg-rose-700 border-0 text-white normal-case">
+                                    <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
+                                    </svg>
+                                    <span>{{ __('Akhiri Sesi (Stop)') }}</span>
+                                </button>
+                            </form>
+                        @elseif (!empty($isPaused))
+                            <span class="text-xs font-semibold text-amber-800">{{ __('Sesi dijeda — tidak ada auto-resume.') }}</span>
+                            <form action="{{ route('interview.stop', $session->id) }}" method="POST" class="inline">
+                                @csrf
+                                <button type="submit" class="btn btn-xs h-8 min-h-0 px-3 gap-1.5 btn-outline btn-error normal-case">
+                                    <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
+                                    </svg>
+                                    <span>{{ __('Akhiri & Review Transkrip') }}</span>
+                                </button>
+                            </form>
+                        @else
+                            <a href="{{ route('interview.review', $session->id) }}" class="btn btn-xs h-8 min-h-0 px-3 btn-primary text-white normal-case">
+                                {{ __('Tinjau Transkrip & Pilihan Data') }}
+                            </a>
+                            <a href="{{ route('interview.receipt', $session->id) }}" class="btn btn-xs h-8 min-h-0 px-3 btn-outline border-slate-300 normal-case">
+                                {{ __('Lihat Participant Receipt') }}
+                            </a>
+                        @endif
+                    </div>
+
+                    <button type="button" onclick="document.getElementById('rightsAndContactsModal').showModal()"
+                        class="btn btn-xs h-8 min-h-0 px-3 gap-1.5 btn-outline btn-primary bg-white normal-case">
+                        <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                        </svg>
+                        <span>{{ __('Hak Saya & Kontak') }}</span>
+                    </button>
+                </div>
+
+                {{-- PAUSED BANNER (RV4: Konfirmasi Kesiapan Sebelum Melanjutkan Tanpa Auto-Resume) --}}
+                @if (!empty($isPaused))
+                    <div class="p-5 bg-amber-50 border-b border-amber-200 space-y-3">
+                        <div class="text-sm font-bold text-amber-900">{{ __('Sesi Wawancara Sedang Dijeda (Paused)') }}</div>
+                        <p class="text-xs text-amber-800 leading-relaxed">
+                            {{ __('Input pesan dibekukan dan tidak ada permintaan AI yang berjalan. Tidak ada timer auto-resume. Silakan konfirmasi kesiapan Anda jika ingin melanjutkan wawancara.') }}
+                        </p>
+                        <form action="{{ route('interview.resume', $session->id) }}" method="POST" class="flex flex-col sm:flex-row sm:items-center gap-3">
+                            @csrf
+                            <label class="flex items-center gap-2 text-xs text-amber-950 cursor-pointer">
+                                <input type="checkbox" name="confirm_ready" value="1" class="checkbox checkbox-warning checkbox-xs" required>
+                                <span>{{ __('Saya siap melanjutkan wawancara berbasis teks ini sekarang.') }}</span>
+                            </label>
+                            <button type="submit" class="btn btn-xs h-8 min-h-0 px-3 gap-1.5 btn-success text-white shrink-0 normal-case">
+                                <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+                                </svg>
+                                <span>{{ __('Lanjutkan Wawancara') }}</span>
+                            </button>
+                        </form>
+                    </div>
+                @endif
 
                 {{-- Chat body --}}
                 <div id="chat-body" data-stakeholder-name="{{ $session->stakeholder->user->name }}" class="p-4 md:p-6 h-96 overflow-y-auto bg-gradient-to-b from-white to-blue-50">
@@ -84,7 +176,7 @@
                                 </div>
                                 <div class="rounded-lg px-4 py-3 bg-blue-600 text-white shadow-sm">
                                     {{-- preserve simple line breaks --}}
-                                    <div class="whitespace-pre-wrap break-words text-sm">{{ $msg->content }}</div>
+                                    <div class="whitespace-pre-wrap break-words {{ $fontSizeClass ?? 'text-sm' }}">{{ $msg->effectiveContent() }}</div>
                                 </div>
                             </div>
                         </div>
@@ -97,7 +189,7 @@
                                     <span class="text-xs text-slate-400">• {{ $msg->created_at->format('H:i') }}</span>
                                 </div>
                                 <div class="rounded-lg px-4 py-3 bg-white border border-blue-100 shadow-sm text-slate-800">
-                                    <div class="whitespace-pre-wrap break-words text-sm">{{ $msg->content }}</div>
+                                    <div class="whitespace-pre-wrap break-words {{ $fontSizeClass ?? 'text-sm' }}">{{ $msg->effectiveContent() }}</div>
                                 </div>
                             </div>
                         </div>
@@ -122,6 +214,26 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                {{-- BANNER KONFIRMASI RINGKASAN -> LANJUT KE REVIEW, EDIT & HAPUS TRANSKRIP --}}
+                <div id="awaiting-confirm-banner"
+                    class="{{ ($canInteract && $awaitingConfirm) ? '' : 'hidden' }} px-4 sm:px-6 py-4 bg-emerald-50 border-t border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-xs sm:text-sm text-emerald-950 leading-relaxed">
+                        <div class="font-bold text-emerald-900">{{ __('Ringkasan Wawancara Siap — Langkah Berikutnya: Review & Edit Transkrip') }}</div>
+                        <p class="text-xs text-emerald-800 mt-0.5">
+                            {{ __('Ketik pesan di bawah jika masih ada tambahan, atau klik tombol di samping untuk meninjau, mengoreksi teks, menghapus/redact baris, serta memilih izin analisis secara terpisah.') }}
+                        </p>
+                    </div>
+                    <form action="{{ route('interview.stop', $session->id) }}" method="POST" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="btn btn-sm bg-emerald-600 hover:bg-emerald-700 border-0 text-white min-h-[40px] px-4 gap-1.5 normal-case whitespace-nowrap">
+                            <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
+                            </svg>
+                            <span>{{ __('Lanjut ke Review, Edit & Hapus Transkrip') }}</span>
+                        </button>
+                    </form>
                 </div>
 
                 {{-- Footer: composer --}}
@@ -156,12 +268,114 @@
                                     </div>
                                 </form>
                     @else
-                        <p class="text-sm text-slate-500">{{ __('Sesi ini sudah tidak dapat menerima pesan baru.') }}</p>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-sm text-slate-500">
+                                @if (!empty($isPaused))
+                                    {{ __('Form pesan dikunci selama sesi dijeda. Konfirmasi kesiapan pada panel jeda di atas untuk melanjutkan.') }}
+                                @else
+                                    {{ __('Sesi ini sudah tidak dapat menerima pesan baru. Silakan tinjau transkrip dan tentukan pilihan penggunaan data Anda.') }}
+                                @endif
+                            </p>
+                            @if (empty($isPaused))
+                                <a href="{{ route('interview.review', $session->id) }}" class="btn btn-sm btn-primary">
+                                    {{ __('Buka Review Transkrip') }} →
+                                </a>
+                            @endif
+                        </div>
                     @endif
                 </div>
             </div>
         </div>
     </main>
+
+    {{-- MODAL [Hak Saya & Kontak] (AU2, RV2, RE3, ME4) --}}
+    <dialog id="rightsAndContactsModal" class="modal">
+        <div class="modal-box max-w-xl space-y-4">
+            <h3 class="font-bold text-lg text-slate-900">{{ __('Hak Anda & Kontak Peneliti') }}</h3>
+            <div class="text-xs text-slate-700 space-y-2 leading-relaxed">
+                <p><strong>Kode Sesi Unik:</strong> <span class="font-mono font-bold text-blue-700">{{ $session->session_code }}</span></p>
+                <p><strong>Interaksi Murni Teks:</strong> Tidak ada rekaman audio, kamera, foto, atau video. Anda dapat mengetik <code>lewati</code>, <code>jeda</code>, <code>stop</code>, atau <code>hapus jawaban saya</code> kapan saja.</p>
+                @if (!empty($publishedConsent['who_checked_it']))
+                    <div class="p-3 rounded-lg bg-indigo-50 border border-indigo-200">
+                        <strong>Pemeriksa Versi Persetujuan (ME4):</strong> {{ \App\Models\ProjectConsent::formatWhoCheckedItStatement($publishedConsent['who_checked_it']) }}
+                    </div>
+                @endif
+                @if (!empty($publishedConsent) || !empty($consent))
+                    @php
+                        $cPicName = $publishedConsent['pic_name'] ?? $consent?->pic_name ?? '-';
+                        $cPicEmail = $publishedConsent['pic_email'] ?? $consent?->pic_email ?? '-';
+                        $cPicPhone = $publishedConsent['pic_phone'] ?? $consent?->pic_phone ?? '-';
+                        $cAltName = $publishedConsent['alt_contact_name'] ?? $consent?->alt_contact_name ?? '-';
+                        $cAltEmail = $publishedConsent['alt_contact_email'] ?? $consent?->alt_contact_email ?? '-';
+                        $cAltPhone = $publishedConsent['alt_contact_phone'] ?? $consent?->alt_contact_phone ?? null;
+                        $cAllowed = $publishedConsent['allowed_topics'] ?? $consent?->allowed_topics ?? null;
+                        $cExcluded = $publishedConsent['excluded_topics'] ?? $consent?->excluded_topics ?? null;
+                        $cReviewDays = $publishedConsent['transcript_review_days'] ?? $consent?->transcript_review_days ?? null;
+                        $cWithdrawalDays = $publishedConsent['withdrawal_deadline_days'] ?? $consent?->withdrawal_deadline_days ?? null;
+                        $cSlaDays = $publishedConsent['deletion_sla_days'] ?? $consent?->deletion_sla_days ?? null;
+                    @endphp
+                    @if ($cAllowed || $cExcluded)
+                        <div class="p-3 rounded-lg bg-amber-50/70 border border-amber-200 space-y-1">
+                            @if ($cAllowed)
+                                <div><strong>Topik yang Diizinkan:</strong> {{ $cAllowed }}</div>
+                            @endif
+                            @if ($cExcluded)
+                                <div><strong>Topik yang Dilarang / Jangan Bagikan:</strong> {{ $cExcluded }}</div>
+                            @endif
+                        </div>
+                    @endif
+                    <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                        <div><strong>Peneliti Utama (PIC):</strong> {{ $cPicName }} ({{ $cPicEmail }} / {{ $cPicPhone }})</div>
+                        <div><strong>Kontak Alternatif:</strong> {{ $cAltName }} ({{ $cAltEmail }}@if($cAltPhone) / {{ $cAltPhone }}@endif)</div>
+                        @if ($cReviewDays || $cWithdrawalDays || $cSlaDays)
+                            <div class="pt-1 text-[11px] text-slate-600">
+                                <strong>Tenggat:</strong>
+                                @if ($cReviewDays) Review Transkrip {{ $cReviewDays }} hari @endif
+                                @if ($cWithdrawalDays) • Penarikan Data {{ $cWithdrawalDays }} hari @endif
+                                @if ($cSlaDays) • SLA Hapus {{ $cSlaDays }} hari @endif
+                            </div>
+                        @endif
+                    </div>
+                @endif
+            </div>
+
+            {{-- Preferensi Bahasa & Ukuran Teks (RE3) --}}
+            <form action="{{ route('interview.preferences', $session->id) }}" method="POST" class="grid grid-cols-1 sm:grid-cols-12 items-end gap-2 pt-2 border-t border-slate-100">
+                @csrf
+                <div class="sm:col-span-5">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Bahasa Wawancara (RE3)</label>
+                    <select name="preferred_language" class="select select-bordered select-xs w-full">
+                        <option value="id" {{ app()->getLocale() === 'id' ? 'selected' : '' }}>Bahasa Indonesia</option>
+                        <option value="en" {{ app()->getLocale() === 'en' ? 'selected' : '' }}>English</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-5">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ukuran Teks Chat (RE3)</label>
+                    <select name="preferred_font_size" class="select select-bordered select-xs w-full">
+                        <option value="normal" {{ ($session->preferred_font_size ?? 'normal') === 'normal' ? 'selected' : '' }}>Normal</option>
+                        <option value="large" {{ ($session->preferred_font_size ?? '') === 'large' ? 'selected' : '' }}>Besar (Large)</option>
+                        <option value="xlarge" {{ ($session->preferred_font_size ?? '') === 'xlarge' ? 'selected' : '' }}>Sangat Besar (Extra Large)</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <button type="submit" class="btn btn-xs btn-outline btn-primary w-full">Terapkan</button>
+                </div>
+            </form>
+
+            {{-- Form Catat Pertanyaan ke Peneliti --}}
+            <form action="{{ route('interview.consent.question', $session->id) }}" method="POST" class="space-y-2 pt-2 border-t border-slate-100">
+                @csrf
+                <input type="hidden" name="stage" value="during_interview">
+                <label class="block text-xs font-semibold text-slate-700">Kirim Pertanyaan ke Peneliti (Tercatat pada Laporan Elicitor)</label>
+                <textarea name="question_text" rows="2" required class="textarea textarea-bordered w-full text-xs"
+                    placeholder="Tulis pertanyaan Anda kepada peneliti..."></textarea>
+                <div class="flex justify-between items-center">
+                    <button type="button" class="btn btn-ghost btn-xs" onclick="document.getElementById('rightsAndContactsModal').close()">Tutup</button>
+                    <button type="submit" class="btn btn-primary btn-xs">Kirim ke Peneliti</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
 
     {{-- AJAX Chat Script --}}
     <script>
@@ -187,17 +401,18 @@
             }
 
             // Allow sending with Enter key
-            contentInput.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    // Dispatch submit event
-                    const submitEvent = new Event('submit', {
-                        bubbles: true,
-                        cancelable: true
-                    });
-                    form.dispatchEvent(submitEvent);
-                }
-            });
+            if (contentInput && form) {
+                contentInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        const submitEvent = new Event('submit', {
+                            bubbles: true,
+                            cancelable: true
+                        });
+                        form.dispatchEvent(submitEvent);
+                    }
+                });
+            }
 
             // Helper to scroll to bottom
             function scrollToBottom() {
@@ -260,6 +475,14 @@
                             });
                             scrollToBottom();
 
+                            if (data.awaiting_confirmation) {
+                                const banner = document.getElementById('awaiting-confirm-banner');
+                                if (banner) {
+                                    banner.classList.remove('hidden');
+                                    banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                }
+                            }
+
                             if (data.notification) {
                                 showNotification(data.notification.type, data.notification.message);
                             }
@@ -273,7 +496,7 @@
                         }
 
                         if (attempt >= maxAttempts) {
-                            throw new Error('Jawaban agen masih diproses. Silakan coba lagi sebentar.');
+                            throw new Error(@json(__('Jawaban agen masih diproses. Silakan coba lagi sebentar.')));
                         }
 
                         delayMs = Math.min(delayMs + 500, 5000);
@@ -287,9 +510,9 @@
                         if (error && error.error) {
                             msg = error.error;
                         } else if (error && error.status === 401) {
-                            msg = 'Sesi Anda telah berakhir. Silakan login ulang.';
+                            msg = @json(__('Sesi Anda telah berakhir. Silakan login ulang.'));
                         } else if (error && error.status === 419) {
-                            msg = 'Sesi Anda telah berakhir. Silakan muat ulang halaman lalu kirim ulang pesan.';
+                            msg = @json(__('Sesi Anda telah berakhir. Silakan muat ulang halaman lalu kirim ulang pesan.'));
                         } else if (error && error.message && error.message !== 'Failed to fetch' && error.message !== 'Server Error') {
                             msg = error.message;
                         }
@@ -363,7 +586,7 @@
                                 } catch (e) {}
                             }
 
-                            const err = new Error('Request diarahkan ulang oleh server. Silakan muat ulang halaman lalu coba lagi.');
+                            const err = new Error(@json(__('Request diarahkan ulang oleh server. Silakan muat ulang halaman lalu coba lagi.')));
                             err.status = response.status;
                             err.url = targetUrl;
                             throw err;
@@ -376,7 +599,7 @@
                             const text = await response.text();
                             const trimmed = (text || '').trim();
                             if (trimmed.startsWith('<')) {
-                                const err = new Error('Server mengembalikan HTML (bukan JSON). Kemungkinan sesi habis / redirect / error server.');
+                                const err = new Error(@json(__('Server mengembalikan HTML (bukan JSON). Kemungkinan sesi habis / redirect / error server.')));
                                 err.status = response.status;
                                 err.url = response.url;
                                 throw err;
@@ -384,7 +607,7 @@
                             try {
                                 data = JSON.parse(trimmed);
                             } catch (e) {
-                                const err = new Error('Response server bukan JSON yang valid.');
+                                const err = new Error(@json(__('Response server bukan JSON yang valid.')));
                                 err.status = response.status;
                                 err.url = response.url;
                                 throw err;
@@ -392,7 +615,7 @@
                         }
 
                         if (!response.ok) {
-                            throw data || { error: 'Terjadi kesalahan pada server.' };
+                            throw data || { error: @json(__('Terjadi kesalahan pada server.')) };
                         }
 
                         return data;
@@ -418,6 +641,14 @@
                             }
 
                             // Handle notification
+                            if (data.awaiting_confirmation) {
+                                const banner = document.getElementById('awaiting-confirm-banner');
+                                if (banner) {
+                                    banner.classList.remove('hidden');
+                                    banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                }
+                            }
+
                             if (data.notification) {
                                 showNotification(data.notification.type, data.notification.message);
                             }
@@ -440,9 +671,9 @@
                         if (error.error) {
                             msg = error.error;
                         } else if (error.status === 401) {
-                            msg = 'Sesi Anda telah berakhir. Silakan login ulang.';
+                            msg = @json(__('Sesi Anda telah berakhir. Silakan login ulang.'));
                         } else if (error.status === 419) {
-                            msg = 'Sesi Anda telah berakhir. Silakan muat ulang halaman lalu kirim ulang pesan.';
+                            msg = @json(__('Sesi Anda telah berakhir. Silakan muat ulang halaman lalu kirim ulang pesan.'));
                         } else if (error.message && error.message !== 'Failed to fetch' && error.message !== 'Server Error') {
                              msg = error.message;
                         }

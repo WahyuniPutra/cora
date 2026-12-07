@@ -15,6 +15,9 @@ class DatabaseSeeder extends Seeder
             AntipolaSeeder::class,
             RagPersonaSeeder::class,
             AdminSeeder::class,
+            DemoUserSeeder::class,
+            SettingSeeder::class,
+            ManualBookSeeder::class,
             // UserSeeder::class,
         ]);
     }

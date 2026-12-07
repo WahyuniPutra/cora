@@ -22,7 +22,7 @@ class HomeController extends Controller
         }
 
         // Ambil statistik untuk publik
-        //$totalProjects = Project::count();
+        $totalProjects = Project::count();
         $totalStakeholders = User::stakeholder()->count();
 
         // Hitung institusi unik dari user stakeholder
@@ -32,6 +32,6 @@ class HomeController extends Controller
             ->distinct('institution')
             ->count('institution');
 
-        return view('welcome', compact('totalStakeholders', 'totalInstitutions'));
+        return view('welcome', compact('totalProjects', 'totalStakeholders', 'totalInstitutions'));
     }
 }

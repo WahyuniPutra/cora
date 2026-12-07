@@ -38,7 +38,7 @@
                     <li><a href="/" class="hover:text-primary transition-colors">{{ __('Beranda') }}</a></li>
                     <li><a href="{{ route('stakeholder.login.form') }}" class="hover:text-primary transition-colors">{{ __('Login Stakeholder') }}</a></li>
                     <li><a href="{{ route('admin.login.form') }}" class="hover:text-primary transition-colors">{{ __('Login Admin') }}</a></li>
-                    <li><a href="#" class="hover:text-primary transition-colors">{{ __('Panduan Pengguna') }}</a></li>
+                    <li><a href="{{ route('guide.stakeholder') }}" class="hover:text-primary transition-colors">{{ __('Panduan Pengguna') }}</a></li>
                 </ul>
             </div>
 

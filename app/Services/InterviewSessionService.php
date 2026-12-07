@@ -83,6 +83,194 @@ class InterviewSessionService
     }
 
     /**
+     * Ambil data AI-Consent yang sudah dibekukan (consent_snapshot) untuk sesi ini,
+     * dengan fallback ke snapshot terpublikasi proyek agar 100% sinkron dengan yang disetujui peserta.
+     */
+    public function resolveConsentData(InterviewSession $session): array
+    {
+        if (is_array($session->consent_snapshot) && ! empty($session->consent_snapshot)) {
+            return $session->consent_snapshot;
+        }
+
+        $consent = $session->project?->consent;
+        if ($consent) {
+            $published = $consent->publishedViewData();
+            if (is_array($published) && ! empty($published)) {
+                return $published;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Susun blok guardrail & fakta sumber resmi AI-Consent untuk disuntikkan ke system prompt LLM.
+     * Menjamin sinkronisasi penuh antara form AI-Consent Admin, Consent Gateway, dan perilaku CORA saat wawancara.
+     */
+    public function buildConsentGuardrailBlock(InterviewSession $session): string
+    {
+        $c = $this->resolveConsentData($session);
+        if (empty($c)) {
+            return '';
+        }
+
+        $lines = [];
+        $isEn = $this->isEnglish();
+
+        $studyTitle = trim((string) ($c['study_title'] ?? ''));
+        $studyPurpose = trim((string) ($c['study_purpose'] ?? ''));
+        $allowedTopics = trim((string) ($c['allowed_topics'] ?? ''));
+        $excludedTopics = trim((string) ($c['excluded_topics'] ?? ''));
+        $participantCriteria = trim((string) ($c['participant_criteria'] ?? ''));
+        $duration = $c['estimated_duration_minutes'] ?? null;
+        $compensation = trim((string) ($c['compensation'] ?? ''));
+        $dataProcessed = trim((string) ($c['data_processed'] ?? ''));
+        $aiProvider = trim((string) ($c['ai_provider'] ?? ''));
+        $aiRetentionNote = trim((string) ($c['ai_provider_retention_note'] ?? ''));
+        $storageLocation = trim((string) ($c['storage_location'] ?? ''));
+        $dataAccessRoles = trim((string) ($c['data_access_roles'] ?? ''));
+        $retentionPeriod = trim((string) ($c['retention_period'] ?? ''));
+        $analysisUsage = trim((string) ($c['analysis_usage_desc'] ?? ''));
+        $reviewDays = $c['transcript_review_days'] ?? null;
+        $withdrawalDays = $c['withdrawal_deadline_days'] ?? null;
+        $deletionSla = $c['deletion_sla_days'] ?? null;
+        $anonNote = trim((string) ($c['anonymization_withdrawal_note'] ?? ''));
+
+        $picContact = trim(implode(' | ', array_filter([
+            $c['pic_name'] ?? null,
+            $c['pic_email'] ?? null,
+            $c['pic_phone'] ?? null,
+        ])));
+        $altContact = trim(implode(' | ', array_filter([
+            $c['alt_contact_name'] ?? null,
+            $c['alt_contact_email'] ?? null,
+            $c['alt_contact_phone'] ?? null,
+        ])));
+
+        if ($isEn) {
+            $lines[] = 'AI-CONSENT GUARDRAILS & APPROVED STUDY BOUNDARIES (MANDATORY — MUST OBEY):';
+            if ($studyTitle !== '') {
+                $lines[] = "- Approved Study Title: {$studyTitle}";
+            }
+            if ($studyPurpose !== '') {
+                $lines[] = "- Approved Study Purpose: {$studyPurpose}";
+            }
+            if ($participantCriteria !== '') {
+                $lines[] = "- Target Participant Criteria: {$participantCriteria}";
+            }
+            if ($duration) {
+                $lines[] = "- Estimated Interview Duration: ~{$duration} minutes (keep questions concise and respectful of the participant's time).";
+            }
+            if ($allowedTopics !== '') {
+                $lines[] = "- PERMITTED TOPICS (STAY WITHIN SCOPE): {$allowedTopics}";
+            }
+            if ($excludedTopics !== '') {
+                $lines[] = "- STRICTLY PROHIBITED / EXCLUDED TOPICS (NEVER ASK OR PROBE): {$excludedTopics}";
+                $lines[] = '  -> HARD RULE: NEVER request, ask about, or probe any item listed in Excluded Topics. If the stakeholder mentions an excluded/sensitive detail on their own, do NOT ask follow-up questions about it; politely remind them they do not need to share it and can redact/remove that line during Transcript Review, then steer back to Permitted Topics.';
+            }
+            $lines[] = '- STRICT TEXT-ONLY RULE: CORA is a text-only interview agent. NEVER ask the participant to record audio/video, send voice notes, turn on a camera, or upload photos/screenshots.';
+            $lines[] = '- PARTICIPANT AUTONOMY: Never pressure the participant to answer if they hesitate or wish to skip, pause, or stop.';
+            $lines[] = '- VERIFIED CONSENT FACTS (USE ONLY THESE IF ASKED ABOUT STUDY/PRIVACY; NEVER INVENT MISSING FACTS):';
+            if ($dataProcessed !== '') {
+                $lines[] = "  * Data Processed: {$dataProcessed}";
+            }
+            if ($aiProvider !== '') {
+                $lines[] = "  * AI Provider: {$aiProvider}" . ($aiRetentionNote !== '' ? " ({$aiRetentionNote})" : '');
+            }
+            if ($storageLocation !== '') {
+                $lines[] = "  * Storage: {$storageLocation}";
+            }
+            if ($dataAccessRoles !== '') {
+                $lines[] = "  * Authorized Access: {$dataAccessRoles}";
+            }
+            if ($retentionPeriod !== '') {
+                $lines[] = "  * Retention Period: {$retentionPeriod}";
+            }
+            if ($analysisUsage !== '') {
+                $lines[] = "  * Research Analysis Rule: {$analysisUsage}";
+            }
+            if ($compensation !== '') {
+                $lines[] = "  * Compensation & Withdrawal Consequence: {$compensation}";
+            }
+            if ($reviewDays || $withdrawalDays || $deletionSla) {
+                $lines[] = '  * Deadlines: ' . implode(', ', array_filter([
+                    $reviewDays ? "Transcript review {$reviewDays} days" : null,
+                    $withdrawalDays ? "Data withdrawal {$withdrawalDays} days" : null,
+                    $deletionSla ? "Deletion SLA {$deletionSla} days" : null,
+                ])) . ($anonNote !== '' ? ". {$anonNote}" : '');
+            }
+            if ($picContact !== '') {
+                $lines[] = "  * Lead Researcher (PIC): {$picContact}";
+            }
+            if ($altContact !== '') {
+                $lines[] = "  * Alternative / Ethics Contact: {$altContact}";
+            }
+            $lines[] = '  * IF A FACT IS NOT LISTED ABOVE (e.g., ethics/IRB approval number, vouchers, external sponsors), DO NOT GUESS OR FABRICATE IT. State clearly that it is not in the official source documents and direct the participant to the PIC or Alternative Contact above.';
+        } else {
+            $lines[] = 'GUARDRAIL AI-CONSENT & BATASAN STUDI YANG DISETUJUI (WAJIB DIPATUHI):';
+            if ($studyTitle !== '') {
+                $lines[] = "- Judul Studi Resmi: {$studyTitle}";
+            }
+            if ($studyPurpose !== '') {
+                $lines[] = "- Tujuan Studi Resmi: {$studyPurpose}";
+            }
+            if ($participantCriteria !== '') {
+                $lines[] = "- Kriteria Peserta Sasaran: {$participantCriteria}";
+            }
+            if ($duration) {
+                $lines[] = "- Perkiraan Durasi Wawancara: ±{$duration} menit (jaga pertanyaan tetap ringkas, fokus, dan menghargai waktu peserta).";
+            }
+            if ($allowedTopics !== '') {
+                $lines[] = "- TOPIK YANG DIIZINKAN (FOKUS DALAM KORIDOR INI): {$allowedTopics}";
+            }
+            if ($excludedTopics !== '') {
+                $lines[] = "- TOPIK YANG DILARANG / DIKECUALIKAN (DILARANG KERAS DITANYAKAN ATAU DIGALI): {$excludedTopics}";
+                $lines[] = '  -> ATURAN MUTLAK: JANGAN PERNAH menanyakan, meminta, atau menggali lebih dalam hal apa pun yang termasuk dalam Topik Dilarang/Dikecualikan di atas. Jika peserta tidak sengaja menyebutkannya, JANGAN dikorek lebih lanjut; sampaikan dengan sopan bahwa mereka tidak perlu membagikan informasi tersebut serta dapat menghapusnya (redact) saat Review Transkrip nanti, lalu arahkan kembali ke Topik yang Diizinkan.';
+            }
+            $lines[] = '- ATURAN MURNI TEKS (TEXT-ONLY): CORA adalah agen wawancara murni teks. JANGAN PERNAH meminta peserta merekam suara/audio/video, mengirim voice note, menyalakan kamera, atau mengirim foto/tangkapan layar.';
+            $lines[] = '- OTONOMI PESERTA: Jangan pernah mendesak atau menekan peserta bila mereka ragu atau memilih melewati pertanyaan, menjeda, atau mengakhiri sesi.';
+            $lines[] = '- FAKTA RESMI STUDI & PRIVASI (HANYA GUNAKAN FAKTA INI BILA PESERTA BERTANYA; DILARANG MENGARANG):';
+            if ($dataProcessed !== '') {
+                $lines[] = "  * Data yang Diproses: {$dataProcessed}";
+            }
+            if ($aiProvider !== '') {
+                $lines[] = "  * Penyedia Model AI: {$aiProvider}" . ($aiRetentionNote !== '' ? " ({$aiRetentionNote})" : '');
+            }
+            if ($storageLocation !== '') {
+                $lines[] = "  * Penyimpanan: {$storageLocation}";
+            }
+            if ($dataAccessRoles !== '') {
+                $lines[] = "  * Pihak Berwenang Mengakses: {$dataAccessRoles}";
+            }
+            if ($retentionPeriod !== '') {
+                $lines[] = "  * Masa Simpan (Retensi): {$retentionPeriod}";
+            }
+            if ($analysisUsage !== '') {
+                $lines[] = "  * Aturan Penggunaan Analisis: {$analysisUsage}";
+            }
+            if ($compensation !== '') {
+                $lines[] = "  * Kompensasi & Konsekuensi: {$compensation}";
+            }
+            if ($reviewDays || $withdrawalDays || $deletionSla) {
+                $lines[] = '  * Tenggat & SLA: ' . implode(', ', array_filter([
+                    $reviewDays ? "Review transkrip {$reviewDays} hari" : null,
+                    $withdrawalDays ? "Penarikan data {$withdrawalDays} hari" : null,
+                    $deletionSla ? "SLA penghapusan {$deletionSla} hari" : null,
+                ])) . ($anonNote !== '' ? ". {$anonNote}" : '');
+            }
+            if ($picContact !== '') {
+                $lines[] = "  * Peneliti Utama (PIC): {$picContact}";
+            }
+            if ($altContact !== '') {
+                $lines[] = "  * Kontak Alternatif / Etik: {$altContact}";
+            }
+            $lines[] = '  * JIKA ADA FAKTA YANG TIDAK TERCANTUM DI ATAS (misal nomor persetujuan etik/IRB, voucher, sponsor luar), JANGAN MENGARANG ATAU MENEBAK. Akui dengan jujur bahwa informasi tidak tercantum di dokumen sumber resmi dan arahkan peserta menghubungi PIC atau Kontak Alternatif di atas.';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
      * Generate pertanyaan pembuka (sapaan + pertanyaan relevan) untuk awal sesi.
      */
     public function generateOpeningQuestion(InterviewSession $session): string
@@ -142,6 +330,7 @@ class InterviewSessionService
         }
 
         $languageInstruction = $this->languageInstruction();
+        $consentGuardrails = $this->buildConsentGuardrailBlock($session);
 
         if ($this->isEnglish()) {
             $system = <<<SYS
@@ -159,10 +348,12 @@ Project Context:
 - Description: {$desc}
 - Interview Goal: {$goal}
 
+{$consentGuardrails}
+
 Instructions:
 1. Greet the stakeholder politely using this time-based greeting: "{$greetingTime}". (You may mention their name politely if appropriate.)
 2. Do NOT introduce yourself (e.g., "I am an assistant..."). Get straight to the point.
-3. Ask ONE opening question that fits the stakeholder's role, to encourage them to describe their work process or the main problem related to this project.
+3. Ask ONE opening question that fits the stakeholder's role AND stays strictly within the Permitted Topics (never touch Excluded Topics), to encourage them to describe their work process or the main problem related to this project.
 4. Avoid technical jargon.
 5. Focus the question on concrete actions/process steps or the initial context relevant to their role.
 {$languageInstruction}
@@ -186,10 +377,12 @@ Konteks Project:
 - Deskripsi: {$desc}
 - Tujuan Wawancara: {$goal}
 
+{$consentGuardrails}
+
 Instruksi:
 1. Sapa stakeholder dengan ramah menggunakan sapaan waktu: "{$greetingTime}". (Boleh sebut nama jika sopan, misal "Pak/Bu [Nama]").
 2. JANGAN melakukan perkenalan diri (seperti "Saya adalah asisten..."). Langsung masuk ke poinnya.
-3. Ajukan SATU pertanyaan pembuka yang relevan dengan PERAN stakeholder untuk memancing mereka menceritakan proses kerja atau masalah utama terkait project ini.
+3. Ajukan SATU pertanyaan pembuka yang relevan dengan PERAN stakeholder serta tetap berada dalam koridor Topik yang Diizinkan (JANGAN menyentuh Topik Dilarang/Dikecualikan) untuk memancing mereka menceritakan proses kerja atau masalah utama terkait project ini.
 4. Jangan gunakan jargon teknis.
 5. Fokus pertanyaan harus pada "Action" (tindakan/aktivitas) atau konteks awal sesuai peran mereka.
 {$languageInstruction}
@@ -240,7 +433,10 @@ SYS;
             return null;
         }
 
-        $messages = $session->messages()->orderBy('created_at')->get();
+        $messages = $session->messages()
+            ->where('is_redacted', false)
+            ->orderBy('created_at')
+            ->get();
 
         if ($messages->isEmpty()) {
             // Belum ada konteks sama sekali → stakeholder dulu yang bicara
@@ -438,11 +634,11 @@ SYS;
                 ['role' => 'system', 'content' => $systemPrompt],
             ];
 
-            // 5. History (dibatasi untuk performa)
+            // 5. History (dibatasi untuk performa; hanya pesan non-redacted & pakai teks terkoreksi)
             foreach ($messages->take(-12) as $msg) {
                 $chatMessages[] = [
                     'role' => $msg->sender === 'agent' ? 'assistant' : 'user',
-                    'content' => $msg->content,
+                    'content' => $msg->effectiveContent(),
                 ];
             }
 
@@ -554,8 +750,20 @@ SYS;
                     }
                     $unmetStr = implode("\n", $unmetGoals);
 
-                    // Generate pertanyaan tindak lanjut spesifik
-                    $correctionPrompt = <<<CORRECTION
+                    // Generate pertanyaan tindak lanjut spesifik sesuai bahasa aktif
+                    $correctionPrompt = $this->isEnglish()
+                        ? <<<CORRECTION
+You decided to end the interview ("WAWANCARA_SELESAI"), HOWEVER the Supervisor detected that the following goals are NOT yet fully covered:
+{$unmetStr}
+
+YOUR TASK:
+1. Cancel ending the interview.
+2. Ask ONE concrete follow-up question in natural, clear English to start exploring the unmet points above.
+3. Do not apologize; ask the question directly.
+
+Output JSON ONLY: {"question": "..."}
+CORRECTION
+                        : <<<CORRECTION
 Anda memutuskan untuk mengakhiri wawancara ("WAWANCARA_SELESAI"), NAMUN Supervisor mendeteksi tujuan berikut BELUM tercapai sepenuhnya:
 {$unmetStr}
 
@@ -591,12 +799,16 @@ CORRECTION;
 
                             // Jika masih ngeyel bilang selesai, paksa manual
                             if ($questionText === 'WAWANCARA_SELESAI') {
-                                $cleanGoal = str_replace('- ', '', $unmetGoals[0] ?? 'topik ini');
-                                $questionText = "Bisa ceritakan lebih lanjut mengenai {$cleanGoal}?";
+                                $cleanGoal = str_replace('- ', '', $unmetGoals[0] ?? ($this->isEnglish() ? 'this topic' : 'topik ini'));
+                                $questionText = $this->isEnglish()
+                                    ? "Could you tell me more about {$cleanGoal}?"
+                                    : "Bisa ceritakan lebih lanjut mengenai {$cleanGoal}?";
                             }
                         } else {
                             // Fallback jika json rusak
-                            $questionText = 'Mohon jelaskan lebih lanjut mengenai poin yang belum tuntas tersebut.';
+                            $questionText = $this->isEnglish()
+                                ? 'Could you elaborate further on the remaining points we have not covered yet?'
+                                : 'Mohon jelaskan lebih lanjut mengenai poin yang belum tuntas tersebut.';
                         }
                     } catch (\Throwable $e) {
                         Log::error('Gagal memaksa lanjut: '.$e->getMessage());
@@ -713,7 +925,7 @@ CORRECTION;
     protected function summarizeContextForRag($messages): string
     {
         $last = $messages->take(-6)->map(function ($m) {
-            return ($m->sender === 'stakeholder' ? 'S:' : 'A:').' '.$m->content;
+            return ($m->sender === 'stakeholder' ? 'S:' : 'A:').' '.$m->effectiveContent();
         })->implode("\n");
 
         return mb_substr($last, 0, 600);
@@ -925,44 +1137,55 @@ sebelumnya, tanpa langsung menawarkan solusi teknis atau desain sistem.
 TXT;
         }
 
-        // --- FETCH OTHER STAKEHOLDERS INSIGHTS (CROSS-CHECK) ---
-        // Mencari insight dari stakeholder lain dalam PROJECT yang sama, bukan hanya tiket yang sama.
+        // --- FETCH OTHER STAKEHOLDERS INSIGHTS (CROSS-CHECK — PRIVACY & CONSENT COMPLIANT) ---
+        // Hanya mengambil ringkasan dari stakeholder lain dalam PROJECT yang sama yang:
+        // 1) Sudah mengonfirmasi transkrip (transcript_state = confirmed), DAN
+        // 2) Secara eksplisit mengizinkan analisis riset (data_usage_state = allowed).
+        // Identitas pribadi DIANONIMKAN (tidak pernah membocorkan nama asli peserta lain!).
         $crossCheckContext = '';
 
-        $otherStakeholders = Stakeholder::where('project_id', $project->id) // Scope PROJECT, bukan Ticket
+        $otherStakeholders = Stakeholder::where('project_id', $project->id)
             ->where('id', '!=', $stakeholder->id)
-            ->with(['summary', 'user', 'ticket']) // Load ticket juga biar tahu dia dari tiket mana
+            ->whereHas('sessions', function ($q) use ($project) {
+                $q->where('project_id', $project->id)
+                    ->where('transcript_state', InterviewSession::TRANSCRIPT_CONFIRMED)
+                    ->where('data_usage_state', InterviewSession::DATA_ALLOWED);
+            })
+            ->with(['summary', 'user', 'ticket'])
             ->get();
 
         if ($otherStakeholders->isNotEmpty()) {
             $insights = [];
             foreach ($otherStakeholders as $other) {
                 if ($other->summary && ! empty($other->summary->summary)) {
-                    $otherName = $other->user->name ?? $other->name ?? 'Stakeholder Lain';
-                    $otherRole = $other->role_label ?? $other->user->position ?? 'N/A';
-                    $ticketLabel = $other->ticket->label ?? 'Tiket Lain'; // Tambahkan info tiket asalnya
+                    $otherRole = $other->role_label ?? $other->user?->position ?? $other->ticket?->label ?? 'Stakeholder Lain';
+                    $ticketLabel = $other->ticket->label ?? 'Peran Terkait';
 
-                    // Ambil 400 karakter pertama saja untuk hemat token & fokus poin utama
+                    // Ambil 400 karakter pertama saja untuk hemat token & fokus poin utama (tanpa nama asli)
                     $summaryExcerpt = \Illuminate\Support\Str::limit($other->summary->summary, 400);
-                    $insights[] = "- [{$otherName} | {$otherRole} | {$ticketLabel}]: \"{$summaryExcerpt}\"";
+                    $insights[] = "- [Partisipan Anonim | {$otherRole} | {$ticketLabel}]: \"{$summaryExcerpt}\"";
                 }
             }
 
             if (! empty($insights)) {
-                $crossCheckContext = "KONTEKS DARI STAKEHOLDER LAIN (UNTUK TRIANGULASI):\n".
-                    "Berikut adalah ringkasan pendapat stakeholder lain dalam project ini. Gunakan informasi ini untuk memancing diskusi atau memvalidasi kebutuhan (Triangulasi).\n".
-                    "INSTRUKSI: Ceritakan ulang poin mereka secara ringkas, lalu minta tanggapan stakeholder ini.\n".
-                    "CONTOH FORMAT (JANGAN GUNAKAN DATA INI): \"Bapak [Nama] menyebutkan [Poin Pendapat]. Apakah di sisi operasional Ibu juga terganggu karena hal itu?\"\n".
-                    "DATA REAL:\n".
+                $crossCheckContext = "KONTEKS ANONIM DARI STAKEHOLDER LAIN YANG MENGIZINKAN ANALISIS (UNTUK TRIANGULASI):\n".
+                    "Berikut adalah ringkasan pendapat anonim stakeholder lain dalam project ini yang telah mengizinkan datanya dianalisis. Gunakan informasi ini untuk memancing diskusi atau memvalidasi kebutuhan (Triangulasi).\n".
+                    "INSTRUKSI PRIVASI: JANGAN pernah menyebut nama pribadi partisipan lain. Sebut hanya perannya secara anonim, lalu minta tanggapan stakeholder ini.\n".
+                    "CONTOH FORMAT (JANGAN GUNAKAN DATA INI): \"Salah satu rekan dengan peran [Peran] menyebutkan [Poin Pendapat]. Apakah di sisi operasional Anda juga mengalami hal serupa?\"\n".
+                    "DATA REAL (TERANONIMISASI):\n".
                     implode("\n", $insights);
             }
         }
         // -------------------------------------------------------
 
+        $consentGuardrails = $this->buildConsentGuardrailBlock($session);
+
         $languageBullet = $this->isEnglish()
-            ? '- Use natural, clear English that a non-technical stakeholder can easily understand.'
+            ? "- STRICT LANGUAGE REQUIREMENT: Write the final \"question\" ONLY in natural, clear, polite English. Even if the project description, RAG snippets, or prompt instructions contain Indonesian text, ALWAYS output the question 100% in English.\n- Keep the language easy for non-technical stakeholders to understand."
             : '- Gunakan bahasa Indonesia formal namun tetap natural dan mudah dipahami orang non-IT.';
-        $languageInstruction = $this->languageInstruction();
+        $languageInstruction = $this->isEnglish()
+            ? 'CRITICAL OUTPUT LANGUAGE: English ONLY. The "question" field in the JSON MUST be written entirely in natural, polite English (never Indonesian). Only output the literal token "WAWANCARA_SELESAI" if all goals are completely met.'
+            : $this->languageInstruction();
 
         $useProtoPersona = $ticket?->use_proto_persona;
         $useProtoPersona = $useProtoPersona === null ? true : (bool) $useProtoPersona;
@@ -1027,6 +1250,8 @@ Informasi tentang project:
 
 Tujuan wawancara dari tiket (jika ada):
 - {$goalText}
+
+{$consentGuardrails}
 
 Tujuan Anda:
 - Menggali kebutuhan dari stakeholder untuk project "{$project->name}".
@@ -1123,7 +1348,10 @@ PROMPT;
             return false;
         }
 
-        $messages = $session->messages()->orderBy('created_at')->get();
+        $messages = $session->messages()
+            ->where('is_redacted', false)
+            ->orderBy('created_at')
+            ->get();
 
         if ($messages->count() < 8) {
             return false;
@@ -1132,7 +1360,7 @@ PROMPT;
         $conversationText = $messages->map(function ($m) {
             $who = $m->sender === 'stakeholder' ? 'Stakeholder' : 'Agen';
 
-            return "{$who}: {$m->content}";
+            return "{$who}: {$m->effectiveContent()}";
         })->implode("\n");
 
         $system = <<<'SYS'
@@ -1212,12 +1440,15 @@ USER;
 
     public function generateAndStoreSummary(InterviewSession $session): Message
     {
-        $messages = $session->messages()->orderBy('created_at')->get();
+        $messages = $session->messages()
+            ->where('is_redacted', false)
+            ->orderBy('created_at')
+            ->get();
 
         $conversationText = $messages->map(function ($m) {
             $who = $m->sender === 'stakeholder' ? 'Stakeholder' : 'Agen';
 
-            return "{$who}: {$m->content}";
+            return "{$who}: {$m->effectiveContent()}";
         })->implode("\n");
 
         $stakeholder = $session->stakeholder;
@@ -1228,6 +1459,14 @@ USER;
             ->first();
 
         $personaText = $persona->content ?? $stakeholder->background ?? '';
+        $consentData = $this->resolveConsentData($session);
+        $excludedTopics = trim((string) ($consentData['excluded_topics'] ?? ''));
+        $excludedNoteEn = $excludedTopics !== ''
+            ? "\n5. Privacy guardrail: Do NOT repeat or include any sensitive/excluded data ({$excludedTopics}) in the summary."
+            : '';
+        $excludedNoteId = $excludedTopics !== ''
+            ? "\n5. Guardrail Privasi: JANGAN mencantumkan atau mengulang informasi sensitif/topik terlarang ({$excludedTopics}) di dalam ringkasan."
+            : '';
 
         $languageInstruction = $this->languageInstruction();
 
@@ -1245,10 +1484,10 @@ Writing Guidelines:
    - Describe the expected solution/features in functional terms.
 4. Format:
    - Write as cohesive narrative paragraphs.
-   - Do NOT use bullet lists/numbering or bold/italic formatting. Use plain text.
+   - Do NOT use bullet lists/numbering or bold/italic formatting. Use plain text.{$excludedNoteEn}
 
 End the summary with a polite confirmation question:
-"Please correct anything that is inaccurate or missing. Does this summary match your needs?"
+"Please correct anything that is inaccurate or missing. Does this summary match your needs? After this, you will still be able to review, edit, or redact your transcript and decide separately whether it may be used for research analysis."
 {$languageInstruction}
 SYS;
 
@@ -1277,10 +1516,10 @@ Panduan Penulisan:
    - Gambarkan solusi atau fitur yang mereka harapkan secara fungsional.
 4. Format:
    - Sajikan dalam bentuk paragraf narasi yang padu.
-   - JANGAN gunakan format list (bullet/numbering) ataupun teks tebal/miring. Gunakan teks biasa.
+   - JANGAN gunakan format list (bullet/numbering) ataupun teks tebal/miring. Gunakan teks biasa.{$excludedNoteId}
 
 Tutup ringkasan dengan kalimat konfirmasi yang sopan:
-"Mohon dikoreksi jika ada poin yang kurang tepat atau perlu ditambahkan. Apakah rangkuman ini sudah sesuai dengan kebutuhan Anda?"
+"Mohon dikoreksi jika ada poin yang kurang tepat atau perlu ditambahkan. Apakah rangkuman ini sudah sesuai dengan kebutuhan Anda? Setelah ini, Anda tetap dapat meninjau, mengoreksi, atau menghapus bagian transkrip serta memutuskan secara terpisah apakah wawancara ini boleh digunakan untuk analisis riset."
 {$languageInstruction}
 SYS;
 
