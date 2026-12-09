@@ -62,6 +62,9 @@
                         <a href="#faq-umum" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
                             {{ app()->getLocale() === 'en' ? 'General FAQ & Concepts' : 'FAQ Umum & Konsep' }}
                         </a>
+                        <a href="#faq-aiconsent" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
+                            {{ app()->getLocale() === 'en' ? 'AI-Consent & Data Rights FAQ' : 'FAQ AI-Consent & Hak Data' }}
+                        </a>
                         <a href="#faq-stakeholder" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
                             {{ app()->getLocale() === 'en' ? 'Stakeholder FAQ' : 'FAQ Stakeholder' }}
                         </a>
@@ -137,6 +140,82 @@
                         </div>
                     </section>
 
+                    {{-- AI-Consent & Data Rights FAQ (EN) --}}
+                    <section id="faq-aiconsent" class="bg-white border border-indigo-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                                <svg aria-hidden="true" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                </svg>
+                            </div>
+                            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+                                AI-Consent, Privacy &amp; Data Rights FAQ
+                            </h2>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent" checked="checked" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    Does CORA record my voice, camera, photos, or screen?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Answer:</strong> No. CORA is strictly a <strong>text-only</strong> AI interview platform. Only your chat messages are processed to produce your interview transcript — there is never any audio, voice, photo, camera, or video recording.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    Can I confirm my personal transcript copy but decline research analysis?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Answer:</strong> Yes. On the <strong>Transcript Review</strong> page, <em>Confirming Your Transcript Copy</em> is strictly separated from <em>Authorizing Research Analysis</em>. You can edit/redact lines, confirm your personal copy, decline research analysis, and still choose separately whether you welcome a follow-up interview.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    How do I edit a typo or remove a sensitive sentence I typed?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Answer:</strong> During the chat, you can type <code>delete my last answer</code> to redact your latest message immediately. After clicking <strong>End Interview (Stop)</strong> or <strong>Proceed to Review, Edit &amp; Redact Transcript</strong>, you can click <strong>Correct Text</strong> or <strong>Exclude / Redact</strong> on any of your replies. Redacted lines are never copied into your Participant Receipt, the Elicitor Report, or Analysis Exports.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    How do I withdraw my interview data after finishing?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Answer:</strong> Keep your unique <strong>Session Code</strong> (e.g., <code>CORA-XXXXXXXX</code>) shown on your Participant Receipt PDF. Within the withdrawal period, submit a withdrawal request from the Receipt page or send your Session Code via email/WhatsApp to the named researcher. Your session is immediately blocked and deleted within the Deletion SLA.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    [Admin] Why is the "Generate Interview Ticket" button locked on a new project?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Answer:</strong> CORA enforces a <strong>Dual Gatekeeper</strong> before releasing tickets: (1) <strong>AI-Consent</strong> must be 100% complete, conflict-free, and signed off in <strong>Preview &amp; Review ME4</strong>, and (2) all 16 checkpoints in the <strong>RMAR Walkthrough</strong> must be rated 2, 3, or N/A with a documented reason (zero 0/1 blockers).</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    [Admin] What file formats are supported for Explanatory Statement &amp; Consent Form?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Answer:</strong> CORA accepts <strong>.pdf, .doc, .docx, and .md</strong> (up to 10 MB). You can also click <strong>Extract Draft from Documents (AI)</strong> to auto-populate draft form fields — results remain in Draft status and must be reviewed and signed off by a human researcher in ME4 Preview before release.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     {{-- Stakeholder FAQ --}}
                     <section id="faq-stakeholder" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
@@ -155,7 +234,7 @@
                                     Q4: Can I pause the interview and continue on another day?
                                 </div>
                                 <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                    <p><strong>Answer:</strong> Absolutely. All message exchanges are automatically saved in real-time on the server. You can log back into your account anytime, open the 'My Interviews' menu, and click <strong>Continue</strong> to pick up right where you left off.</p>
+                                    <p><strong>Answer:</strong> Absolutely. Click <strong>Pause Interview</strong> (or type <code>pause</code>) to freeze the chat immediately with <strong>no auto-resume timer</strong>. All messages are saved in real-time; whenever you return, check the readiness confirmation box and click <strong>Resume Interview</strong> to continue.</p>
                                 </div>
                             </div>
 
@@ -199,7 +278,7 @@
                                     Q7: Why can't the project summary document (SRS Resume) be generated yet?
                                 </div>
                                 <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                    <p><strong>Answer:</strong> The project summary document requires at least 1 stakeholder interview session that has been finalized through the agreement confirmation stage (Agreement of Communication / AoC) with a 'Completed' status.</p>
+                                    <p><strong>Answer:</strong> The project SRS resume and Analysis Export strictly require at least 1 stakeholder session that has both a <strong>Confirmed Transcript</strong> (<code>transcript_state = confirmed</code>) AND explicit <strong>Research Analysis Permission</strong> (<code>data_usage_state = allowed</code>). Sessions that declined analysis or withdrew data are automatically excluded.</p>
                                 </div>
                             </div>
 
@@ -267,6 +346,11 @@
                                         <td>Use an updated version of Chrome or Firefox and ensure JavaScript is enabled.</td>
                                     </tr>
                                     <tr>
+                                        <td class="font-bold text-slate-900">Chat Input Locked / Paused Banner Shown</td>
+                                        <td>You paused the session earlier (CORA never auto-resumes paused interviews).</td>
+                                        <td>Check the readiness confirmation checkbox on the amber Pause banner and click <strong>Resume Interview</strong>, or click <strong>End &amp; Review Transcript</strong>.</td>
+                                    </tr>
+                                    <tr>
                                         <td class="font-bold text-slate-900">Forgot Stakeholder Account Password</td>
                                         <td>Forgotten password registered during account creation.</td>
                                         <td>Contact your project admin through the live support button to request an account password reset.</td>
@@ -313,6 +397,11 @@
                                         <td>Ensure at least 1 stakeholder has completed their session with 'Completed' status.</td>
                                     </tr>
                                     <tr>
+                                        <td class="font-bold text-slate-900">Cannot Publish AI-Consent / Ticket Creation Locked</td>
+                                        <td>Missing required consent fields, audio/video recording wording conflict, rejected ME4 passage, or RMAR checkpoints rated 0/1.</td>
+                                        <td>Check the readiness sidebar in <em>Manage AI-Consent</em>, fix any media/rejected passage warnings in <em>Preview &amp; Review ME4</em>, sign off, and ensure all 16 RMAR checkpoints have zero 0/1 blockers.</td>
+                                    </tr>
+                                    <tr>
                                         <td class="font-bold text-slate-900">Ticket 'Max Uses' Quota Exhausted</td>
                                         <td>Number of stakeholders attempting to join exceeded the issued ticket quota.</td>
                                         <td>Create a new ticket or add stakeholders to the project via the project management panel.</td>
@@ -351,6 +440,18 @@
                             </div>
                             <div class="p-3 bg-slate-50 border rounded-xl">
                                 <strong>Software Requirements Specification (SRS):</strong> Formal specification document containing system functional and non-functional requirements.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>AI-Consent Gateway:</strong> Pre-interview informed consent screen that locks chat access until explicit participant agreement is recorded, separating mandatory from optional choices.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>ME4 ("Review Before Release" &amp; "Show Who Checked It"):</strong> Human researcher sign-off workflow that freezes approved consent text into an immutable snapshot and discloses source docs, drafting AI model, and named reviewer.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>RMAR Walkthrough:</strong> 16-checkpoint ethical readiness audit across Reach (RE), Meaning (ME), Authority (AU), and Revision (RV) that gates ticket release.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>Transcript Redaction &amp; Participant Receipt:</strong> Line-level removal of sensitive replies (never copied into exports/reports) paired with a downloadable PDF receipt and unique Session Code for data withdrawal.
                             </div>
                         </div>
                     </section>
@@ -402,6 +503,82 @@
                         </div>
                     </section>
 
+                    {{-- FAQ AI-Consent & Hak Data (ID) --}}
+                    <section id="faq-aiconsent" class="bg-white border border-indigo-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                                <svg aria-hidden="true" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                                </svg>
+                            </div>
+                            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+                                FAQ AI-Consent, Privasi &amp; Hak Data Peserta
+                            </h2>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent-id" checked="checked" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    Apakah CORA merekam suara, kamera, foto, atau layar saya?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Jawaban:</strong> Tidak. CORA adalah platform wawancara AI <strong>murni berbasis teks (text-only)</strong>. Hanya pesan teks percakapan yang diproses untuk menyusun transkrip — tidak pernah ada rekaman audio, suara, foto, kamera, maupun video.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent-id" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    Bolehkah saya mengonfirmasi salinan transkrip pribadi namun menolak analisis riset?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Jawaban:</strong> Boleh. Di halaman <strong>Review Transkrip</strong>, <em>Konfirmasi Salinan Transkrip</em> dipisahkan secara mutlak dari <em>Izin Penggunaan untuk Analisis Riset</em>. Anda dapat mengedit/menghapus baris, mengonfirmasi salinan pribadi, menolak analisis riset, serta tetap memilih terpisah apakah bersedia dihubungi untuk wawancara lanjutan (<em>follow-up</em>).</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent-id" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    Bagaimana cara mengedit salah ketik (typo) atau menghapus kalimat sensitif?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Jawaban:</strong> Saat masih di ruang chat, Anda bisa mengetik <code>hapus jawaban saya</code> untuk langsung meredaksi pesan terakhir. Setelah klik <strong>Akhiri Sesi (Stop)</strong> atau tombol hijau <strong>Lanjut ke Review, Edit &amp; Hapus Transkrip</strong>, klik <strong>Koreksi Teks</strong> atau <strong>Jangan Sertakan / Redact</strong> pada baris mana pun. Baris yang dihapus tidak akan pernah disalin ke Participant Receipt, Laporan Elicitor, maupun Ekspor Analisis.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent-id" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    Bagaimana cara menarik kembali data wawancara saya setelah sesi selesai?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Jawaban:</strong> Simpan <strong>Kode Sesi unik</strong> (misal <code>CORA-XXXXXXXX</code>) pada Participant Receipt PDF Anda. Dalam tenggat waktu penarikan, ajukan penarikan melalui tombol form web pada halaman Receipt atau kirim Kode Sesi melalui email/WhatsApp kepada peneliti. Data Anda langsung diblokir dan dihapus permanen sesuai SLA penghapusan.</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent-id" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    [Admin] Mengapa tombol "Generate Tiket Wawancara" masih terkunci di proyek baru?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Jawaban:</strong> CORA menerapkan <strong>Dual Gatekeeper</strong> sebelum tiket dapat diterbitkan: (1) <strong>AI-Consent</strong> harus lengkap 100%, bebas konflik, dan di-<em>sign-off</em> pada <strong>Preview &amp; Review ME4</strong>, serta (2) seluruh 16 <em>checkpoint</em> pada <strong>RMAR Walkthrough</strong> bernilai 2, 3, atau N/A beralasan (nol pemblokir nilai 0/1).</p>
+                                </div>
+                            </div>
+
+                            <div class="collapse collapse-plus bg-slate-50 border border-slate-200 rounded-2xl">
+                                <input type="radio" name="faq-accordion-consent-id" />
+                                <div class="collapse-title font-bold text-slate-900 text-sm sm:text-base">
+                                    [Admin] Format file apa saja yang didukung untuk Explanatory Statement &amp; Consent Form?
+                                </div>
+                                <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                    <p><strong>Jawaban:</strong> CORA mendukung format <strong>.pdf, .doc, .docx, dan .md</strong> (maks. 10 MB). Anda juga dapat mengklik <strong>Ekstrak Draf dari Dokumen (AI)</strong> agar AI membantu mengisi draf form secara otomatis — hasil tetap berstatus Draft dan wajib ditinjau serta di-<em>sign-off</em> peneliti manusia di Preview ME4 sebelum dirilis.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     {{-- FAQ Stakeholder --}}
                     <section id="faq-stakeholder" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
@@ -420,7 +597,7 @@
                                     Q4: Apakah saya bisa menjeda (pause) wawancara dan melanjutkannya di hari lain?
                                 </div>
                                 <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                    <p><strong>Jawaban:</strong> Sangat bisa. Seluruh pertukaran pesan tersimpan otomatis secara real-time di server. Anda cukup login kembali ke akun Anda kapan saja, buka menu 'Wawancara Saya', dan klik tombol <strong>Lanjutkan</strong> untuk meneruskan obrolan.</p>
+                                    <p><strong>Jawaban:</strong> Sangat bisa. Klik tombol <strong>Jeda (Pause)</strong> (atau ketik <code>jeda</code>) untuk membekukan chat seketika <strong>tanpa timer auto-resume</strong>. Seluruh pesan tersimpan real-time; saat siap kembali, centang konfirmasi kesiapan pada banner jeda lalu klik <strong>Lanjutkan Wawancara</strong>.</p>
                                 </div>
                             </div>
 
@@ -464,7 +641,7 @@
                                     Q7: Mengapa dokumen resume proyek (SRS Resume) belum bisa di-generate?
                                 </div>
                                 <div class="collapse-content text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                    <p><strong>Jawaban:</strong> Dokumen resume proyek memerlukan minimal 1 sesi wawancara stakeholder yang telah tuntas hingga tahap konfirmasi kesepakatan (Agreement of Communication / AoC) berstatus 'Completed'.</p>
+                                    <p><strong>Jawaban:</strong> Dokumen resume SRS dan Analysis Export secara ketat memerlukan minimal 1 sesi wawancara stakeholder yang telah memiliki <strong>Transkrip Terkonfirmasi</strong> (<code>transcript_state = confirmed</code>) DAN <strong>Izin Analisis Riset</strong> (<code>data_usage_state = allowed</code>). Sesi yang menolak analisis atau menarik data otomatis dikecualikan.</p>
                                 </div>
                             </div>
 
@@ -532,6 +709,11 @@
                                         <td>Gunakan Chrome atau Firefox versi terbaru dan pastikan JavaScript aktif.</td>
                                     </tr>
                                     <tr>
+                                        <td class="font-bold text-slate-900">Kotak Chat Terkunci / Muncul Banner Dijeda</td>
+                                        <td>Anda sebelumnya menekan tombol Jeda (CORA tidak pernah melanjutkan sesi secara otomatis).</td>
+                                        <td>Centang kotak konfirmasi kesiapan pada banner kuning Jeda lalu klik <strong>Lanjutkan Wawancara</strong>, atau klik <strong>Akhiri &amp; Review Transkrip</strong>.</td>
+                                    </tr>
+                                    <tr>
                                         <td class="font-bold text-slate-900">Lupa Password Akun Stakeholder</td>
                                         <td>Lupa kata sandi yang didaftarkan saat registrasi.</td>
                                         <td>Hubungi admin proyek Anda melalui tombol bantuan untuk meminta reset password akun.</td>
@@ -578,6 +760,11 @@
                                         <td>Pastikan minimal ada 1 stakeholder yang telah menuntaskan sesi wawancara hingga berstatus 'Completed'.</td>
                                     </tr>
                                     <tr>
+                                        <td class="font-bold text-slate-900">AI-Consent Gagal Disetujui / Pembuatan Tiket Terkunci</td>
+                                        <td>Masih ada kolom wajib kosong, teks menyebut rekaman audio/video, ada bagian ME4 berstatus Ditolak, atau checkpoint RMAR bernilai 0/1.</td>
+                                        <td>Periksa panel kesiapan di <em>Kelola AI-Consent</em>, perbaiki peringatan media/bagian Ditolak di <em>Preview &amp; Review ME4</em>, lakukan Sign-off, dan pastikan seluruh 16 checkpoint RMAR bebas nilai 0/1.</td>
+                                    </tr>
+                                    <tr>
                                         <td class="font-bold text-slate-900">Quota Tiket 'Max Uses' Habis</td>
                                         <td>Jumlah stakeholder yang mencoba bergabung melebihi kuota tiket yang diterbitkan.</td>
                                         <td>Buat tiket baru atau tambahkan stakeholder pada proyek tersebut melalui panel manajemen proyek.</td>
@@ -616,6 +803,18 @@
                             </div>
                             <div class="p-3 bg-slate-50 border rounded-xl">
                                 <strong>Software Requirements Specification (SRS):</strong> Dokumen spesifikasi formal yang memuat kebutuhan fungsional dan non-fungsional sistem.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>AI-Consent Gateway:</strong> Layar persetujuan eksplisit pra-wawancara yang mengunci ruang chat sampai peserta memberi persetujuan, memisahkan pilihan wajib dari opsional.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>ME4 ("Review Before Release" &amp; "Show Who Checked It"):</strong> Alur peninjauan &amp; <em>sign-off</em> peneliti manusia yang membekukan teks persetujuan terverifikasi dan menampilkan dokumen sumber, model AI draf, serta peneliti pemeriksa.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>RMAR Walkthrough:</strong> Audit internal 16 <em>checkpoint</em> pada dimensi Reach (RE), Meaning (ME), Authority (AU), dan Revision (RV) yang menjadi gatekeeper rilis tiket.
+                            </div>
+                            <div class="p-3 bg-slate-50 border rounded-xl">
+                                <strong>Redaksi Transkrip &amp; Participant Receipt:</strong> Penghapusan baris sensitif oleh peserta (tidak pernah disalin ke ekspor/laporan) disertai bukti partisipasi PDF dan Kode Sesi unik untuk penarikan data.
                             </div>
                         </div>
                     </section>

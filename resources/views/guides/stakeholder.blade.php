@@ -20,8 +20,8 @@
                     </h1>
                     <p class="text-slate-600 text-sm sm:text-base max-w-2xl">
                         {{ app()->getLocale() === 'en' 
-                            ? 'Step-by-step guide for interviewees in software requirements elicitation sessions with the CORA AI Assistant.' 
-                            : 'Panduan langkah demi langkah bagi narasumber dalam mengikuti wawancara elisitasi kebutuhan perangkat lunak bersama Asisten AI CORA.' }}
+                            ? 'Step-by-step guide for interviewees covering explicit AI-Consent, text-only chat interviews, in-session controls (Skip/Pause/Stop), transcript editing & redaction, and data withdrawal rights.' 
+                            : 'Panduan langkah demi langkah bagi narasumber mencakup persetujuan eksplisit AI-Consent, wawancara teks murni, kontrol sesi (Skip/Pause/Stop), edit & redaksi transkrip, serta hak penarikan data.' }}
                     </p>
                 </div>
 
@@ -77,11 +77,17 @@
                         <a href="#konteks" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
                             {{ app()->getLocale() === 'en' ? 'Filling 5 Context Dimensions' : 'Mengisi 5 Dimensi Konteks' }}
                         </a>
-                        <a href="#wawancara" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
-                            {{ app()->getLocale() === 'en' ? 'Chat Session & Answering Tips' : 'Sesi Chat & Tips Menjawab' }}
+                        <a href="#ai-consent-gateway" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
+                            {{ app()->getLocale() === 'en' ? 'AI-Consent & Transparency' : 'Layar AI-Consent & Transparansi' }}
                         </a>
-                        <a href="#aoc" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
-                            {{ app()->getLocale() === 'en' ? 'Summary Confirmation (AoC)' : 'Konfirmasi Ringkasan (AoC)' }}
+                        <a href="#wawancara" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
+                            {{ app()->getLocale() === 'en' ? 'Chat Session & Controls' : 'Sesi Chat & Kontrol Sesi' }}
+                        </a>
+                        <a href="#review-transkrip" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
+                            {{ app()->getLocale() === 'en' ? 'Transcript Review & Data Choices' : 'Review Transkrip & Izin Data' }}
+                        </a>
+                        <a href="#receipt-withdrawal" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
+                            {{ app()->getLocale() === 'en' ? 'Receipt & Data Withdrawal' : 'Receipt & Penarikan Data' }}
                         </a>
                         <a href="#riwayat" class="block px-3 py-2 rounded-lg text-slate-700 hover:text-primary hover:bg-primary/5 transition-colors">
                             {{ app()->getLocale() === 'en' ? 'Interview History' : 'Riwayat Wawancara' }}
@@ -301,24 +307,79 @@
                             </div>
 
                             <p class="text-xs text-slate-600">
-                                After completing the 5 points above, click <strong>Start Interview</strong> to enter the Chat Room.
+                                After completing the 5 points above, click <strong>Start Interview</strong> — CORA will first open the <strong>AI-Consent Gateway</strong> before any chat message is processed.
                             </p>
                         </div>
                     </section>
 
-                    {{-- Interview Session & Tips --}}
+                    {{-- AI-Consent Gateway --}}
+                    <section id="ai-consent-gateway" class="bg-white border border-indigo-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg">
+                                6
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Pre-Interview • Explicit Informed Consent</span>
+                                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+                                    AI-Consent Gateway &amp; Source Transparency
+                                </h2>
+                            </div>
+                        </div>
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            Before the chat room opens, CORA displays the human-reviewed <strong>AI-Consent Gateway</strong> so you understand your rights and boundaries in full:
+                        </p>
+                        <div class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900">Strictly Text-Only &amp; Clear Boundaries:</strong>
+                                <p class="text-slate-600">CORA is a <strong>text-only</strong> AI interview — there is <strong>no audio, voice, photo, camera, or video recording</strong>. You can see permitted vs. prohibited topics (do not share National ID, home address, passwords, health, or financial details) and download the official <em>Explanatory Statement</em> &amp; <em>Consent Form</em>.</p>
+                            </div>
+                            <div class="p-4 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-1">
+                                <strong class="text-indigo-950">"Show Who Checked It" (ME4) &amp; Preferences (RE3):</strong>
+                                <p class="text-indigo-900/90">See which source documents, AI model, and named researcher reviewed the consent wording (noting that live AI replies are generated automatically). Select your preferred <strong>Language (ID/EN)</strong> and <strong>Display Font Size</strong> with live preview.</p>
+                            </div>
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900">Separated Mandatory vs. Optional Checkboxes:</strong>
+                                <p class="text-slate-600">All checkboxes start unchecked. Only the basic text-interview consent is required to begin; declining optional <em>Anonymous Quoting</em> or <em>Future Research Reuse</em> <strong>never</strong> blocks you from participating.</p>
+                            </div>
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900">Three Pressure-Free Actions:</strong>
+                                <p class="text-slate-600">Choose <strong>I Agree and Begin Interview</strong>, click <strong>I Have a Question</strong> (holds the session while sending your question to the researcher), or click <strong>I Decline</strong> to exit cleanly with zero penalty.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    {{-- Interview Session & Controls --}}
                     <section id="wawancara" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
-                                6
+                                7
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-                                Conducting Interview Sessions in Chat Room & Answering Tips
+                                Conducting Interview Sessions, In-Session Controls &amp; Tips
                             </h2>
                         </div>
-                        <p class="text-slate-600 leading-relaxed">
-                            The Interview Room is styled like a modern instant messaging app. AI assistant messages appear on the left, and your responses on the right.
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            The Interview Room is styled like a modern text chat. AI assistant messages appear on the left, and your responses on the right. You remain in full control at every turn via the persistent <strong>Action Bar</strong> at the top of the chat (or by typing natural commands):
                         </p>
+
+                        <div id="kontrol-sesi" class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+                                <strong class="text-slate-900">Skip Question (<code>skip</code> / <code>lewati</code>):</strong>
+                                <p class="text-slate-600 mt-0.5">Skip any question you prefer not to answer; CORA immediately moves on without pressure.</p>
+                            </div>
+                            <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl">
+                                <strong class="text-amber-950">Pause Interview (<code>pause</code> / <code>jeda</code>):</strong>
+                                <p class="text-amber-900/90 mt-0.5">Freezes chat input immediately with <strong>no auto-resume timer</strong>. Resumes only after you explicitly confirm readiness.</p>
+                            </div>
+                            <div class="p-3.5 bg-rose-50/70 border border-rose-200 rounded-2xl">
+                                <strong class="text-rose-950">End Interview / Stop (<code>stop</code> / <code>akhiri</code>):</strong>
+                                <p class="text-rose-900/90 mt-0.5">Stops the session instantly, places data on hold (<code>held</code>), and opens Transcript Review.</p>
+                            </div>
+                            <div class="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl">
+                                <strong class="text-blue-950">My Rights &amp; Contacts + Delete Last Answer:</strong>
+                                <p class="text-blue-900/90 mt-0.5">Type <code>delete my last answer</code> to redact your last reply on the spot, or open <strong>My Rights &amp; Contacts</strong> anytime to view your Session Code, contacts, topic rules, change text size/language, or message the researcher. If you ask an ethics/policy detail not in the official source documents, CORA honestly directs you to the named researcher instead of guessing.</p>
+                            </div>
+                        </div>
 
                         <div class="border border-blue-200 bg-blue-50/50 rounded-2xl p-5 space-y-3">
                             <h4 class="font-bold text-blue-900 text-sm uppercase tracking-wider flex items-center gap-1.5">
@@ -341,39 +402,57 @@
                         </div>
                     </section>
 
-                    {{-- AoC --}}
-                    <section id="aoc" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                    {{-- AoC & Transcript Review --}}
+                    <section id="review-transkrip" class="bg-white border border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                        <div id="aoc" class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">
+                                8
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Post-Interview • Granular Review &amp; Separate Permissions</span>
+                                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+                                    Summary Confirmation (AoC), Transcript Editing &amp; Separate Data Choices
+                                </h2>
+                            </div>
+                        </div>
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            When all goals are covered, CORA presents a needs summary (<strong>AoC</strong>) along with a green banner button <strong>Proceed to Review, Edit &amp; Redact Transcript</strong> (also accessible anytime via <strong>End Interview (Stop)</strong>). Your data remains on hold until you review it:
+                        </p>
+                        <div class="grid sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900 font-bold">1. Edit Text or Redact Any Line:</strong>
+                                <p class="text-slate-600">On the Transcript Review page, click <strong>Correct Text</strong> on any of your replies to fix typos/phrasing, or click <strong>Exclude / Redact</strong> to permanently remove sensitive lines. Redacted text is <strong>never</strong> copied into your Receipt, the Elicitor Report, or Analysis Exports.</p>
+                            </div>
+                            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1">
+                                <strong class="text-emerald-950 font-bold">2. Strictly Separate Decisions:</strong>
+                                <p class="text-emerald-900"><strong>Confirming your transcript copy</strong> is strictly separated from <strong>authorizing research analysis</strong>. You can confirm your personal copy while leaving research analysis unchecked (declined), and independently choose whether you welcome a <strong>follow-up interview</strong>, anonymous quoting, or future reuse.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    {{-- Participant Receipt & Data Withdrawal --}}
+                    <section id="receipt-withdrawal" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
-                                7
+                                9
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-                                Requirements Summary Confirmation (Agreement of Communication / AoC)
+                                Participant Receipt (PDF) &amp; Data Withdrawal Rights
                             </h2>
                         </div>
-                        <p class="text-slate-600 leading-relaxed">
-                            After all topics are explored, the interview reaches the final phase: <strong>Agreement of Communication (AoC)</strong>. The AI will summarize your requirement points and request your validation.
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            After saving your review decisions, CORA issues a <strong>Participant Receipt</strong> (viewable online and downloadable as a <strong>PDF</strong>) containing your unique <strong>Session Code</strong> (<code>CORA-XXXXXXXX</code>), your corrected transcript (without redacted lines), your saved permission choices, the ME4 reviewer disclosure, and your withdrawal deadline.
                         </p>
-                        <div class="grid sm:grid-cols-2 gap-4 text-sm">
-                            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1">
-                                <strong class="text-emerald-900 font-bold">1. Approving the Summary:</strong>
-                                <p class="text-xs text-emerald-800">If the summary is complete and correct, type "Agreed" or "Looks good", then click <strong>Send Confirmation</strong>.</p>
-                            </div>
-                            <div class="p-4 bg-amber-50 border border-amber-200 rounded-2xl space-y-1">
-                                <strong class="text-amber-900 font-bold">2. Providing Corrections / Additions:</strong>
-                                <p class="text-xs text-amber-800">If anything is missing or inaccurate, type your feedback. The AI will update its summary draft automatically.</p>
-                            </div>
+                        <div class="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl text-xs sm:text-sm text-amber-950 leading-relaxed">
+                            <strong>How to Withdraw Your Data:</strong> Within the project's withdrawal window (e.g., 14 days from transcript confirmation), you may request withdrawal via the built-in web button on your Receipt/Review page, or by sending your unique Session Code (<code>CORA-XXXXXXXX</code>) via email or phone/WhatsApp to the named researcher. Your session is immediately blocked from research analysis and permanently deleted within the Deletion SLA.
                         </div>
-                        <p class="text-xs text-slate-500">
-                            * Once approved, the session status updates to <strong>Completed</strong> and the summary is permanently saved.
-                        </p>
                     </section>
 
                     {{-- History & Support Chat --}}
                     <section id="riwayat" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
-                                8
+                                10
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
                                 Interview Session History & Live Support Service
@@ -592,24 +671,79 @@
                             </div>
 
                             <p class="text-xs text-slate-600">
-                                Setelah mengisi 5 poin di atas, klik tombol <strong>Mulai Wawancara</strong> untuk masuk ke Chat Room.
+                                Setelah mengisi 5 poin di atas, klik tombol <strong>Mulai Wawancara</strong> — CORA akan menampilkan <strong>Layar AI-Consent Gateway</strong> terlebih dahulu sebelum percakapan dimulai.
                             </p>
                         </div>
                     </section>
 
-                    {{-- Sesi Wawancara & Tips --}}
+                    {{-- Layar AI-Consent Gateway --}}
+                    <section id="ai-consent-gateway" class="bg-white border border-indigo-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg">
+                                6
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Pra-Wawancara • Persetujuan Eksplisit</span>
+                                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+                                    Layar AI-Consent Gateway &amp; Transparansi Sumber
+                                </h2>
+                            </div>
+                        </div>
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            Sebelum ruang chat terbuka, CORA menampilkan layar <strong>AI-Consent Gateway</strong> yang telah diperiksa oleh peneliti manusia agar Anda memahami hak dan batasan studi secara utuh:
+                        </p>
+                        <div class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900">Murni Teks &amp; Batasan Topik Jelas:</strong>
+                                <p class="text-slate-600">Wawancara CORA <strong>murni berbasis teks</strong> — <strong>tidak ada rekaman audio, suara, foto, kamera, maupun video</strong>. Anda dapat membaca topik yang diizinkan vs topik yang dilarang (jangan bagikan NIK, alamat rumah, kata sandi, data kesehatan/finansial) serta mengunduh <em>Explanatory Statement</em> &amp; <em>Consent Form</em> resmi.</p>
+                            </div>
+                            <div class="p-4 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-1">
+                                <strong class="text-indigo-950">Blok "Siapa yang Memeriksa" (ME4) &amp; Preferensi (RE3):</strong>
+                                <p class="text-indigo-900/90">Lihat dokumen sumber, model AI, dan peneliti bernama yang memeriksa teks persetujuan (dengan catatan balasan chat langsung dihasilkan otomatis oleh AI). Pilih <strong>Bahasa (ID/EN)</strong> dan <strong>Ukuran Teks Tampilan</strong> yang langsung berubah secara <em>real-time</em>.</p>
+                            </div>
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900">Checkbox Wajib vs Opsional Terpisah:</strong>
+                                <p class="text-slate-600">Seluruh kotak pilihan tidak dicentang secara bawaan. Hanya persetujuan dasar wawancara teks yang wajib; menolak opsi <em>Kutipan Anonim</em> maupun <em>Penggunaan Ulang Riset</em> <strong>tidak menghalangi</strong> Anda mengikuti wawancara.</p>
+                            </div>
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900">3 Tombol Aksi Tanpa Tekanan:</strong>
+                                <p class="text-slate-600">Pilih <strong>Saya Setuju dan Mulai Wawancara</strong>, klik <strong>Saya Ingin Bertanya</strong> (menahan sesi sambil mencatat pertanyaan ke peneliti), atau klik <strong>Saya Tidak Bersedia</strong> untuk mengakhiri tanpa sanksi apa pun.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    {{-- Sesi Wawancara & Kontrol Sesi --}}
                     <section id="wawancara" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
-                                6
+                                7
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-                                Menjalankan Sesi Wawancara di Chat Room & Tips Menjawab
+                                Menjalankan Sesi Wawancara, Kontrol Sesi &amp; Tips Menjawab
                             </h2>
                         </div>
-                        <p class="text-slate-600 leading-relaxed">
-                            Halaman Ruang Wawancara dirancang seperti aplikasi pesan instan modern (chat). Pesan AI berada di sisi kiri dan jawaban Anda di sisi kanan.
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            Halaman Ruang Wawancara dirancang seperti aplikasi pesan teks modern. Pesan AI berada di sisi kiri dan jawaban Anda di sisi kanan. Anda memegang kendali penuh di setiap giliran melalui <strong>Bilah Kontrol</strong> di atas chat (atau melalui perintah ketik):
                         </p>
+
+                        <div id="kontrol-sesi" class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+                                <strong class="text-slate-900">Lewati Pertanyaan (<code>lewati</code> / <code>skip</code>):</strong>
+                                <p class="text-slate-600 mt-0.5">Lewati pertanyaan apa pun yang tidak ingin dijawab; CORA langsung berpindah topik tanpa mendesak.</p>
+                            </div>
+                            <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl">
+                                <strong class="text-amber-950">Jeda Sesi (<code>jeda</code> / <code>pause</code>):</strong>
+                                <p class="text-amber-900/90 mt-0.5">Membekukan form chat seketika <strong>tanpa timer auto-resume</strong>. Sesi hanya berlanjut setelah Anda mencentang konfirmasi kesiapan.</p>
+                            </div>
+                            <div class="p-3.5 bg-rose-50/70 border border-rose-200 rounded-2xl">
+                                <strong class="text-rose-950">Akhiri Sesi / Stop (<code>stop</code> / <code>akhiri</code>):</strong>
+                                <p class="text-rose-900/90 mt-0.5">Menghentikan sesi seketika, menahan data (<code>held</code>), dan langsung membuka halaman Review Transkrip.</p>
+                            </div>
+                            <div class="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl">
+                                <strong class="text-blue-950">Hak Saya &amp; Kontak + Hapus Jawaban Terakhir:</strong>
+                                <p class="text-blue-900/90 mt-0.5">Ketik <code>hapus jawaban saya</code> untuk langsung meredaksi jawaban terakhir Anda, atau buka <strong>Hak Saya &amp; Kontak</strong> kapan saja untuk melihat Kode Sesi, kontak peneliti, batasan topik, mengubah bahasa/ukuran teks, atau mengirim pertanyaan ke peneliti. Jika Anda menanyakan detail etik/kebijakan yang tidak tercantum pada dokumen resmi, CORA jujur mengarahkan ke peneliti bernama tanpa mengarang jawaban.</p>
+                            </div>
+                        </div>
 
                         <div class="border border-blue-200 bg-blue-50/50 rounded-2xl p-5 space-y-3">
                             <h4 class="font-bold text-blue-900 text-sm uppercase tracking-wider flex items-center gap-1.5">
@@ -632,39 +766,57 @@
                         </div>
                     </section>
 
-                    {{-- AoC --}}
-                    <section id="aoc" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                    {{-- AoC & Review Transkrip --}}
+                    <section id="review-transkrip" class="bg-white border border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+                        <div id="aoc" class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">
+                                8
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pasca-Wawancara • Review Granular &amp; Pilihan Terpisah</span>
+                                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
+                                    Konfirmasi Ringkasan (AoC), Edit/Hapus Transkrip &amp; Pilihan Izin Data
+                                </h2>
+                            </div>
+                        </div>
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            Setelah tujuan wawancara tercapai, CORA menampilkan ringkasan kebutuhan (<strong>AoC</strong>) disertai banner hijau <strong>Lanjut ke Review, Edit &amp; Hapus Transkrip</strong> (juga dapat dibuka kapan saja melalui tombol <strong>Akhiri Sesi (Stop)</strong>). Data Anda tetap ditahan sampai Anda meninjaunya:
+                        </p>
+                        <div class="grid sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-1">
+                                <strong class="text-slate-900 font-bold">1. Koreksi Teks atau Hapus/Redact per Baris:</strong>
+                                <p class="text-slate-600">Di halaman Review Transkrip, klik <strong>Koreksi Teks</strong> pada jawaban mana pun untuk memperbaiki typo/redaksi, atau klik <strong>Jangan Sertakan / Redact</strong> untuk menghapus baris sensitif. Teks yang dihapus <strong>tidak akan pernah</strong> disalin ke Receipt, Laporan Elicitor, maupun Ekspor Analisis.</p>
+                            </div>
+                            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1">
+                                <strong class="text-emerald-950 font-bold">2. Keputusan Dipisahkan Secara Mutlak:</strong>
+                                <p class="text-emerald-900"><strong>Mengonfirmasi salinan transkrip pribadi</strong> dipisahkan dari <strong>mengizinkan analisis riset</strong>. Anda boleh mengonfirmasi salinan pribadi namun tetap menolak izin analisis riset, serta memilih terpisah apakah bersedia dihubungi untuk <strong>wawancara lanjutan (follow-up)</strong>, kutipan anonim, atau penggunaan ulang riset.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    {{-- Participant Receipt & Penarikan Data --}}
+                    <section id="receipt-withdrawal" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
-                                7
+                                9
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-                                Konfirmasi Ringkasan Kebutuhan (Agreement of Communication / AoC)
+                                Bukti Partisipasi (Participant Receipt PDF) &amp; Hak Penarikan Data
                             </h2>
                         </div>
-                        <p class="text-slate-600 leading-relaxed">
-                            Setelah seluruh topik selesai digali, wawancara masuk ke tahap akhir yaitu <strong>Agreement of Communication (AoC)</strong>. AI akan merangkum poin kebutuhan Anda dan meminta konfirmasi.
+                        <p class="text-slate-600 leading-relaxed text-sm">
+                            Setelah menyimpan keputusan review, CORA menerbitkan <strong>Participant Receipt</strong> (dapat dilihat di web &amp; diunduh sebagai <strong>PDF</strong>) berisi <strong>Kode Sesi unik</strong> (<code>CORA-XXXXXXXX</code>), transkrip versi terkoreksi (tanpa baris yang dihapus), ringkasan pilihan izin Anda, pernyataan pemeriksa ME4, serta batas waktu penarikan data.
                         </p>
-                        <div class="grid sm:grid-cols-2 gap-4 text-sm">
-                            <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1">
-                                <strong class="text-emerald-900 font-bold">1. Menyetujui Ringkasan:</strong>
-                                <p class="text-xs text-emerald-800">Jika rangkuman sudah lengkap dan benar, ketik "Sudah sesuai" atau "Setuju", lalu klik tombol <strong>Kirim Konfirmasi</strong>.</p>
-                            </div>
-                            <div class="p-4 bg-amber-50 border border-amber-200 rounded-2xl space-y-1">
-                                <strong class="text-amber-900 font-bold">2. Memberikan Koreksi / Tambahan:</strong>
-                                <p class="text-xs text-amber-800">Jika masih ada yang kurang, ketik koreksi Anda. AI akan memperbarui draf ringkasannya secara otomatis.</p>
-                            </div>
+                        <div class="p-4 bg-amber-50/70 border border-amber-200 rounded-2xl text-xs sm:text-sm text-amber-950 leading-relaxed">
+                            <strong>Cara Menarik Data (Withdrawal):</strong> Dalam tenggat penarikan proyek (mis. 14 hari sejak konfirmasi transkrip), Anda dapat mengajukan penarikan melalui tombol form web di halaman Receipt/Review, atau mengirim Kode Sesi unik (<code>CORA-XXXXXXXX</code>) melalui email maupun telepon/WhatsApp kepada peneliti. Sesi langsung diblokir dari analisis riset dan dihapus permanen sesuai SLA penghapusan.
                         </div>
-                        <p class="text-xs text-slate-500">
-                            * Setelah Anda menyetujui, sesi berstatus <strong>Completed</strong> dan ringkasan tersimpan permanen.
-                        </p>
                     </section>
 
                     {{-- Riwayat & Support Chat --}}
                     <section id="riwayat" class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
-                                8
+                                10
                             </div>
                             <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
                                 Riwayat Sesi Wawancara & Layanan Bantuan Langsung
