@@ -98,9 +98,17 @@ class ConsentController extends Controller
             App::setLocale($preferredLang);
         }
 
+        $durationMinutes = $published['estimated_duration_minutes']
+            ?? $consent?->estimated_duration_minutes;
+        $durationMinutes = is_numeric($durationMinutes) && (int) $durationMinutes > 0
+            ? (int) $durationMinutes
+            : null;
+
+        $startedNow = now();
+
         $session->update([
             'consent_version' => $published['version'] ?? ($consent?->version ?? '1.0'),
-            'consent_given_at' => now(),
+            'consent_given_at' => $startedNow,
             'consent_declined_at' => null,
             'allow_quotes' => $request->boolean('allow_quotes'),
             'allow_reuse' => $request->boolean('allow_reuse'),
@@ -110,7 +118,9 @@ class ConsentController extends Controller
             'transcript_state' => InterviewSession::TRANSCRIPT_DRAFT,
             'data_usage_state' => InterviewSession::DATA_HELD,
             'status' => 'ongoing',
-            'started_at' => $session->started_at ?? now(),
+            'started_at' => $startedNow,
+            'duration_limit_minutes' => $durationMinutes,
+            'paused_seconds' => 0,
             'consent_snapshot' => $published,
         ]);
 

@@ -65,13 +65,41 @@
                             • {{ __('Kode Sesi') }}: <span class="font-mono font-bold">{{ $session->session_code }}</span>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if (!empty($durationMinutes) && $remainingSeconds !== null && $session->status !== 'completed' && $session->session_state !== \App\Models\InterviewSession::SESSION_COMPLETED)
+                            @php
+                                $initSec = max(0, (int) $remainingSeconds);
+                                $initH = intdiv($initSec, 3600);
+                                $initM = intdiv($initSec % 3600, 60);
+                                $initS = $initSec % 60;
+                                $initFormatted = $initH > 0
+                                    ? sprintf('%02d:%02d:%02d', $initH, $initM, $initS)
+                                    : sprintf('%02d:%02d', $initM, $initS);
+                                $pillClass = !empty($isPaused)
+                                    ? 'bg-amber-100 border-amber-300 text-amber-950'
+                                    : ($initSec <= 60
+                                        ? 'bg-rose-100 border-rose-300 text-rose-900'
+                                        : ($initSec <= 180
+                                            ? 'bg-amber-100 border-amber-300 text-amber-950'
+                                            : 'bg-white/15 border-white/30 text-white'));
+                            @endphp
+                            <div id="interview-countdown-pill"
+                                title="{{ __('Acuan durasi wawancara: :minutes menit (dari AI-Consent)', ['minutes' => $durationMinutes]) }}"
+                                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold transition-colors {{ $pillClass }}">
+                                <svg aria-hidden="true" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span id="interview-countdown-label">{{ !empty($isPaused) ? __('Sisa (Dijeda)') : __('Sisa Waktu') }}:</span>
+                                <span id="interview-countdown-value" class="font-mono font-bold tabular-nums text-sm">{{ $initFormatted }}</span>
+                            </div>
+                        @endif
+
                         @if($session->status === 'completed' || $session->session_state === \App\Models\InterviewSession::SESSION_COMPLETED)
-                            <span class="badge badge-success text-white">{{ __('Selesai') }}</span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500 text-white whitespace-nowrap">{{ __('Selesai') }}</span>
                         @elseif(!empty($isPaused))
-                            <span class="badge badge-warning">{{ __('Dijeda (Paused)') }}</span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-300 text-amber-950 whitespace-nowrap">{{ __('Dijeda (Paused)') }}</span>
                         @else
-                            <span class="badge badge-outline badge-lg bg-white text-slate-800">{{ __('Berjalan') }}</span>
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white text-slate-800 whitespace-nowrap">{{ __('Berjalan') }}</span>
                         @endif
                     </div>
                 </div>
@@ -145,7 +173,7 @@
                     <div class="p-5 bg-amber-50 border-b border-amber-200 space-y-3">
                         <div class="text-sm font-bold text-amber-900">{{ __('Sesi Wawancara Sedang Dijeda (Paused)') }}</div>
                         <p class="text-xs text-amber-800 leading-relaxed">
-                            {{ __('Input pesan dibekukan dan tidak ada permintaan AI yang berjalan. Tidak ada timer auto-resume. Silakan konfirmasi kesiapan Anda jika ingin melanjutkan wawancara.') }}
+                            {{ __('Input pesan dibekukan dan tidak ada permintaan AI yang berjalan. Timer hitung mundur berhenti sementara dan tidak ada auto-resume. Silakan konfirmasi kesiapan Anda jika ingin melanjutkan wawancara.') }}
                         </p>
                         <form action="{{ route('interview.resume', $session->id) }}" method="POST" class="flex flex-col sm:flex-row sm:items-center gap-3">
                             @csrf
@@ -272,6 +300,8 @@
                             <p class="text-sm text-slate-500">
                                 @if (!empty($isPaused))
                                     {{ __('Form pesan dikunci selama sesi dijeda. Konfirmasi kesiapan pada panel jeda di atas untuk melanjutkan.') }}
+                                @elseif (!empty($isDurationExpired))
+                                    {{ __('Durasi wawancara (:minutes menit) telah selesai. Data Anda aman dan ditahan (held) — silakan tinjau, edit/hapus baris transkrip, dan tentukan pilihan izin data Anda.', ['minutes' => $durationMinutes ?? '-']) }}
                                 @else
                                     {{ __('Sesi ini sudah tidak dapat menerima pesan baru. Silakan tinjau transkrip dan tentukan pilihan penggunaan data Anda.') }}
                                 @endif
@@ -663,6 +693,14 @@
                     .catch(error => {
                         console.error('Error:', error);
                         scheduleHideTyping(0);
+
+                        if (error && error.duration_expired && error.redirect) {
+                            showNotification('info', error.error || @json(__('Durasi wawancara telah selesai. Mengarahkan Anda ke halaman Review Transkrip...')));
+                            if (textarea) textarea.disabled = true;
+                            if (btn) btn.disabled = true;
+                            setTimeout(() => { window.location.href = error.redirect; }, 1200);
+                            return;
+                        }
                         
                         // Default friendly message as requested by user
                         let msg = i18nSystemBusyRetry;
@@ -774,6 +812,117 @@
                 };
                 return text.replace(/[&<>"']/g, function(m) { return map[m]; });
             }
+
+            // === LIVE INTERVIEW DURATION COUNTDOWN (ACUAN PERKIRAAN DURASI AI-CONSENT) ===
+            (function initDurationCountdown() {
+                const canRun = @json((bool) ($canInteract && !empty($durationMinutes) && $remainingSeconds !== null));
+                if (!canRun) return;
+
+                const pillEl = document.getElementById('interview-countdown-pill');
+                const valEl = document.getElementById('interview-countdown-value');
+                const labelEl = document.getElementById('interview-countdown-label');
+                if (!pillEl || !valEl) return;
+
+                const totalMinutes = @json((int) ($durationMinutes ?? 0));
+                const timeoutUrl = @json(route('interview.timeout', $session->id, false));
+                const reviewFallbackUrl = @json(route('interview.review', $session->id, false));
+                const csrfToken = document.querySelector('input[name="_token"]')?.value || '';
+
+                const i18nWarn3Min = @json(__('Perhatian: sisa waktu wawancara 3 menit lagi. Anda tetap dapat meninjau & mengedit transkrip setelah waktu selesai.'));
+                const i18nTimeUp = @json(__('Waktu wawancara (:minutes menit) telah selesai. Data Anda ditahan (held) dan Anda sedang diarahkan ke halaman Review Transkrip...', ['minutes' => $durationMinutes ?? '-']));
+                const i18nTimeUpLabel = @json(__('Waktu Habis'));
+
+                let deadlineMs = Date.now() + (@json((int) ($remainingSeconds ?? 0)) * 1000);
+                let warned3Min = @json((int) ($remainingSeconds ?? 0) <= 180);
+                let finishing = false;
+                let timerId = null;
+
+                function formatSec(sec) {
+                    const s = Math.max(0, Math.floor(sec));
+                    const h = Math.floor(s / 3600);
+                    const m = Math.floor((s % 3600) / 60);
+                    const rem = s % 60;
+                    const pad = n => String(n).padStart(2, '0');
+                    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(rem)}` : `${pad(m)}:${pad(rem)}`;
+                }
+
+                function applyTone(sec) {
+                    pillEl.classList.remove(
+                        'bg-white/15', 'border-white/30', 'text-white',
+                        'bg-amber-100', 'border-amber-300', 'text-amber-950',
+                        'bg-rose-100', 'border-rose-300', 'text-rose-900'
+                    );
+                    if (sec <= 60) {
+                        pillEl.classList.add('bg-rose-100', 'border-rose-300', 'text-rose-900');
+                    } else if (sec <= 180) {
+                        pillEl.classList.add('bg-amber-100', 'border-amber-300', 'text-amber-950');
+                    } else {
+                        pillEl.classList.add('bg-white/15', 'border-white/30', 'text-white');
+                    }
+                }
+
+                async function triggerAutoFinish() {
+                    if (finishing) return;
+                    finishing = true;
+
+                    valEl.textContent = '00:00';
+                    if (labelEl) labelEl.textContent = i18nTimeUpLabel + ':';
+                    applyTone(0);
+
+                    if (textarea) textarea.disabled = true;
+                    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+                    if (submitBtn) submitBtn.disabled = true;
+
+                    try {
+                        const res = await fetch(timeoutUrl, {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken
+                            }
+                        });
+                        const data = await res.json().catch(() => ({}));
+
+                        // Jika jam perangkat peserta sedikit lebih cepat dari server, sinkronkan ulang sisa detik
+                        if (data && data.expired === false && typeof data.remaining_seconds === 'number' && data.remaining_seconds > 0) {
+                            finishing = false;
+                            if (textarea) textarea.disabled = false;
+                            if (submitBtn) submitBtn.disabled = false;
+                            deadlineMs = Date.now() + (data.remaining_seconds * 1000);
+                            return;
+                        }
+
+                        if (timerId) clearInterval(timerId);
+                        showNotification('info', (data && data.message) ? data.message : i18nTimeUp);
+                        const target = (data && data.redirect) ? data.redirect : reviewFallbackUrl;
+                        setTimeout(() => { window.location.href = target; }, 1400);
+                    } catch (e) {
+                        if (timerId) clearInterval(timerId);
+                        showNotification('info', i18nTimeUp);
+                        setTimeout(() => { window.location.href = reviewFallbackUrl; }, 1600);
+                    }
+                }
+
+                function tick() {
+                    const remaining = Math.ceil((deadlineMs - Date.now()) / 1000);
+                    if (remaining <= 0) {
+                        triggerAutoFinish();
+                        return;
+                    }
+                    valEl.textContent = formatSec(remaining);
+                    applyTone(remaining);
+
+                    if (!warned3Min && totalMinutes > 3 && remaining <= 180) {
+                        warned3Min = true;
+                        showNotification('info', i18nWarn3Min);
+                    }
+                }
+
+                tick();
+                timerId = setInterval(tick, 500);
+            })();
         });
     </script>
 @endsection

@@ -47,14 +47,30 @@
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
                                         {{ $session->messages->count() }} {{ __('pesan') }}
                                     </span>
+                                    @if ($session->resolvedDurationMinutes())
+                                        <span class="flex items-center gap-1 text-blue-600 font-medium">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            {{ __('Durasi') }}: {{ $session->resolvedDurationMinutes() }} {{ __('menit') }}
+                                        </span>
+                                    @endif
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 @if($session->status == 'completed')
-                                    <a href="{{ route('interview.show', $session->id) }}" class="btn btn-outline btn-sm">{{ __('Lihat Chat') }}</a>
+                                    @if(!$session->isWithdrawnOrDeleted())
+                                        <a href="{{ route('interview.review', $session->id) }}" class="btn btn-primary btn-sm normal-case">
+                                            {{ __('Review & Edit Transkrip') }}
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('interview.receipt', $session->id) }}" class="btn btn-outline btn-sm normal-case">
+                                        {{ __('Receipt') }}
+                                    </a>
+                                    <a href="{{ route('interview.show', $session->id) }}" class="btn btn-ghost btn-sm normal-case">
+                                        {{ __('Lihat Chat') }}
+                                    </a>
                                 @else
-                                    <a href="{{ route('interview.show', $session->id) }}" class="btn btn-primary btn-sm">{{ __('Lanjutkan') }}</a>
+                                    <a href="{{ route('interview.show', $session->id) }}" class="btn btn-primary btn-sm normal-case">{{ __('Lanjutkan') }}</a>
                                 @endif
                             </div>
 

@@ -4,6 +4,7 @@
     @php
         $projectConsent = $project->consent;
         $consentReady = $project->isConsentReadyForRelease();
+        $rmarAuditEnabled = \App\Models\Setting::isRmarAuditEnabled();
         $rmarEvaluations = $project->rmarEvaluations;
         $rmarBlocking = $project->rmarBlockingCheckpoints();
         $rmarReady = $project->isRmarReadyForRelease(false);
@@ -56,6 +57,15 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <div class="text-sm font-medium">{{ session('success') }}</div>
+                </div>
+            @endif
+
+            @if (session('info'))
+                <div role="status" class="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 shadow-xs">
+                    <svg aria-hidden="true" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div class="text-sm font-medium">{{ session('info') }}</div>
                 </div>
             @endif
 
@@ -173,44 +183,70 @@
                     </div>
                 </div>
 
-                {{-- Card 2: Audit RMAR Walkthrough & Data Withdrawal (Aktif) --}}
-                <div class="lg:col-span-4 bg-white rounded-2xl border {{ $rmarReady && $rmarEvaluations->isNotEmpty() ? 'border-emerald-200' : 'border-slate-200/80' }} shadow-xs p-5 flex flex-col justify-between gap-4">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-2">
-                            <h3 class="text-sm font-bold text-slate-900">Audit RMAR &amp; Penarikan Data</h3>
-                            @if ($rmarEvaluations->isEmpty())
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
-                                    Belum Diaudit
-                                </span>
-                            @elseif ($rmarReady)
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                                    16/16 Lolos
-                                </span>
-                            @else
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                                    {{ count($rmarBlocking) }} Memblokir
-                                </span>
-                            @endif
+                {{-- Card 2: Audit RMAR (bisa di-hide via Pengaturan Sistem) & Penarikan Data --}}
+                @if ($rmarAuditEnabled)
+                    <div class="lg:col-span-4 bg-white rounded-2xl border {{ $rmarReady && $rmarEvaluations->isNotEmpty() ? 'border-emerald-200' : 'border-slate-200/80' }} shadow-xs p-5 flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <h3 class="text-sm font-bold text-slate-900">Audit RMAR &amp; Penarikan Data</h3>
+                                @if ($rmarEvaluations->isEmpty())
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
+                                        Belum Diaudit
+                                    </span>
+                                @elseif ($rmarReady)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                        16/16 Lolos
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                        {{ count($rmarBlocking) }} Memblokir
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                @if (! $rmarReady)
+                                    Checkpoint RMAR berstatus 0/1: <strong class="text-amber-800">{{ implode(', ', array_slice($rmarBlocking, 0, 6)) }}{{ count($rmarBlocking) > 6 ? ', ...' : '' }}</strong>. Selesaikan perbaikan untuk membuka gatekeeper.
+                                @else
+                                    Checklist 16 checkpoint RMAR (RE1–RV4, termasuk ME4 &amp; AU4) dan manajemen penarikan data 3 kanal aktif.
+                                @endif
+                            </p>
                         </div>
-                        <p class="text-xs text-slate-600 leading-relaxed">
-                            @if (! $rmarReady)
-                                Checkpoint RMAR berstatus 0/1: <strong class="text-amber-800">{{ implode(', ', array_slice($rmarBlocking, 0, 6)) }}{{ count($rmarBlocking) > 6 ? ', ...' : '' }}</strong>. Selesaikan perbaikan untuk membuka gatekeeper.
-                            @else
-                                Checklist 16 checkpoint RMAR (RE1–RV4, termasuk ME4 &amp; AU4) dan manajemen penarikan data 3 kanal aktif.
-                            @endif
-                        </p>
+                        <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                            <a href="{{ route('admin.projects.rmar.edit', $project->id) }}"
+                                class="btn btn-xs btn-primary flex-1">
+                                Audit RMAR
+                            </a>
+                            <a href="{{ route('admin.withdrawals.index') }}"
+                                class="btn btn-xs btn-outline border-slate-300 text-slate-700 flex-1">
+                                Penarikan Data
+                            </a>
+                        </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-                        <a href="{{ route('admin.projects.rmar.edit', $project->id) }}"
-                            class="btn btn-xs btn-primary flex-1">
-                            Audit RMAR
-                        </a>
-                        <a href="{{ route('admin.withdrawals.index') }}"
-                            class="btn btn-xs btn-outline border-slate-300 text-slate-700 flex-1">
-                            Penarikan Data
-                        </a>
+                @else
+                    <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <h3 class="text-sm font-bold text-slate-900">Penarikan Data Peserta</h3>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                    3 Kanal Aktif
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Kelola permohonan penarikan &amp; penghapusan data peserta (Web, Email, Telepon/WA) beserta jejak audit SLA.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                            <a href="{{ route('admin.withdrawals.index') }}"
+                                class="btn btn-xs btn-primary flex-1">
+                                Kelola Penarikan Data
+                            </a>
+                            <a href="{{ route('admin.settings.index') }}"
+                                class="btn btn-xs btn-outline border-slate-300 text-slate-600">
+                                Pengaturan
+                            </a>
+                        </div>
                     </div>
-                </div>
+                @endif
             </section>
 
             {{-- Form Generate Tiket Baru --}}

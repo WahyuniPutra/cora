@@ -36,7 +36,7 @@ class AuthTicketController extends Controller
             ->whereHas('stakeholder', function ($q) {
                 $q->whereNotNull('ticket_id');
             })
-            ->with(['project', 'stakeholder.summary']) // pastikan relasi ada
+            ->with(['project.consent', 'stakeholder.summary']) // pastikan relasi ada
             ->orderByDesc('started_at')
             ->get();
 
@@ -68,20 +68,15 @@ class AuthTicketController extends Controller
             return back()->withErrors(['code' => __('Tiket tidak ditemukan.')])->withInput();
         }
 
-        // 2. Cek Validasi Waktu (Start & End Time)
+        // 2. Cek Validasi Waktu Mulai & Cek Stakeholder yang Sudah Pernah Bergabung
         $now = now();
         $startTime = $ticket->start_time;
         $endTime = $ticket->end_time ?? $ticket->expires_at; // Fallback ke expires_at jika end_time null
+        $user = Auth::user();
 
         if ($startTime && $now->lt($startTime)) {
             return back()->withErrors(['code' => __('Tiket belum bisa digunakan. Wawancara baru dibuka pada :time.', ['time' => $startTime->format('d M Y H:i')])])->withInput();
         }
-
-        if ($endTime && $now->gt($endTime)) {
-            return back()->withErrors(['code' => __('Tiket sudah kadaluarsa (berakhir pada :time).', ['time' => $endTime->format('d M Y H:i')])])->withInput();
-        }
-
-        $user = Auth::user();
 
         // 2b. Cek otorisasi tiket (jika tiket dibatasi untuk user tertentu)
         if ($ticket->users()->exists()) {
@@ -95,6 +90,18 @@ class AuthTicketController extends Controller
             ->where('project_id', $ticket->project_id)
             ->where('ticket_id', $ticket->id)
             ->first();
+
+        $hasActiveSession = $existingStakeholder
+            ? InterviewSession::where('stakeholder_id', $existingStakeholder->id)
+                ->where('project_id', $ticket->project_id)
+                ->where('status', 'ongoing')
+                ->exists()
+            : false;
+
+        // Jadwal kedaluwarsa tiket hanya membatasi aktivasi baru; sesi wawancara yang sudah berjalan mengikuti Perkiraan Durasi AI-Consent.
+        if (! $hasActiveSession && $endTime && $now->gt($endTime)) {
+            return back()->withErrors(['code' => __('Tiket sudah kadaluarsa (berakhir pada :time).', ['time' => $endTime->format('d M Y H:i')])])->withInput();
+        }
 
         if (! $existingStakeholder) {
             // User baru untuk tiket ini → cek kuota max_uses

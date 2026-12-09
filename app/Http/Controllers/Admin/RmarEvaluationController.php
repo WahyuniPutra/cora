@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\RmarEvaluation;
 use App\Models\RmarReview;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,12 @@ class RmarEvaluationController extends Controller
      */
     public function edit(Project $project)
     {
+        if (! Setting::isRmarAuditEnabled()) {
+            return redirect()
+                ->route('admin.projects.show', $project)
+                ->with('info', __('Form Audit RMAR saat ini disembunyikan (nonaktif) di Pengaturan Sistem sehingga tidak difungsikan pada alur wawancara. Aktifkan kembali pada menu Pengaturan Sistem bila diperlukan.'));
+        }
+
         $project->load(['creator', 'consent.approver']);
 
         $evaluations = RmarEvaluation::ensureDefaultsForProject($project);
@@ -48,6 +55,12 @@ class RmarEvaluationController extends Controller
      */
     public function update(Request $request, Project $project)
     {
+        if (! Setting::isRmarAuditEnabled()) {
+            return redirect()
+                ->route('admin.projects.show', $project)
+                ->with('info', __('Form Audit RMAR sedang dinonaktifkan di Pengaturan Sistem.'));
+        }
+
         $validated = $request->validate([
             // Set up the review
             'decision_under_review' => ['required', 'string', 'max:255'],

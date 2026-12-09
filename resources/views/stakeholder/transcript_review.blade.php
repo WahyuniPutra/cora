@@ -32,6 +32,12 @@
                 </div>
             </div>
 
+            @if (session('info'))
+                <div role="status" class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 text-sm">
+                    {{ session('info') }}
+                </div>
+            @endif
+
             @if (session('success'))
                 <div role="status" class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm">
                     {{ session('success') }}

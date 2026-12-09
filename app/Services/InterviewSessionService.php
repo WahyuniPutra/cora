@@ -271,6 +271,174 @@ class InterviewSessionService
     }
 
     /**
+     * Hitung profil pacing dinamis berbasis Perkiraan Durasi AI-Consent & sisa waktu real-time,
+     * sekaligus membaca progres goal_results (poin kebutuhan yang sudah vs belum tergali).
+     */
+    public function buildTimePacingProfile(InterviewSession $session): array
+    {
+        $totalMinutes = $session->resolvedDurationMinutes();
+        $remainingSeconds = $session->remainingDurationSeconds();
+
+        $goalResults = is_array($session->goal_results) ? $session->goal_results : [];
+        $coveredGoals = [];
+        $uncoveredGoals = [];
+
+        foreach ($goalResults as $item) {
+            $point = trim((string) ($item['point'] ?? ''));
+            if ($point === '') {
+                continue;
+            }
+            $status = mb_strtolower(trim((string) ($item['status'] ?? '')), 'UTF-8');
+            $reason = trim((string) ($item['reason'] ?? ''));
+
+            if ($status === 'tercapai' || $status === 'met' || $status === 'done') {
+                $coveredGoals[] = $point;
+            } else {
+                $uncoveredGoals[] = [
+                    'point' => $point,
+                    'reason' => $reason,
+                ];
+            }
+        }
+
+        $stakeholderTurns = $session->messages()
+            ->where('is_redacted', false)
+            ->where('sender', 'stakeholder')
+            ->count();
+
+        if ($totalMinutes === null || $remainingSeconds === null) {
+            return [
+                'enabled' => false,
+                'phase' => 'unlimited',
+                'total_minutes' => null,
+                'total_seconds' => null,
+                'remaining_seconds' => null,
+                'elapsed_seconds' => null,
+                'remaining_minutes' => null,
+                'elapsed_minutes' => null,
+                'remaining_ratio' => 1.0,
+                'est_turns_left' => null,
+                'stakeholder_turns' => $stakeholderTurns,
+                'covered_goals' => $coveredGoals,
+                'uncovered_goals' => $uncoveredGoals,
+                'should_trigger_wrap_up_summary' => false,
+            ];
+        }
+
+        $totalSeconds = max(60, $totalMinutes * 60);
+        $remainingSeconds = max(0, (int) $remainingSeconds);
+        $elapsedSeconds = max(0, $totalSeconds - $remainingSeconds);
+        $remainingRatio = $totalSeconds > 0 ? round($remainingSeconds / $totalSeconds, 4) : 0.0;
+
+        // Ambang adaptif agar bekerja mulus untuk sesi singkat (5 mnt), standar (15-20 mnt), maupun panjang (45-60 mnt)
+        $wrapUpThreshold = min(150, max(60, (int) round($totalSeconds * 0.12)));
+        $compressionThreshold = min(420, max($wrapUpThreshold + 90, (int) round($totalSeconds * 0.30)));
+
+        $phase = match (true) {
+            $remainingSeconds <= $wrapUpThreshold => 'wrap_up',
+            $remainingSeconds <= $compressionThreshold => 'prioritized_compression',
+            $remainingRatio <= 0.60 => 'focused_coverage',
+            default => 'exploration',
+        };
+
+        // Estimasi kasar sisa giliran tanya-jawab (~90 detik per pertukaran normal, ~60 detik saat kompresi)
+        $secPerTurn = in_array($phase, ['prioritized_compression', 'wrap_up'], true) ? 60 : 90;
+        $estTurnsLeft = max(1, (int) floor($remainingSeconds / $secPerTurn));
+
+        return [
+            'enabled' => true,
+            'phase' => $phase,
+            'total_minutes' => $totalMinutes,
+            'total_seconds' => $totalSeconds,
+            'remaining_seconds' => $remainingSeconds,
+            'elapsed_seconds' => $elapsedSeconds,
+            'remaining_minutes' => round($remainingSeconds / 60, 1),
+            'elapsed_minutes' => round($elapsedSeconds / 60, 1),
+            'remaining_ratio' => $remainingRatio,
+            'wrap_up_threshold_seconds' => $wrapUpThreshold,
+            'compression_threshold_seconds' => $compressionThreshold,
+            'est_turns_left' => $estTurnsLeft,
+            'stakeholder_turns' => $stakeholderTurns,
+            'covered_goals' => $coveredGoals,
+            'uncovered_goals' => $uncoveredGoals,
+            'should_trigger_wrap_up_summary' => $phase === 'wrap_up' && $stakeholderTurns >= 2,
+        ];
+    }
+
+    /**
+     * Susun blok instruksi Time-Budget Pacing + Progres Cakupan Kebutuhan (Goals) untuk system prompt LLM.
+     */
+    public function buildTimePacingPromptBlock(InterviewSession $session): string
+    {
+        $p = $this->buildTimePacingProfile($session);
+        $isEn = $this->isEnglish();
+
+        if (! $p['enabled'] && empty($p['covered_goals']) && empty($p['uncovered_goals'])) {
+            return '';
+        }
+
+        $lines = [];
+
+        if ($p['enabled']) {
+            $remMin = (int) floor($p['remaining_seconds'] / 60);
+            $remSec = $p['remaining_seconds'] % 60;
+            $remFormatted = sprintf('%02d:%02d', $remMin, $remSec);
+            $phaseLabel = strtoupper(str_replace('_', ' ', $p['phase']));
+
+            if ($isEn) {
+                $lines[] = 'DYNAMIC TIME-BUDGET PACING & REQUIREMENT COVERAGE CONTROL (MANDATORY):';
+                $lines[] = "- Total Interview Duration Budget: {$p['total_minutes']} minutes | Elapsed: ~{$p['elapsed_minutes']} min | Remaining: {$remFormatted} (~{$p['est_turns_left']} Q&A turn(s) left).";
+                $lines[] = "- Current Pacing Phase: {$phaseLabel}.";
+
+                $lines[] = match ($p['phase']) {
+                    'exploration' => '- PHASE STRATEGY (EXPLORATION): Build rapport and explore real workflows, pain points, and latent needs naturally while staying anchored to the Interview Goals. Avoid drifting off-topic.',
+                    'focused_coverage' => '- PHASE STRATEGY (FOCUSED COVERAGE): You have passed 40% of the time budget. Actively shift toward UNCOVERED interview goals & requirements so every key need (functional, non-functional, constraints) gets balanced coverage. Limit follow-up probing on already-clear topics to at most 1 turn.',
+                    'prioritized_compression' => '- PHASE STRATEGY (PRIORITIZED COMPRESSION — TIME RUNNING LOW): Focus STRICTLY on the most important UNCOVERED goals/requirements listed below. Ask concise, high-signal questions (still ONE clear question per turn — never bundle multiple questions). Skip minor tangents. If all core goals are already clear, output "WAWANCARA_SELESAI" so the confirmation summary is delivered before time expires.',
+                    default => '- PHASE STRATEGY (WRAP-UP — FINAL MINUTES): Time is almost up! Either ask ONE final ultra-concise question to close the single highest-priority gap, OR output "WAWANCARA_SELESAI" immediately so the participant can review the needs summary before 00:00.',
+                };
+            } else {
+                $lines[] = 'KENDALI WAKTU & CAKUPAN KEBUTUHAN DINAMIS (WAJIB DIPATUHI):';
+                $lines[] = "- Total Batas Durasi Wawancara: {$p['total_minutes']} menit | Sudah Berjalan: ~{$p['elapsed_minutes']} menit | Sisa Waktu: {$remFormatted} (perkiraan ~{$p['est_turns_left']} giliran tanya-jawab tersisa).";
+                $lines[] = "- Fase Pacing Saat Ini: {$phaseLabel}.";
+
+                $lines[] = match ($p['phase']) {
+                    'exploration' => '- STRATEGI FASE (EXPLORATION): Bangun pemahaman konteks, alur kerja nyata, kendala, dan latent needs secara natural namun tetap terarah pada Tujuan Wawancara. Hindari melebar ke topik yang tidak relevan.',
+                    'focused_coverage' => '- STRATEGI FASE (FOCUSED COVERAGE): Lebih dari 40% durasi sudah terpakai. Mulai arahkan pertanyaan secara aktif ke poin tujuan/kebutuhan yang BELUM tergali agar seluruh kebutuhan penting (fungsional, non-fungsional, kendala utama) tercakup seimbang. Batasi pendalaman topik yang sudah cukup jelas maksimal 1 giliran saja.',
+                    'prioritized_compression' => '- STRATEGI FASE (PRIORITIZED COMPRESSION — WAKTU MENIPIS): Fokus KETAT hanya pada poin kebutuhan/tujuan prioritas yang masih BELUM tercapai di bawah ini. Ajukan pertanyaan ringkas, tajam, dan bernilai informasi tinggi (tetap HANYA SATU pertanyaan jelas per giliran agar tidak melanggar antipola multi-pertanyaan). Lewati detail minor. Jika seluruh inti tujuan sudah tergali, keluarkan "WAWANCARA_SELESAI" agar ringkasan konfirmasi segera tampil sebelum waktu habis.',
+                    default => '- STRATEGI FASE (WRAP-UP — MENIT TERAKHIR): Waktu wawancara hampir habis! Ajukan maksimal SATU pertanyaan penutup paling kritis untuk menutup celah terbesar, ATAU segera keluarkan "WAWANCARA_SELESAI" agar ringkasan kebutuhan (AoC) sempat dikonfirmasi peserta sebelum 00:00.',
+                };
+            }
+        }
+
+        if (! empty($p['covered_goals'])) {
+            $lines[] = $isEn
+                ? '- ALREADY COVERED GOALS (DO NOT RE-ASK):'
+                : '- POIN KEBUTUHAN YANG SUDAH TERGALI (JANGAN TANYA ULANG):';
+            foreach ($p['covered_goals'] as $cg) {
+                $lines[] = "  * [DONE] {$cg}";
+            }
+        }
+
+        if (! empty($p['uncovered_goals'])) {
+            $lines[] = $isEn
+                ? '- STILL UNCOVERED GOALS (HIGHEST PRIORITY — MUST ELICIT BEFORE TIME EXPIRES):'
+                : '- POIN KEBUTUHAN YANG BELUM TERGALI (PRIORITAS UTAMA — WAJIB DIGALI SEBELUM WAKTU HABIS):';
+            foreach ($p['uncovered_goals'] as $ug) {
+                $reasonPart = $ug['reason'] !== '' ? " ({$ug['reason']})" : '';
+                $lines[] = "  * [PENDING] {$ug['point']}{$reasonPart}";
+            }
+        }
+
+        if ($p['enabled']) {
+            $lines[] = $isEn
+                ? '- NEVER reveal raw internal timer phase labels or complain about time pressure rudely; transition smoothly and naturally.'
+                : '- JANGAN menyebut istilah teknis fase timer internal atau mendesak peserta secara kasar; lakukan transisi topik secara halus, sopan, dan natural.';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
      * Generate pertanyaan pembuka (sapaan + pertanyaan relevan) untuk awal sesi.
      */
     public function generateOpeningQuestion(InterviewSession $session): string
@@ -331,6 +499,7 @@ class InterviewSessionService
 
         $languageInstruction = $this->languageInstruction();
         $consentGuardrails = $this->buildConsentGuardrailBlock($session);
+        $timePacingBlock = $this->buildTimePacingPromptBlock($session);
 
         if ($this->isEnglish()) {
             $system = <<<SYS
@@ -349,6 +518,8 @@ Project Context:
 - Interview Goal: {$goal}
 
 {$consentGuardrails}
+
+{$timePacingBlock}
 
 Instructions:
 1. Greet the stakeholder politely using this time-based greeting: "{$greetingTime}". (You may mention their name politely if appropriate.)
@@ -378,6 +549,8 @@ Konteks Project:
 - Tujuan Wawancara: {$goal}
 
 {$consentGuardrails}
+
+{$timePacingBlock}
 
 Instruksi:
 1. Sapa stakeholder dengan ramah menggunakan sapaan waktu: "{$greetingTime}". (Boleh sebut nama jika sopan, misal "Pak/Bu [Nama]").
@@ -458,6 +631,16 @@ SYS;
     protected function handleAocPhaseTurn(InterviewSession $session, $messages): ?Message
     {
         $step = $session->aoc_step ?? 0;
+
+        // Jika sisa waktu sudah masuk fase kompresi/wrap-up, percepat langsung ke fase utama agar goals tersisa segera tergali
+        $pacing = $this->buildTimePacingProfile($session);
+        if ($pacing['enabled'] && in_array($pacing['phase'], ['prioritized_compression', 'wrap_up'], true)) {
+            $session->update([
+                'aoc_completed' => true,
+            ]);
+
+            return $this->handleMainRagTurn($session, $messages);
+        }
 
         // Tentukan fase saat ini
         $aocStage = match ($step) {
@@ -1179,6 +1362,7 @@ TXT;
         // -------------------------------------------------------
 
         $consentGuardrails = $this->buildConsentGuardrailBlock($session);
+        $timePacingBlock = $this->buildTimePacingPromptBlock($session);
 
         $languageBullet = $this->isEnglish()
             ? "- STRICT LANGUAGE REQUIREMENT: Write the final \"question\" ONLY in natural, clear, polite English. Even if the project description, RAG snippets, or prompt instructions contain Indonesian text, ALWAYS output the question 100% in English.\n- Keep the language easy for non-technical stakeholders to understand."
@@ -1252,6 +1436,8 @@ Tujuan wawancara dari tiket (jika ada):
 - {$goalText}
 
 {$consentGuardrails}
+
+{$timePacingBlock}
 
 Tujuan Anda:
 - Menggali kebutuhan dari stakeholder untuk project "{$project->name}".
@@ -1344,16 +1530,23 @@ PROMPT;
         $ticket = $stakeholder->ticket ?? null;
         $goal = $ticket->goal ?? null;
 
-        if (! $goal) {
-            return false;
-        }
-
         $messages = $session->messages()
             ->where('is_redacted', false)
             ->orderBy('created_at')
             ->get();
 
-        if ($messages->count() < 8) {
+        $pacing = $this->buildTimePacingProfile($session);
+        $isTimeConstrained = $pacing['enabled'] && in_array($pacing['phase'], ['focused_coverage', 'prioritized_compression', 'wrap_up'], true);
+        $isWrapUp = $pacing['enabled'] && $pacing['should_trigger_wrap_up_summary'];
+
+        // Jika proyek tidak punya rumusan goal tiket tetapi waktu sudah masuk jendela wrap-up (dengan >= 2 jawaban), tutup elegan ke summary
+        if (! $goal) {
+            return $isWrapUp;
+        }
+
+        // Evaluasi goal lebih awal saat waktu mulai terpakai (>= 4 pesan / 2 jawaban) agar goal_results memandu pertanyaan berikutnya secara dinamis
+        $minMessages = $isTimeConstrained ? 4 : 8;
+        if ($messages->count() < $minMessages) {
             return false;
         }
 
@@ -1363,7 +1556,18 @@ PROMPT;
             return "{$who}: {$m->effectiveContent()}";
         })->implode("\n");
 
-        $system = <<<'SYS'
+        $timeConstraintNote = '';
+        if ($pacing['enabled']) {
+            $remMin = $pacing['remaining_minutes'];
+            $phase = strtoupper($pacing['phase']);
+            $timeConstraintNote = "\nKonteks Durasi Wawancara:\n"
+                . "- Total durasi: {$pacing['total_minutes']} menit | Sisa waktu: ~{$remMin} menit | Fase: {$phase}.\n"
+                . (in_array($pacing['phase'], ['prioritized_compression', 'wrap_up'], true)
+                    ? "- PENTING (SISA WAKTU TERBATAS): Evaluasi secara pragmatis. Jika inti utama setiap poin tujuan sudah tertangkap jelas, tandai 'tercapai' dan jangan menahan penutupan sesi hanya karena detail minor."
+                    : "- Jika stakeholder baru saja membuka topik penting baru di akhir percakapan yang belum didalami, tandai sebagai BELUM tercapai (false) selama waktu masih mencukupi.");
+        }
+
+        $system = <<<SYS
 Anda adalah evaluator sesi wawancara kebutuhan perangkat lunak.
 Tugas Anda adalah memecah tujuan wawancara menjadi beberapa poin kunci, lalu memeriksa apakah setiap poin tersebut sudah tercapai berdasarkan transkrip.
 
@@ -1371,7 +1575,7 @@ Kriteria Tercapai:
 - Informasi yang diminta sudah didapatkan dengan jelas dari stakeholder (pahami makna konteks, bukan sekadar kata kunci).
 - Gunakan pemahaman semantik: misalnya "gagal masuk" relevan dengan tujuan "kendala login".
 - Jika tujuan berbentuk daftar (poin-poin), pastikan SEMUA poin sudah dibahas.
-- PENTING: Jika stakeholder baru saja membuka topik baru atau memberikan informasi tambahan di akhir percakapan yang belum didalami oleh agen, tandai sebagai BELUM tercapai (false), meskipun poin-poin tiket sudah terpenuhi. Jangan buru-buru menutup sesi jika percakapan masih aktif.
+{$timeConstraintNote}
 
 Output wajib dalam format JSON:
 {
@@ -1405,11 +1609,11 @@ USER;
         } catch (\Throwable $e) {
             Log::warning('Gagal mengevaluasi tujuan wawancara: '.$e->getMessage());
 
-            return false;
+            return $isWrapUp;
         }
 
         if (! is_string($answer)) {
-            return false;
+            return $isWrapUp;
         }
 
         // Parsing JSON
@@ -1417,7 +1621,7 @@ USER;
         $decoded = json_decode($cleanText, true);
 
         if (json_last_error() === JSON_ERROR_NONE && isset($decoded['all_goals_met'])) {
-            // Update hasil analisis per poin ke database untuk tracking granular
+            // Update hasil analisis per poin ke database untuk tracking granular & panduan pacing giliran berikutnya
             if (isset($decoded['points_analysis'])) {
                 $session->update([
                     'goal_results' => $decoded['points_analysis'],
@@ -1426,10 +1630,22 @@ USER;
 
             Log::info('Goal Evaluation', [
                 'session_id' => $session->id,
+                'pacing_phase' => $pacing['phase'],
+                'remaining_seconds' => $pacing['remaining_seconds'],
                 'analysis' => $decoded,
             ]);
 
+            // Jika waktu masuk jendela wrap-up (menit terakhir) dan peserta sudah menjawab >= 2 kali,
+            // segera sajikan ringkasan kebutuhan (AoC) agar peserta sempat mengonfirmasi sebelum timer 00:00!
+            if ($isWrapUp) {
+                return true;
+            }
+
             return (bool) $decoded['all_goals_met'];
+        }
+
+        if ($isWrapUp) {
+            return true;
         }
 
         // Fallback logic jika JSON gagal parsing

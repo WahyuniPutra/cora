@@ -22,16 +22,28 @@ class SettingController extends Controller
             ]
         );
 
-        return view('admin.settings.index', compact('manualBookSetting'));
+        Setting::firstOrCreate(
+            ['key' => 'rmar_audit_enabled'],
+            [
+                'value' => '1',
+                'label' => 'Aktifkan Form Audit RMAR',
+                'description' => 'Menampilkan dan memfungsikan form Audit RMAR (16 checkpoint & gatekeeper rilis tiket wawancara).',
+            ]
+        );
+
+        $rmarAuditEnabled = Setting::isRmarAuditEnabled();
+
+        return view('admin.settings.index', compact('manualBookSetting', 'rmarAuditEnabled'));
     }
 
     /**
-     * Simpan pembaruan pengaturan.
+     * Simpan pembaruan pengaturan sistem.
      */
     public function update(Request $request)
     {
         $request->validate([
             'manual_book_url' => ['required', 'url', 'max:1000'],
+            'rmar_audit_enabled' => ['nullable', 'boolean'],
         ], [
             'manual_book_url.required' => 'Link Google Drive wajib diisi.',
             'manual_book_url.url' => 'Format URL tidak valid. Pastikan diawali dengan http:// atau https://.',
@@ -45,7 +57,20 @@ class SettingController extends Controller
             'Tautan ke dokumen buku panduan pengguna CORA di Google Drive.'
         );
 
+        $rmarEnabled = $request->boolean('rmar_audit_enabled');
+
+        Setting::set(
+            'rmar_audit_enabled',
+            $rmarEnabled ? '1' : '0',
+            'Aktifkan Form Audit RMAR',
+            'Menampilkan dan memfungsikan form Audit RMAR (16 checkpoint & gatekeeper rilis tiket wawancara).'
+        );
+
+        $rmarStatusMsg = $rmarEnabled
+            ? 'Form Audit RMAR AKTIF dan digunakan sebagai gatekeeper wawancara.'
+            : 'Form Audit RMAR DISEMBUNYIKAN dan tidak difungsikan pada alur wawancara.';
+
         return redirect()->route('admin.settings.index')
-            ->with('success', 'Link Google Drive Manual Book CORA berhasil diperbarui.');
+            ->with('success', 'Pengaturan sistem berhasil disimpan. ' . $rmarStatusMsg);
     }
 }

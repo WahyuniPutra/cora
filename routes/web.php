@@ -323,6 +323,8 @@ Route::middleware(['auth', 'isStakeholder'])->group(function () {
         ->name('interview.resume');
     Route::post('/interview/{session}/stop', [InterviewController::class, 'stopSession'])
         ->name('interview.stop');
+    Route::post('/interview/{session}/timeout', [InterviewController::class, 'timeoutSession'])
+        ->name('interview.timeout');
     Route::post('/interview/{session}/abandon', [InterviewController::class, 'markAbandoned'])
         ->name('interview.abandon');
     Route::post('/interview/{session}/preferences', [InterviewController::class, 'updatePreferences'])

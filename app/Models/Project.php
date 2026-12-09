@@ -64,6 +64,10 @@ class Project extends Model
      */
     public function isRmarReadyForRelease(bool $requireInitialized = false): bool
     {
+        if (! Setting::isRmarAuditEnabled()) {
+            return true;
+        }
+
         $evaluations = $this->relationLoaded('rmarEvaluations')
             ? $this->rmarEvaluations
             : $this->rmarEvaluations()->get();
@@ -77,6 +81,10 @@ class Project extends Model
 
     public function rmarBlockingCheckpoints(): array
     {
+        if (! Setting::isRmarAuditEnabled()) {
+            return [];
+        }
+
         $evaluations = $this->relationLoaded('rmarEvaluations')
             ? $this->rmarEvaluations
             : $this->rmarEvaluations()->get();

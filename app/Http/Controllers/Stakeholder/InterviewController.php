@@ -105,14 +105,29 @@ class InterviewController extends Controller
 
         $now = now();
         $startTime = $ticket->start_time;
-        $endTime = $ticket->end_time ?? $ticket->expires_at;
 
         $isNotStarted = $startTime && $now->lt($startTime);
-        $isExpired = $endTime && $now->gt($endTime);
         $isPaused = $session->session_state === InterviewSession::SESSION_PAUSED;
 
+        $durationMinutes = $session->resolvedDurationMinutes();
+        $remainingSeconds = $session->remainingDurationSeconds();
+        $isDurationExpired = $session->isDurationExpired();
+
+        // Wawancara selesai mengikuti acuan Perkiraan Durasi AI-Consent (bukan jadwal kedaluwarsa tiket).
+        if (
+            $session->status === 'ongoing'
+            && $session->session_state === InterviewSession::SESSION_ONGOING
+            && $isDurationExpired
+        ) {
+            $this->finalizeSessionToReview($session);
+            $session->refresh();
+            $remainingSeconds = 0;
+        }
+
+        $isExpired = $isDurationExpired;
+
         $canInteract = ! $isNotStarted
-            && ! $isExpired
+            && ! $isDurationExpired
             && ! $isPaused
             && $session->status === 'ongoing'
             && $session->session_state === InterviewSession::SESSION_ONGOING;
@@ -129,6 +144,9 @@ class InterviewController extends Controller
             'canInteract' => $canInteract,
             'isPaused' => $isPaused,
             'isExpired' => $isExpired,
+            'isDurationExpired' => $isDurationExpired,
+            'durationMinutes' => $durationMinutes,
+            'remainingSeconds' => $remainingSeconds,
             'isNotStarted' => $isNotStarted,
             'startTime' => $startTime,
             'awaitingConfirm' => $session->awaiting_confirmation,
@@ -182,9 +200,7 @@ class InterviewController extends Controller
 
         $now = now();
         $startTime = $ticket->start_time;
-        $endTime = $ticket->end_time ?? $ticket->expires_at;
         $isNotStarted = $startTime && $now->lt($startTime);
-        $isExpired = $endTime && $now->gt($endTime);
 
         if ($session->status === 'completed' || $session->session_state === InterviewSession::SESSION_COMPLETED) {
             if ($request->wantsJson()) {
@@ -206,14 +222,25 @@ class InterviewController extends Controller
             ]);
         }
 
-        if ($isExpired) {
+        // Batas selesai wawancara mengikuti Perkiraan Durasi AI-Consent (bukan jadwal kedaluwarsa tiket)
+        if ($session->isDurationExpired()) {
+            $this->finalizeSessionToReview($session);
+            $durationLabel = $session->resolvedDurationMinutes();
+            $msg = __('Durasi wawancara (:minutes menit) telah selesai. Data Anda ditahan (held) dan Anda diarahkan ke halaman Review Transkrip.', [
+                'minutes' => $durationLabel ?? '-',
+            ]);
+
             if ($request->wantsJson()) {
-                return response()->json(['error' => __('Tiket expired.')], 422);
+                return response()->json([
+                    'duration_expired' => true,
+                    'error' => $msg,
+                    'redirect' => route('interview.review', $session->id),
+                ], 422);
             }
 
-            return back()->withErrors([
-                'content' => __('Tiket Anda sudah kadaluarsa.'),
-            ]);
+            return redirect()
+                ->route('interview.review', $session->id)
+                ->with('info', $msg);
         }
 
         $text = trim($request->input('content'));
@@ -615,9 +642,14 @@ class InterviewController extends Controller
             return redirect()->route('interview.show', $session->id);
         }
 
+        $additionalPaused = $session->paused_at
+            ? max(0, now()->getTimestamp() - $session->paused_at->getTimestamp())
+            : 0;
+
         $session->update([
             'session_state' => InterviewSession::SESSION_ONGOING,
             'paused_at' => null,
+            'paused_seconds' => (int) ($session->paused_seconds ?? 0) + $additionalPaused,
         ]);
 
         return redirect()
@@ -635,6 +667,44 @@ class InterviewController extends Controller
         $this->authorizeSessionOwner($session);
 
         return $this->performStop($request, $session);
+    }
+
+    /**
+     * POST /interview/{session}/timeout — Auto-finish saat countdown Perkiraan Durasi AI-Consent menyentuh 00:00.
+     * Tetap menahan data (held) dan mengarahkan peserta ke halaman Review Transkrip.
+     */
+    public function timeoutSession(Request $request, InterviewSession $session)
+    {
+        $this->authorizeSessionOwner($session);
+        $session->load(['project.consent']);
+
+        if ($session->status !== 'completed' && $session->session_state !== InterviewSession::SESSION_COMPLETED) {
+            if (! $session->isDurationExpired(3)) {
+                return response()->json([
+                    'expired' => false,
+                    'remaining_seconds' => $session->remainingDurationSeconds(),
+                ]);
+            }
+
+            $this->finalizeSessionToReview($session);
+        }
+
+        $minutes = $session->resolvedDurationMinutes();
+        $message = __('Durasi wawancara (:minutes menit) telah selesai. Data Anda ditahan (held) sampai Anda meninjaunya pada halaman Review Transkrip.', [
+            'minutes' => $minutes ?? '-',
+        ]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'expired' => true,
+                'message' => $message,
+                'redirect' => route('interview.review', $session->id),
+            ]);
+        }
+
+        return redirect()
+            ->route('interview.review', $session->id)
+            ->with('info', $message);
     }
 
     protected function performStop(Request $request, InterviewSession $session)
@@ -797,23 +867,17 @@ class InterviewController extends Controller
             ->whereHas('stakeholder', function ($q) {
                 $q->whereNotNull('ticket_id');
             })
-            ->with(['project', 'messages', 'stakeholder.ticket'])
+            ->with(['project.consent', 'messages', 'stakeholder.ticket'])
             ->latest()
             ->get();
 
         foreach ($sessions as $s) {
-            $t = $s->stakeholder->ticket;
-            $endTime = $t ? ($t->end_time ?? $t->expires_at) : null;
-
-            if ($t && $endTime && now()->gt($endTime) && $s->status !== 'completed') {
-                $s->update([
-                    'status' => 'completed',
-                    'session_state' => InterviewSession::SESSION_COMPLETED,
-                    'transcript_state' => $s->transcript_state === InterviewSession::TRANSCRIPT_CONFIRMED
-                        ? InterviewSession::TRANSCRIPT_CONFIRMED
-                        : InterviewSession::TRANSCRIPT_REVIEW_PENDING,
-                    'ended_at' => $s->ended_at ?? now(),
-                ]);
+            if (
+                $s->status !== 'completed'
+                && $s->session_state === InterviewSession::SESSION_ONGOING
+                && $s->isDurationExpired()
+            ) {
+                $this->finalizeSessionToReview($s);
             }
         }
 

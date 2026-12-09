@@ -53,6 +53,8 @@ class InterviewSession extends Model
         'preferred_language',
         'preferred_font_size',
         'paused_at',
+        'duration_limit_minutes',
+        'paused_seconds',
         'review_deadline_at',
         'withdrawal_deadline_at',
         'review_token',
@@ -85,6 +87,8 @@ class InterviewSession extends Model
         'aoc_step' => 'integer',
         'aoc_completed' => 'boolean',
         'transcript_version' => 'integer',
+        'duration_limit_minutes' => 'integer',
+        'paused_seconds' => 'integer',
         'goal_results' => 'array',
         'consent_snapshot' => 'array',
     ];
@@ -121,6 +125,65 @@ class InterviewSession extends Model
     {
         return $this->session_state === self::SESSION_PENDING_CONSENT
             && $this->consent_given_at === null;
+    }
+
+    /**
+     * Ambil durasi batas wawancara (menit) dari snapshot AI-Consent / konfigurasi AI-Consent proyek.
+     * Mengembalikan null jika proyek belum menetapkan perkiraan durasi.
+     */
+    public function resolvedDurationMinutes(): ?int
+    {
+        $minutes = $this->duration_limit_minutes
+            ?? ($this->consent_snapshot['estimated_duration_minutes'] ?? null)
+            ?? $this->project?->consent?->estimated_duration_minutes;
+
+        $minutes = is_numeric($minutes) ? (int) $minutes : 0;
+
+        return $minutes > 0 ? $minutes : null;
+    }
+
+    /**
+     * Hitung sisa waktu wawancara dalam detik.
+     * - Countdown mulai dari waktu persetujuan AI-Consent (consent_given_at) atau started_at.
+     * - Saat sesi dijeda (paused), timer otomatis membeku di paused_at dan tidak mengurangi sisa waktu.
+     */
+    public function remainingDurationSeconds(): ?int
+    {
+        $limitMinutes = $this->resolvedDurationMinutes();
+        if ($limitMinutes === null) {
+            return null;
+        }
+
+        $totalSeconds = $limitMinutes * 60;
+        $baseStart = $this->consent_given_at ?? $this->started_at;
+
+        if (! $baseStart) {
+            return $totalSeconds;
+        }
+
+        $referenceTime = ($this->session_state === self::SESSION_PAUSED && $this->paused_at)
+            ? $this->paused_at
+            : ($this->ended_at ?? now());
+
+        $pausedSeconds = max(0, (int) ($this->paused_seconds ?? 0));
+        $elapsedActive = max(0, $referenceTime->getTimestamp() - $baseStart->getTimestamp() - $pausedSeconds);
+
+        return max(0, $totalSeconds - $elapsedActive);
+    }
+
+    /**
+     * Cek apakah durasi wawancara sudah habis (0 detik tersisa).
+     * Tidak pernah expired selama sesi sedang dijeda (paused) atau sebelum persetujuan diberikan.
+     */
+    public function isDurationExpired(int $graceSeconds = 0): bool
+    {
+        if ($this->requiresConsentGateway() || $this->session_state === self::SESSION_PAUSED) {
+            return false;
+        }
+
+        $remaining = $this->remainingDurationSeconds();
+
+        return $remaining !== null && $remaining <= max(0, $graceSeconds);
     }
 
     /**

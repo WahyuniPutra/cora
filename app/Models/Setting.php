@@ -52,4 +52,19 @@ class Setting extends Model
 
         return $setting;
     }
+
+    /**
+     * Apakah fitur Form Audit RMAR (16 checkpoint + gatekeeper tiket) sedang diaktifkan di Pengaturan Sistem.
+     * Default: aktif (true) agar kompatibel penuh dengan tata kelola RMAR bila belum diubah.
+     */
+    public static function isRmarAuditEnabled(): bool
+    {
+        $raw = static::get('rmar_audit_enabled', '1');
+
+        if (is_bool($raw)) {
+            return $raw;
+        }
+
+        return in_array(strtolower(trim((string) $raw)), ['1', 'true', 'yes', 'on'], true);
+    }
 }
