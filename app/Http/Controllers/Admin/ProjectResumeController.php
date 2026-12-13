@@ -6,10 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\InterviewSession;
 use App\Models\Message;
 use App\Models\Project;
-use App\Models\StakeholderSummary;
-use Barryvdh\DomPDF\Facade\Pdf;
-use App\Services\ProjectResumeService;
 use App\Services\GeminiClient;
+use App\Services\ProjectResumeService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -21,42 +20,34 @@ class ProjectResumeController extends Controller
         $this->middleware(['auth', 'isAdmin']);
     }
 
-    public function show(Project $project)
+    public function show(Project $project, ProjectResumeService $service)
     {
         $latest = $project->summaries()->orderByDesc('version')->first();
+        $eligibility = $service->collectEligibleSources($project, app()->getLocale() === 'en');
 
         return view('admin.projects.summaries.summary', [
             'project' => $project,
             'latestSummary' => $latest,
+            'resumeStats' => $eligibility['stats'],
+            'eligibleSources' => $eligibility['sources'],
         ]);
     }
 
-    public function downloadPdf(Project $project)
+    public function downloadPdf(Project $project, ProjectResumeService $service)
     {
-        $project->load([
-            'stakeholders.user',
-            'stakeholders.ticket',
-            'stakeholders.summary',
-        ]);
-
         $latest = $project->summaries()->orderByDesc('version')->first();
 
         if (! $latest) {
             return back()->with('error', 'Belum ada resume project yang dapat diunduh.');
         }
 
-        $stakeholderMetadata = $project->stakeholders
-            ->filter(function ($stakeholder) use ($project) {
-                $latestSession = InterviewSession::where('project_id', $project->id)
-                    ->where('stakeholder_id', $stakeholder->id)
-                    ->latest()
-                    ->first();
+        $eligibility = $service->collectEligibleSources($project, app()->getLocale() === 'en');
 
-                return $latestSession !== null && $latestSession->isAnalysisAllowed();
-            })
-            ->sortBy(fn ($stakeholder) => strtolower($stakeholder->user->name ?? ''))
+        $stakeholderMetadata = $eligibility['sources']
+            ->sortBy(fn (array $item) => strtolower($item['stakeholder']->user->name ?? ''))
             ->values()
-            ->map(function ($stakeholder, $index) {
+            ->map(function (array $item, $index) {
+                $stakeholder = $item['stakeholder'];
                 $ticket = $stakeholder->ticket;
 
                 $period = '-';
@@ -75,8 +66,8 @@ class ProjectResumeController extends Controller
                     'ticket_code' => $ticket->code ?? '-',
                     'ticket_label' => $ticket->label ?? '-',
                     'ticket_period' => $period,
-                    'summary_status' => !empty($stakeholder->summary?->summary) ? 'Tersedia' : 'Belum ada',
-                    'summary_updated_at' => optional($stakeholder->summary?->updated_at)->format('d M Y H:i') ?? '-',
+                    'summary_status' => $item['source_label'] . ' (' . $item['stakeholder_answer_count'] . ' jawaban)',
+                    'summary_updated_at' => optional($item['updated_at'])->format('d M Y H:i') ?? '-',
                 ];
             });
 
@@ -248,63 +239,26 @@ class ProjectResumeController extends Controller
 
     public function generate(Request $request, Project $project, GeminiClient $llm, ProjectResumeService $service)
     {
-        // 1. Filter ketat AI-Consent: HANYA sesi dengan transcript_state = confirmed DAN data_usage_state = allowed
-        // yang boleh masuk ke Project Requirements Summary (Resume Proyek).
-        $allowedSessions = InterviewSession::with(['messages' => fn ($q) => $q->orderBy('created_at'), 'stakeholder.user', 'stakeholder.ticket', 'stakeholder.summary'])
-            ->where('project_id', $project->id)
-            ->where('transcript_state', InterviewSession::TRANSCRIPT_CONFIRMED)
-            ->where('data_usage_state', InterviewSession::DATA_ALLOWED)
-            ->get();
+        $isEnglish = app()->getLocale() === 'en';
 
-        $allowedStakeholderIds = $allowedSessions->pluck('stakeholder_id')->unique()->values()->all();
+        // 1. Kumpulkan semua sumber wawancara yang sah (confirmed + allowed) dan masih memiliki
+        //    jawaban nyata stakeholder — baik dari ringkasan terkonfirmasi maupun langsung dari transkrip Q&A
+        //    (mis. sesi berhenti awal, waktu habis, atau ada koreksi/redaksi transkrip).
+        $eligibility = $service->collectEligibleSources($project, $isEnglish);
+        $eligibleSources = $eligibility['sources'];
+        $stats = $eligibility['stats'];
 
-        $summaries = StakeholderSummary::with(['stakeholder.user', 'stakeholder.ticket'])
-            ->whereIn('stakeholder_id', $allowedStakeholderIds)
-            ->get();
-
-        if ($summaries->isEmpty() && $allowedSessions->isEmpty()) {
-            return back()->with('error', __('Belum ada wawancara dengan transkrip terkonfirmasi dan izin analisis riset (allowed) untuk digabung ke Resume Proyek.'));
-        }
-
-        // Bangun korpus yang bebas dari pesan terhapus (is_redacted = true) dan menggunakan teks terkoreksi
-        $sourceBlocks = collect();
-        foreach ($allowedSessions as $allowedSession) {
-            $stakeholder = $allowedSession->stakeholder;
-            if (! $stakeholder) {
-                continue;
-            }
-            $hasRedactionsOrCorrections = $allowedSession->messages->contains(fn (Message $m) => $m->is_redacted || $m->corrected_content !== null);
-            $summaryModel = $summaries->firstWhere('stakeholder_id', $stakeholder->id);
-
-            // Jika peserta melakukan koreksi/redaksi transkrip, gunakan pesan bersih (effectiveContent) agar teks terhapus tidak bocor melalui summary lama
-            if ($hasRedactionsOrCorrections || ! $summaryModel) {
-                $cleanText = $allowedSession->messages
-                    ->filter(fn (Message $m) => ! $m->is_redacted)
-                    ->map(fn (Message $m) => strtoupper($m->sender) . ': ' . $m->effectiveContent())
-                    ->implode("\n");
-            } else {
-                $cleanText = (string) $summaryModel->summary;
+        if ($eligibleSources->isEmpty()) {
+            if (($stats['excluded_no_answers_count'] ?? 0) > 0 && ($stats['excluded_consent_count'] ?? 0) === 0) {
+                return back()->with('error', __('Seluruh sesi yang diizinkan tidak memiliki jawaban stakeholder tersisa (kosong atau seluruh jawaban telah dihapus/direksi), sehingga belum ada bahan untuk membuat Resume Proyek.'));
             }
 
-            if (trim($cleanText) === '') {
-                continue;
-            }
-
-            $sourceBlocks->push((object) [
-                'stakeholder' => $stakeholder,
-                'summary' => $cleanText,
-            ]);
+            return back()->with('error', __('Belum ada wawancara dengan transkrip terkonfirmasi, izin analisis riset (allowed), dan jawaban stakeholder aktif untuk digabung ke Resume Proyek.'));
         }
-
-        if ($sourceBlocks->isEmpty()) {
-            return back()->with('error', __('Belum ada konten wawancara yang diizinkan untuk digabung ke Resume Proyek.'));
-        }
-
-        $summaries = $sourceBlocks;
 
         // 2. Siapkan Context Project & Goals
         $ticketGoals = $project->tickets->pluck('goal')->filter()->map(function ($g) {
-            return "- " . trim($g);
+            return '- ' . trim($g);
         })->implode("\n");
 
         $context = "KONTEKS PROJECT:\n";
@@ -312,16 +266,17 @@ class ProjectResumeController extends Controller
         $context .= "Deskripsi: {$project->description}\n\n";
         $context .= "TUJUAN WAWANCARA (Aggregated Goals):\n{$ticketGoals}\n\n";
 
-        $combined = $context . "STAKEHOLDER SUMMARIES:\n" . $summaries->map(function ($s) {
-            $user = $s->stakeholder->user;
-            
+        $combined = $context . "SUMBER DATA WAWANCARA STAKEHOLDER (RINGKASAN & JAWABAN LANGSUNG YANG DIIZINKAN):\n" . $eligibleSources->map(function (array $item) use ($isEnglish) {
+            $stakeholder = $item['stakeholder'];
+            $user = $stakeholder->user;
+
             $name = $user->name ?? 'Unknown User';
             $position = $user->position ?? '-';
             $institution = $user->institution ?? '-';
-            
+
             // Format Identity: "Nama - Jabatan di Institusi"
             $sourceIdentity = $name;
-            
+
             if ($position !== '-' && $institution !== '-') {
                 $sourceIdentity .= " - {$position} di {$institution}";
             } elseif ($position !== '-') {
@@ -329,22 +284,20 @@ class ProjectResumeController extends Controller
             } elseif ($institution !== '-') {
                 $sourceIdentity .= " - {$institution}";
             }
-            
+
             // Tambahkan Role Project jika ada (lebih spesifik dari tiket)
-            if (!empty($s->stakeholder->role_label)) {
-                $sourceIdentity .= " (Peran: {$s->stakeholder->role_label})";
+            if (! empty($stakeholder->role_label)) {
+                $sourceIdentity .= " (Peran: {$stakeholder->role_label})";
             }
 
-            // Tambahkan Konteks Tiket & Waktu (Penting untuk sistem berbasis waktu)
-            if ($s->stakeholder->ticket) {
-                $ticket = $s->stakeholder->ticket;
-                $timeContext = "";
+            // Tambahkan Konteks Tiket & Waktu
+            if ($stakeholder->ticket) {
+                $ticket = $stakeholder->ticket;
                 if ($ticket->start_time && $ticket->end_time) {
                     $start = $ticket->start_time->format('d M Y');
                     $end = $ticket->end_time->format('d M Y');
                     $timeContext = " [Tiket: {$ticket->label} | Periode: {$start} - {$end}]";
                 } elseif ($ticket->expires_at) {
-                    // Fallback legacy
                     $exp = $ticket->expires_at->format('d M Y');
                     $timeContext = " [Tiket: {$ticket->label} | Exp: {$exp}]";
                 } else {
@@ -353,29 +306,33 @@ class ProjectResumeController extends Controller
                 $sourceIdentity .= $timeContext;
             }
 
-            return "[[SUMBER: {$sourceIdentity}]]\n" . $s->summary;
-        })->implode("\n\n");
+            $quotePolicy = $item['allow_quotes']
+                ? ($isEnglish ? 'Direct Quotes: ALLOWED (anonymized)' : 'Kutipan Langsung: DIIZINKAN (anonim)')
+                : ($isEnglish ? 'Direct Quotes: NOT ALLOWED (paraphrase objectively only)' : 'Kutipan Langsung: TIDAK DIIZINKAN (parafrase objektif saja)');
 
-        $isEnglish = app()->getLocale() === 'en';
+            return "[[SUMBER: {$sourceIdentity} | {$quotePolicy}]]\n" . $item['corpus_text'];
+        })->implode("\n\n");
 
         if ($isEnglish) {
             $system = <<<'SYS'
 You are a Lead Requirements Engineer tasked with authoring an advanced Project Requirements Document (PRD).
-Your goal is to synthesize multiple stakeholder interview summaries into a single, comprehensive, cohesive project requirements document that developers can act on immediately.
+Your goal is to synthesize multiple authorized stakeholder interview sources into a single, comprehensive, cohesive project requirements document that developers can act on immediately.
 
-IMPORTANT:
-Input data may contain personal or letter-style phrasing (e.g., "Good afternoon Mr. Budi", "You mentioned...").
-IGNORE that conversational/letter style and EXTRACT only the factual system requirements.
-Convert all inputs into formal, objective, third-person statements.
+IMPORTANT INPUT RULES:
+1. Input sources may include BOTH confirmed interview summaries AND direct Q&A transcripts (for example, interviews that ended early, timed out before an AI summary was created, or had lines edited/redacted during transcript review).
+2. Extract factual system requirements directly from the stakeholder's actual answers as well as any confirmed summary provided.
+3. STRICTLY DO NOT invent, assume, or extrapolate requirements that are not supported by the provided answers—especially when a session ended early or had parts redacted.
+4. Respect each source's Direct Quotes policy: if direct quotes are NOT allowed, paraphrase objectively without quoting verbatim.
+5. IGNORE conversational/letter phrasing (e.g., "Good afternoon Mr. Budi", "You mentioned...") and AI greeting boilerplate; convert all findings into formal, objective, third-person statements.
 
 AUTHORING INSTRUCTIONS:
-1. Identify Patterns & Conflicts: Surface recurring consensus needs and conflicting requirements across stakeholders. Note conflicts as items needing clarification.
+1. Identify Patterns & Conflicts: Surface recurring consensus needs and conflicting requirements across stakeholders. Note conflicts or partial coverage from early-stopped interviews as items needing clarification.
 2. Narrative Structure:
    - Overview: Executive summary of what is being built based on project context and interview findings.
    - Core Functional Requirements: Key requested features grouped logically (not per individual).
    - Non-Functional Requirements: Performance, security, usability, reliability, etc.
    - Constraints & Risks: Identified technical or operational constraints.
-3. Source Attribution: When referencing unique or critical features, mention the stakeholder role requesting it (e.g., "The Finance Manager requires an export feature...").
+3. Source Attribution: When referencing unique or critical features, mention the stakeholder role requesting it (e.g., "The Doctor requires...", "Administrative Staff require...").
 4. Output Format:
    - STRICTLY DO NOT include introductory filler phrases such as "Sure", "Based on the data above", or "Here is the result". Start immediately with the substance (Overview).
    - DO NOT use asterisks (*) for bold/italic or bullet lists. Use clean plain text.
@@ -386,28 +343,29 @@ SYS;
         } else {
             $system = <<<'SYS'
 Anda adalah Lead Requirements Engineer yang bertugas menyusun Project Requirements Document (PRD) tingkat lanjut.
-Tugas Anda adalah mensintesis berbagai ringkasan wawancara dari para stakeholder menjadi satu dokumen kebutuhan proyek yang komprehensif, padu, dan bernilai tinggi bagi tim pengembang.
+Tugas Anda adalah mensintesis berbagai sumber wawancara stakeholder yang diizinkan menjadi satu dokumen kebutuhan proyek yang komprehensif, padu, dan bernilai tinggi bagi tim pengembang.
 
-PENTING:
-Data input mungkin berisi transkrip atau ringkasan yang bersifat personal/surat (contoh: "Selamat siang Bapak Budi", "Anda mengatakan...").
-Tugas Anda adalah MENGABAIKAN gaya bahasa surat tersebut dan MENGEKSTRAKSI fakta kebutuhan sistemnya saja.
-Ubah semua input menjadi kalimat formal, pasif, dan objektif.
+ATURAN INPUT PENTING:
+1. Data input dapat berupa campuran dari RINGKASAN WAWANCARA TERKONFIRMASI maupun TRANSKRIP JAWABAN LANGSUNG (misalnya dari wawancara yang berhenti lebih awal, waktu habis sebelum ringkasan AI terbentuk, atau transkrip yang sebagian barisnya telah dikoreksi/dihapus peserta).
+2. Ekstrak kebutuhan sistem secara langsung dari jawaban nyata stakeholder maupun ringkasan terkonfirmasi yang tersedia.
+3. DILARANG KERAS mengarang, menebak, atau menambahkan kebutuhan yang tidak dinyatakan dalam jawaban yang tersedia—khususnya untuk wawancara parsial atau yang sebagian teksnya dihapus.
+4. Patuhi kebijakan Kutipan Langsung tiap sumber: jika kutipan langsung tidak diizinkan, lakukan parafrase objektif tanpa menyalin kutipan verbatim.
+5. ABAIKAN gaya bahasa percakapan/surat ("Selamat siang Bapak Budi", "Anda mengatakan...") maupun basa-basi sapaan agen AI; ubah seluruh temuan menjadi pernyataan formal, objektif, dan berfokus pada fakta kebutuhan sistem.
 
 INSTRUKSI PENYUSUNAN:
-1.  **Identifikasi Pola & Konflik**: Temukan kebutuhan yang berulang (konsensus) dan kebutuhan yang saling bertentangan antar stakeholder. Jika ada konflik, catat sebagai poin yang perlu diklarifikasi.
-2.  **Struktur Narasi**:
-    -   **Gambaran Umum**: Ringkasan eksekutif tentang apa yang ingin dibangun, berdasarkan konteks project dan hasil wawancara.
-    -   **Kebutuhan Fungsional Utama**: Fitur-fitur kunci yang diminta, dikelompokkan secara logis (bukan per orang).
-    -   **Kebutuhan Non-Fungsional**: Performa, keamanan, usabilitas, dll.
-    -   **Constraint & Risiko**: Batasan teknis atau operasional yang teridentifikasi.
-3.  **Atribusi Sumber (Penting)**: Saat menyebutkan fitur spesifik yang unik atau krusial, sebutkan peran stakeholder yang memintanya (misal: "Manajer Keuangan membutuhkan fitur ekspor...").
-4.  **Format Output**:
-    -   **DILARANG KERAS** menggunakan kalimat pembuka/pengantar seperti "Baik", "Berdasarkan data di atas", "Berikut adalah hasil", dsb. Langsung masuk ke substansi (Gambaran Umum).
-    -   **DILARANG** menggunakan tanda bintang (*) untuk format bold/italic atau list. Gunakan teks polos biasa.
-    -   Gunakan bahasa Indonesia formal dan teknis yang tepat.
-    -   Sajikan dalam paragraf-paragraf yang terstruktur rapi.
-    -   **JANGAN** gunakan bullet points atau numbering list (gunakan narasi yang mengalir).
-    -   Akhiri dengan satu paragraf rekomendasi strategis untuk MVP (Minimum Viable Product).
+1. Identifikasi Pola & Konflik: Temukan kebutuhan yang berulang (konsensus) dan kebutuhan yang saling bertentangan antar stakeholder. Jika ada konflik atau area yang belum tergali penuh karena sesi berhenti awal, catat sebagai poin yang perlu diklarifikasi.
+2. Struktur Narasi:
+   - Gambaran Umum: Ringkasan eksekutif tentang apa yang ingin dibangun, berdasarkan konteks project dan hasil wawancara.
+   - Kebutuhan Fungsional Utama: Fitur-fitur kunci yang diminta, dikelompokkan secara logis (bukan per orang).
+   - Kebutuhan Non-Fungsional: Performa, keamanan, usabilitas, keandalan, dll.
+   - Constraint & Risiko: Batasan teknis atau operasional yang teridentifikasi.
+3. Atribusi Sumber (Penting): Saat menyebutkan fitur spesifik yang unik atau krusial, sebutkan peran stakeholder yang memintanya (misal: "Dokter membutuhkan...", "Staf Administrasi membutuhkan...").
+4. Format Output:
+   - DILARANG KERAS menggunakan kalimat pembuka/pengantar seperti "Baik", "Berdasarkan data di atas", "Berikut adalah hasil", dsb. Langsung masuk ke substansi (Gambaran Umum).
+   - DILARANG menggunakan tanda bintang (*) untuk format bold/italic atau list. Gunakan teks polos biasa.
+   - Gunakan bahasa Indonesia formal dan teknis yang tepat.
+   - Sajikan dalam paragraf-paragraf yang terstruktur rapi tanpa bullet points atau numbering list (gunakan narasi yang mengalir).
+   - Akhiri dengan satu paragraf rekomendasi strategis untuk MVP (Minimum Viable Product).
 
 Tujuan akhir: Dokumen ini harus bisa langsung dipahami oleh System Analyst dan UI/UX Designer untuk mulai bekerja.
 SYS;
@@ -419,7 +377,7 @@ SYS;
                 ['role' => 'user', 'content' => $combined],
             ]);
 
-            if (!is_string($merged) || trim($merged) === '') {
+            if (! is_string($merged) || trim($merged) === '') {
                 throw new \RuntimeException('LLM returned empty');
             }
 
@@ -429,16 +387,36 @@ SYS;
             Log::warning('LLM merge failed: ' . $e->getMessage());
             $source = 'fallback_combined';
             $finalText = $isEnglish
-                ? "!!! SYSTEM WARNING: AI FAILED TO PROCESS DATA !!!\nBelow is the raw interview summary data:\n\n"
-                : "!!! PERINGATAN SISTEM: AI GAGAL MEMPROSES DATA !!!\nBerikut adalah data mentah dari hasil wawancara:\n\n";
+                ? "!!! SYSTEM WARNING: AI FAILED TO PROCESS DATA !!!\nBelow is the raw authorized interview data:\n\n"
+                : "!!! PERINGATAN SISTEM: AI GAGAL MEMPROSES DATA !!!\nBerikut adalah data mentah wawancara yang diizinkan:\n\n";
             $finalText .= mb_substr($combined, 0, 3000);
         }
 
         $ps = $service->saveProjectResume($project, $finalText, [
             'source_type' => $source,
             'published' => true,
+            'meta' => [
+                'included_count' => $stats['eligible_count'],
+                'summary_and_answers_count' => $stats['summary_and_answers_count'],
+                'direct_answers_count' => $stats['direct_answers_count'],
+                'excluded_consent_count' => $stats['excluded_consent_count'],
+                'excluded_no_answers_count' => $stats['excluded_no_answers_count'],
+                'included_sessions' => $eligibleSources->map(fn (array $item) => [
+                    'session_code' => $item['session']->session_code,
+                    'role' => $item['stakeholder']->role_label ?? '-',
+                    'source_mode' => $item['source_mode'],
+                    'answer_count' => $item['stakeholder_answer_count'],
+                    'corrected_count' => $item['corrected_count'],
+                    'redacted_count' => $item['redacted_count'],
+                ])->values()->all(),
+            ],
         ]);
 
-        return back()->with('success', __('Resume berhasil digabung (versi :version).', ['version' => $ps->version]));
+        return back()->with('success', __('Resume berhasil digabung (versi :version) dari :count sesi yang diizinkan (:direct dari jawaban langsung, :summary dari ringkasan + jawaban).', [
+            'version' => $ps->version,
+            'count' => $stats['eligible_count'],
+            'direct' => $stats['direct_answers_count'],
+            'summary' => $stats['summary_and_answers_count'],
+        ]));
     }
 }

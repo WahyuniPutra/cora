@@ -303,7 +303,14 @@ class MonitoringController extends Controller
         $consentSummary = $session->buildConsentSummaryData();
         $analysisAllowed = $session->isAnalysisAllowed();
 
-        $storedSummary = $analysisAllowed ? trim((string) ($summaryModel->summary ?? '')) : '';
+        $hasRedactionsOrCorrections = $session->messages->contains(
+            fn (Message $message) => $message->is_redacted || $message->corrected_content !== null
+        );
+        // Jika peserta menghapus/mengoreksi pesan saat Review Transkrip, ringkasan lama
+        // tidak disertakan agar teks terhapus/lama tidak bocor ke Elicitor Report PDF.
+        $storedSummary = ($analysisAllowed && ! $hasRedactionsOrCorrections)
+            ? trim((string) ($summaryModel->summary ?? ''))
+            : '';
         $useProtoPersona = $ticket?->use_proto_persona;
         $useProtoPersona = $useProtoPersona === null ? true : (bool) $useProtoPersona;
         $protoPersonaLabel = $useProtoPersona ? __('ON (Menggunakan Proto-Persona)') : __('OFF (Tanpa Proto-Persona)');
@@ -336,7 +343,7 @@ class MonitoringController extends Controller
                 })
             : collect();
 
-        $individualSummaries = $analysisAllowed
+        $individualSummaries = ($analysisAllowed && ! $hasRedactionsOrCorrections)
             ? $session->messages
                 ->filter(fn (Message $message) => ! $message->is_redacted && $message->sender === 'agent' && ! $message->is_question)
                 ->values()

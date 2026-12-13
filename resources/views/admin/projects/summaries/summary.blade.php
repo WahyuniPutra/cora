@@ -52,6 +52,42 @@
       </div>
     @endif
 
+    {{-- Ringkasan Sumber Data yang Memenuhi Syarat AI-Consent --}}
+    @if(isset($resumeStats))
+      <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 mb-5 shadow-2xs">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <div class="text-sm font-semibold text-slate-900">Sumber Data Resume Proyek (Terfilter AI-Consent)</div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Resume otomatis menggabungkan sesi yang terkonfirmasi &amp; diizinkan untuk analisis, baik dari ringkasan percakapan maupun langsung dari transkrip jawaban (termasuk wawancara berhenti awal, waktu habis, atau pasca koreksi/redaksi).
+            </p>
+          </div>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {{ ($resumeStats['eligible_count'] ?? 0) > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }} whitespace-nowrap self-start">
+            {{ $resumeStats['eligible_count'] ?? 0 }} / {{ $resumeStats['total_sessions'] ?? 0 }} Sesi Siap Digabung
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="rounded-lg bg-blue-50/70 border border-blue-100 p-2.5">
+            <div class="text-slate-500">Ringkasan + Jawaban</div>
+            <div class="text-base font-bold text-blue-700 mt-0.5">{{ $resumeStats['summary_and_answers_count'] ?? 0 }}</div>
+          </div>
+          <div class="rounded-lg bg-indigo-50/70 border border-indigo-100 p-2.5">
+            <div class="text-slate-500">Jawaban Langsung</div>
+            <div class="text-base font-bold text-indigo-700 mt-0.5">{{ $resumeStats['direct_answers_count'] ?? 0 }}</div>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+            <div class="text-slate-500">Dikecualikan (Izin/Hold)</div>
+            <div class="text-base font-bold text-slate-700 mt-0.5">{{ $resumeStats['excluded_consent_count'] ?? 0 }}</div>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+            <div class="text-slate-500">Tanpa Jawaban Tersisa</div>
+            <div class="text-base font-bold text-slate-700 mt-0.5">{{ $resumeStats['excluded_no_answers_count'] ?? 0 }}</div>
+          </div>
+        </div>
+      </div>
+    @endif
+
     {{-- Content --}}
     @if(!$latestSummary)
       <div class="card bg-white border border-blue-100 shadow-sm">
