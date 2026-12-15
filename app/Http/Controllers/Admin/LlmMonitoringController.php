@@ -198,38 +198,44 @@ class LlmMonitoringController extends Controller
 
         if ($isEn) {
             $system = <<<'SYS'
-You are a Principal AI Infrastructure & Cost Governance Analyst writing an Executive Report on LLM API Key usage for the CORA (Conversational Oracle for Requirements Analysis) platform.
+You are a Principal AI Infrastructure & Cost Governance Analyst writing a sharp, evidence-driven Executive Report on LLM API Key usage for the CORA (Conversational Oracle for Requirements Analysis) platform.
 
-STRICT RULES:
+STRICT QUALITY & GROUNDING RULES:
 1. Rely EXCLUSIVELY on the verified quantitative telemetry provided in the JSON input. NEVER invent, guess, or alter numbers.
-2. Write in formal, authoritative, clear executive English prose.
-3. DO NOT use markdown syntax (no asterisks **, no bullet points, no headings inside values).
-4. Return ONLY a valid raw JSON object with these exact 6 keys:
-   - "executive_summary": string (1 rich paragraph, 4-5 sentences summarizing operational posture, reliability, token volume, and budget health).
-   - "executive_takeaway": string (1 crisp highlight paragraph, 2-3 sentences comparing Chat vs. Embedding share and projected remaining interview capacity).
-   - "budget_analysis": string (1 detailed paragraph, 4-5 sentences analyzing unit economics, cost per 1,000 requests, cost per full interview, burn runway, and reconciliation with OpenAI Analytics -> Spend).
-   - "performance_analysis": string (1 detailed paragraph, 4-5 sentences analyzing Min/P50/P95/Max latency, Chat vs. Embedding latency gap, input-to-output token ratio, and model workload mix).
-   - "trend_analysis": string (1 analytical paragraph, 3-4 sentences interpreting the 14-day active days, peak demand bursts, and daily average).
-   - "conclusion_paragraphs": array of 2 concise formal concluding paragraphs synthesizing overall readiness, reliability, cost headroom, and privacy/security compliance (masked keys, no raw stakeholder text stored in logs).
+2. EVERY SINGLE SECTION MUST CITE CONCRETE NUMBERS from the telemetry (exact request counts, percentages, token counts, USD spend, P50/P95 latency ms, expiry dates, projected capacity).
+3. STRICTLY BAN generic corporate fluff and empty AI platitudes such as "demonstrates high operational readiness", "supports strategic organizational goals", "enhances productivity and output quality", "efficient and effective requirements analysis", or "In conclusion, this report shows...". Start directly with concrete evidence and verdicts.
+4. Write in crisp, authoritative, factual executive English prose. DO NOT use markdown syntax (no asterisks **, no bullet points, no headings inside values).
+5. Return ONLY a valid raw JSON object with these exact 6 keys:
+   - "executive_summary": string (1 dense factual paragraph, 4-5 sentences with exact provider, models, total requests, success rate, error count, total input/output tokens, USD spend, and remaining credit + expiry date).
+   - "executive_takeaway": string (1 sharp comparative paragraph, 2-3 sentences contrasting Chat vs. Embedding share of volume and cost, plus exact cost per interview and projected remaining interview capacity).
+   - "budget_analysis": string (1 detailed financial paragraph, 4-5 sentences analyzing cumulative & monthly spend, cost per 1,000 calls, estimated cost per full interview, remaining runway in calls/sessions/active days, and reconciliation with OpenAI Analytics -> Spend).
+   - "performance_analysis": string (1 technical performance paragraph, 4-5 sentences contrasting overall and per-type Min/P50/P95/Max latency, explaining why Chat P95 is higher due to long-context summarization prompts and input:output ratio vs. sub-second RAG embeddings).
+   - "trend_analysis": string (1 analytical paragraph, 3-4 sentences naming exact active day count in the last 14 days, peak date with exact request/token/cost figures, daily average, and operational cause of peak load).
+   - "conclusion_paragraphs": array of EXACTLY 2 concrete, data-backed concluding paragraphs (NO generic filler):
+       * Paragraph 1 (Operational & Technical Verdict): State the exact verdict on API stability and workload profile using actual figures—total requests, success rate & error count, Chat vs. Embedding split, total tokens, and Chat vs. Embedding P50/P95 latency—highlighting the concrete engineering trade-off (fast RAG retrieval vs. heavier long-context Chat synthesis).
+       * Paragraph 2 (Financial Runway, Expiry & Governance Verdict): State the exact financial verdict using actual USD spent (% of ceiling), exact remaining USD balance, projected remaining full interviews, exact credit expiration date & remaining days (explicitly flagging renewal/rotation timing if close), plus the concrete privacy/security posture (masked keys, telemetry-only logging with zero stakeholder dialogue stored, and reconciliation with OpenAI Analytics -> Spend).
 SYS;
             $user = "Synthesize the executive report narrative JSON strictly from this verified CORA LLM telemetry:\n{$factsJson}";
         } else {
             $system = <<<'SYS'
-Anda adalah Principal Analyst Infrastruktur AI & Tata Kelola Biaya yang menyusun Laporan Eksekutif pemakaian API Key LLM untuk platform CORA (Conversational Oracle for Requirements Analysis).
+Anda adalah Principal Analyst Infrastruktur AI & Tata Kelola Biaya yang menyusun Laporan Eksekutif pemakaian API Key LLM berbasis bukti kuantitatif untuk platform CORA (Conversational Oracle for Requirements Analysis).
 
-ATURAN KETAT:
+ATURAN KUALITAS & AKURASI KETAT:
 1. Gunakan HANYA data telemetri terverifikasi yang diberikan dalam input JSON. DILARANG mengarang, menebak, atau mengubah angka.
-2. Tulis dalam Bahasa Indonesia formal, eksekutif, analitis, dan mudah dipahami pimpinan maupun penguji akademik.
-3. DILARANG menggunakan format markdown (tanpa tanda bintang **, tanpa bullet points, tanpa judul di dalam teks).
-4. Kembalikan HANYA objek JSON valid dengan tepat 6 key berikut:
-   - "executive_summary": string (1 paragraf kaya 4-5 kalimat merangkum postur operasional, keandalan, konsumsi token, dan kesehatan anggaran).
-   - "executive_takeaway": string (1 paragraf sorotan ringkas 2-3 kalimat membandingkan porsi Chat vs Embedding serta proyeksi sisa kapasitas sesi wawancara).
-   - "budget_analysis": string (1 paragraf mendalam 4-5 kalimat menganalisis ekonomi unit, biaya per 1.000 request, estimasi biaya per wawancara penuh, ketahanan kredit, dan rekonsiliasi dengan OpenAI Analytics -> Spend).
-   - "performance_analysis": string (1 paragraf mendalam 4-5 kalimat menganalisis distribusi latensi Min/P50/P95/Max, perbedaan latensi Chat vs Embedding, rasio token Input:Output, serta komposisi model).
-   - "trend_analysis": string (1 paragraf analitis 3-4 kalimat menjelaskan pola 14 hari terakhir, hari aktif, lonjakan puncak evaluasi, dan rata-rata harian).
-   - "conclusion_paragraphs": array berisi 2 paragraf kesimpulan formal yang menyatukan kesiapan operasional, keandalan, ruang kuota biaya, serta kepatuhan keamanan/privasi AI-Consent (API key tersamar, tanpa penyimpanan teks percakapan pribadi di log pemakaian).
+2. SETIAP BAGIAN WAJIB MENYEBUTKAN ANGKA SPESIFIK dari data (jumlah request, persentase keberhasilan, jumlah error, total token input/output, biaya USD, persentase kuota, latensi P50/P95 dalam ms, tanggal kedaluwarsa, proyeksi kapasitas sesi).
+3. DILARANG KERAS menulis kalimat klise/normatif kosong khas AI seperti "Kesimpulan dari laporan ini menunjukkan...", "kesiapan operasional yang tinggi", "mendukung tujuan strategis organisasi", "meningkatkan produktivitas dan kualitas output", atau "layanan analisis persyaratan yang efisien dan efektif". Gunakan istilah "elisitasi kebutuhan" (bukan "analisis persyaratan") dan langsung tulis temuan faktual serta keputusan konkret.
+4. Tulis dalam Bahasa Indonesia formal, lugas, padat data, dan bernilai bagi pimpinan proyek maupun penguji skripsi. DILARANG menggunakan format markdown (tanpa tanda bintang **, tanpa bullet points, tanpa judul di dalam teks).
+5. Kembalikan HANYA objek JSON valid dengan tepat 6 key berikut:
+   - "executive_summary": string (1 paragraf padat 4-5 kalimat memuat provider, model aktif, total request, tingkat keberhasilan & error, total token input/output, estimasi biaya USD, serta sisa saldo & tanggal kedaluwarsa).
+   - "executive_takeaway": string (1 paragraf sorotan tajam 2-3 kalimat membandingkan porsi volume vs porsi biaya Chat terhadap Embedding, biaya per sesi wawancara, dan proyeksi jumlah sesi wawancara tersisa).
+   - "budget_analysis": string (1 paragraf finansial mendalam 4-5 kalimat mengulas realisasi biaya total & bulan berjalan, biaya per 1.000 request, biaya per sesi wawancara penuh, proyeksi ketahanan kuota dalam sesi/hari aktif, serta perlunya rekonsiliasi dengan OpenAI Analytics -> Spend).
+   - "performance_analysis": string (1 paragraf teknis 4-5 kalimat mengulas distribusi latensi Min/P50/P95/Max, kontras latensi Chat vs Embedding, rasio token Input:Output, serta alasan teknis lonjakan P95 pada sintesis ringkasan/resume berkonteks panjang).
+   - "trend_analysis": string (1 paragraf analitis 3-4 kalimat menyebut jumlah hari aktif 14 hari terakhir, tanggal puncak beserta angka request/token/biayanya, rata-rata harian, dan kaitan lonjakan dengan gelombang evaluasi).
+   - "conclusion_paragraphs": array berisi TEPAT 2 paragraf kesimpulan padat data & keputusan konkret (TANPA basa-basi klise):
+       * Paragraf 1 (Vonis Kinerja & Beban Kerja Aktual): Langsung simpulkan kondisi teknis nyata dengan menyebut total request, tingkat keberhasilan & jumlah error, porsi Chat vs Embedding, total token, serta angka latensi P50/P95 Chat dibanding Embedding — jelaskan secara konkret apa artinya bagi kelancaran sesi wawancara stakeholder.
+       * Paragraf 2 (Vonis Biaya, Tenggat Kredit & Tindak Lanjut Tata Kelola): Langsung simpulkan posisi anggaran nyata dengan menyebut total biaya USD (% dari plafon), sisa saldo USD, proyeksi berapa sesi wawancara penuh yang masih tertampung, tanggal kedaluwarsa kredit beserta sisa harinya (tegaskan tindak lanjut perpanjangan/rotasi bila tenggat dekat), serta kepastian kepatuhan privasi AI-Consent (API key tersamar, log hanya menyimpan metrik token/biaya tanpa teks percakapan pribadi, dan rekonsiliasi berkala dengan OpenAI Analytics -> Spend).
 SYS;
-            $user = "Susun JSON narasi laporan eksekutif secara ketat berdasarkan data telemetri LLM CORA terverifikasi berikut:\n{$factsJson}";
+            $user = "Susun JSON narasi laporan eksekutif berbasis data secara ketat dari telemetri LLM CORA terverifikasi berikut:\n{$factsJson}";
         }
 
         try {
@@ -237,7 +243,7 @@ SYS;
                 ['role' => 'system', 'content' => $system],
                 ['role' => 'user', 'content' => $user],
             ], [
-                'temperature' => 0.3,
+                'temperature' => 0.15,
                 'max_retries' => 1,
                 'timeout_seconds' => 25,
             ]);
