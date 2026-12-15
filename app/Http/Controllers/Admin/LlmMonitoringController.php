@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class LlmMonitoringController extends Controller
@@ -50,6 +51,8 @@ class LlmMonitoringController extends Controller
     /**
      * GET /admin/monitoring/llm-usage/export-pdf
      * Ekspor Laporan Eksekutif Mendalam Pemakaian API Key LLM (PDF) sesuai preferensi bahasa (ID / EN).
+     * Secara default memanfaatkan LLM aktif untuk menyusun narasi analisis & kesimpulan mendalam,
+     * lalu langsung memasukkan log panggilan LLM pembuatan laporan itu sendiri ke dalam total & sampel PDF.
      */
     public function exportExecutivePdf(Request $request, GeminiClient $llm)
     {
@@ -58,10 +61,60 @@ class LlmMonitoringController extends Controller
             ? $requestedLang
             : (app()->getLocale() === 'en' ? 'en' : 'id');
         $isEn = $locale === 'en';
+        $useAiNarrative = $request->query('ai', '1') !== '0';
 
-        $metrics = $this->collectUsageMetrics($llm);
-        $deepAnalytics = $this->collectDeepAnalytics($metrics);
-        $narrative = $this->buildExecutiveNarrative($metrics, $isEn, $deepAnalytics);
+        $maxLogIdBefore = (int) (LlmUsageLog::max('id') ?? 0);
+
+        // 1. Kumpulkan metrik awal untuk bahan prompt LLM & fallback deterministik
+        $preMetrics = $this->collectUsageMetrics($llm);
+        $preDeep = $this->collectDeepAnalytics($preMetrics);
+        $baseNarrative = $this->buildExecutiveNarrative($preMetrics, $isEn, $preDeep);
+
+        // 2. Panggil LLM untuk menyusun analisis deskriptif & kesimpulan (otomatis tercatat di llm_usage_logs)
+        $aiNarrative = null;
+        $narrativeSource = 'deterministic';
+        if ($useAiNarrative && ($preMetrics['activeKeyConfigured'] ?? false)) {
+            $aiNarrative = $this->synthesizeNarrativeWithLlm($llm, $preMetrics, $preDeep, $isEn);
+            if ($aiNarrative !== null) {
+                $narrativeSource = 'llm';
+            }
+        }
+
+        // 3. Re-query metrik & sampel SETELAH panggilan LLM selesai agar request pembuatan laporan
+        //    ikut langsung terhitung di KPI, total token, biaya, grafik 14 hari, dan tabel sampel Request In/Out!
+        $reportGenLog = LlmUsageLog::where('id', '>', $maxLogIdBefore)
+            ->latest('id')
+            ->first();
+
+        if ($reportGenLog) {
+            $metrics = $this->collectUsageMetrics($llm);
+            $deepAnalytics = $this->collectDeepAnalytics($metrics);
+            $narrative = $this->buildExecutiveNarrative($metrics, $isEn, $deepAnalytics);
+        } else {
+            $metrics = $preMetrics;
+            $deepAnalytics = $preDeep;
+            $narrative = $baseNarrative;
+        }
+
+        if ($aiNarrative !== null) {
+            foreach ([
+                'executive_summary',
+                'executive_takeaway',
+                'budget_analysis',
+                'performance_analysis',
+                'trend_analysis',
+            ] as $field) {
+                if (! empty($aiNarrative[$field])) {
+                    $narrative[$field] = $aiNarrative[$field];
+                }
+            }
+
+            if (! empty($aiNarrative['conclusion_paragraphs'])) {
+                $narrative['conclusion_paragraphs'] = $aiNarrative['conclusion_paragraphs'];
+            }
+        }
+
+        $narrative['source'] = $narrativeSource;
 
         $recentErrors = LlmUsageLog::where('status', LlmUsageLog::STATUS_ERROR)
             ->latest('created_at')
@@ -78,6 +131,8 @@ class LlmMonitoringController extends Controller
             'locale' => $locale,
             'deep' => $deepAnalytics,
             'narrative' => $narrative,
+            'narrativeSource' => $narrativeSource,
+            'reportGenLog' => $reportGenLog,
             'recentErrors' => $recentErrors,
             'firstLogAt' => $firstLogAt ? Carbon::parse($firstLogAt)->timezone('Asia/Jakarta') : null,
             'lastLogAt' => $lastLogAt ? Carbon::parse($lastLogAt)->timezone('Asia/Jakarta') : null,
@@ -91,6 +146,157 @@ class LlmMonitoringController extends Controller
             : 'laporan-eksekutif-pemakaian-api-llm-' . $exportedAt->format('Y-m-d') . '.pdf';
 
         return $pdf->download($fileName);
+    }
+
+    /**
+     * Gunakan LLM aktif untuk menyusun narasi analisis eksekutif & kesimpulan yang mendalam,
+     * berbasis 100% pada metrik terverifikasi (tanpa mengarang angka). Mengembalikan null jika gagal
+     * sehingga PDF tetap ter-generate aman melalui fallback deterministik.
+     */
+    public function synthesizeNarrativeWithLlm(GeminiClient $llm, array $metrics, array $deep, bool $isEn): ?array
+    {
+        $chatStats = $deep['type_stats'][LlmUsageLog::TYPE_CHAT] ?? [];
+        $embStats = $deep['type_stats'][LlmUsageLog::TYPE_EMBEDDING] ?? [];
+        $overallLat = $deep['overall_latency'] ?? [];
+        $platCtx = $deep['platform_context'] ?? [];
+
+        $facts = [
+            'provider' => strtoupper((string) ($metrics['activeProvider'] ?? '')),
+            'chat_model' => (string) ($metrics['activeModel'] ?? ''),
+            'embedding_model' => (string) ($metrics['activeEmbeddingModel'] ?? ''),
+            'masked_api_key' => (string) ($metrics['activeKeyMasked'] ?? '-'),
+            'total_requests' => (int) ($metrics['totalRequests'] ?? 0),
+            'success_requests' => (int) ($metrics['successRequests'] ?? 0),
+            'error_requests' => (int) ($metrics['errorRequests'] ?? 0),
+            'success_rate_pct' => (float) ($metrics['successRate'] ?? 100),
+            'prompt_tokens' => (int) ($metrics['promptTokens'] ?? 0),
+            'completion_tokens' => (int) ($metrics['completionTokens'] ?? 0),
+            'total_tokens' => (int) ($metrics['totalTokens'] ?? 0),
+            'total_cost_usd' => round((float) ($metrics['totalCostUsd'] ?? 0), 6),
+            'budget_usd' => round((float) ($metrics['budgetUsd'] ?? 0), 2),
+            'remaining_usd' => round((float) ($metrics['remainingUsd'] ?? 0), 4),
+            'budget_used_pct' => (float) ($metrics['budgetUsedPct'] ?? 0),
+            'alert_pct' => (int) ($metrics['alertPct'] ?? 80),
+            'credit_expiry' => (string) ($metrics['creditExpiry'] ?? ''),
+            'days_until_expiry' => $metrics['daysUntilExpiry'],
+            'month_requests' => (int) ($metrics['monthRequests'] ?? 0),
+            'month_tokens' => (int) ($metrics['monthTokens'] ?? 0),
+            'month_cost_usd' => round((float) ($metrics['monthCostUsd'] ?? 0), 6),
+            'overall_latency_ms' => $overallLat,
+            'chat_workload' => $chatStats,
+            'embedding_workload' => $embStats,
+            'chat_input_output_ratio' => $deep['chat_in_out_ratio'] ?? 0,
+            'platform_context' => $platCtx,
+            'daily_14d_active' => collect($metrics['dailyChart'] ?? [])
+                ->filter(fn ($d) => ($d['requests'] ?? 0) > 0)
+                ->values()
+                ->all(),
+            'note_about_this_call' => 'This report synthesis itself executes 1 chat API call that will be logged immediately and added to the final KPI tables right after this narrative is returned.',
+        ];
+
+        $factsJson = json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($isEn) {
+            $system = <<<'SYS'
+You are a Principal AI Infrastructure & Cost Governance Analyst writing an Executive Report on LLM API Key usage for the CORA (Conversational Oracle for Requirements Analysis) platform.
+
+STRICT RULES:
+1. Rely EXCLUSIVELY on the verified quantitative telemetry provided in the JSON input. NEVER invent, guess, or alter numbers.
+2. Write in formal, authoritative, clear executive English prose.
+3. DO NOT use markdown syntax (no asterisks **, no bullet points, no headings inside values).
+4. Return ONLY a valid raw JSON object with these exact 6 keys:
+   - "executive_summary": string (1 rich paragraph, 4-5 sentences summarizing operational posture, reliability, token volume, and budget health).
+   - "executive_takeaway": string (1 crisp highlight paragraph, 2-3 sentences comparing Chat vs. Embedding share and projected remaining interview capacity).
+   - "budget_analysis": string (1 detailed paragraph, 4-5 sentences analyzing unit economics, cost per 1,000 requests, cost per full interview, burn runway, and reconciliation with OpenAI Analytics -> Spend).
+   - "performance_analysis": string (1 detailed paragraph, 4-5 sentences analyzing Min/P50/P95/Max latency, Chat vs. Embedding latency gap, input-to-output token ratio, and model workload mix).
+   - "trend_analysis": string (1 analytical paragraph, 3-4 sentences interpreting the 14-day active days, peak demand bursts, and daily average).
+   - "conclusion_paragraphs": array of 2 concise formal concluding paragraphs synthesizing overall readiness, reliability, cost headroom, and privacy/security compliance (masked keys, no raw stakeholder text stored in logs).
+SYS;
+            $user = "Synthesize the executive report narrative JSON strictly from this verified CORA LLM telemetry:\n{$factsJson}";
+        } else {
+            $system = <<<'SYS'
+Anda adalah Principal Analyst Infrastruktur AI & Tata Kelola Biaya yang menyusun Laporan Eksekutif pemakaian API Key LLM untuk platform CORA (Conversational Oracle for Requirements Analysis).
+
+ATURAN KETAT:
+1. Gunakan HANYA data telemetri terverifikasi yang diberikan dalam input JSON. DILARANG mengarang, menebak, atau mengubah angka.
+2. Tulis dalam Bahasa Indonesia formal, eksekutif, analitis, dan mudah dipahami pimpinan maupun penguji akademik.
+3. DILARANG menggunakan format markdown (tanpa tanda bintang **, tanpa bullet points, tanpa judul di dalam teks).
+4. Kembalikan HANYA objek JSON valid dengan tepat 6 key berikut:
+   - "executive_summary": string (1 paragraf kaya 4-5 kalimat merangkum postur operasional, keandalan, konsumsi token, dan kesehatan anggaran).
+   - "executive_takeaway": string (1 paragraf sorotan ringkas 2-3 kalimat membandingkan porsi Chat vs Embedding serta proyeksi sisa kapasitas sesi wawancara).
+   - "budget_analysis": string (1 paragraf mendalam 4-5 kalimat menganalisis ekonomi unit, biaya per 1.000 request, estimasi biaya per wawancara penuh, ketahanan kredit, dan rekonsiliasi dengan OpenAI Analytics -> Spend).
+   - "performance_analysis": string (1 paragraf mendalam 4-5 kalimat menganalisis distribusi latensi Min/P50/P95/Max, perbedaan latensi Chat vs Embedding, rasio token Input:Output, serta komposisi model).
+   - "trend_analysis": string (1 paragraf analitis 3-4 kalimat menjelaskan pola 14 hari terakhir, hari aktif, lonjakan puncak evaluasi, dan rata-rata harian).
+   - "conclusion_paragraphs": array berisi 2 paragraf kesimpulan formal yang menyatukan kesiapan operasional, keandalan, ruang kuota biaya, serta kepatuhan keamanan/privasi AI-Consent (API key tersamar, tanpa penyimpanan teks percakapan pribadi di log pemakaian).
+SYS;
+            $user = "Susun JSON narasi laporan eksekutif secara ketat berdasarkan data telemetri LLM CORA terverifikasi berikut:\n{$factsJson}";
+        }
+
+        try {
+            $raw = $llm->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $user],
+            ], [
+                'temperature' => 0.3,
+                'max_retries' => 1,
+                'timeout_seconds' => 25,
+            ]);
+
+            $cleaned = trim($raw);
+            if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/s', $cleaned, $m)) {
+                $cleaned = $m[1];
+            } elseif (preg_match('/(\{.*\})/s', $cleaned, $m)) {
+                $cleaned = $m[1];
+            }
+
+            $parsed = json_decode($cleaned, true);
+            if (! is_array($parsed)) {
+                return null;
+            }
+
+            $sanitize = static function ($value): string {
+                if (! is_string($value)) {
+                    return '';
+                }
+                $clean = str_replace(['**', '__', '##', '###'], '', $value);
+
+                return trim(preg_replace('/\s+/u', ' ', $clean) ?? '');
+            };
+
+            $result = [
+                'executive_summary' => $sanitize($parsed['executive_summary'] ?? ''),
+                'executive_takeaway' => $sanitize($parsed['executive_takeaway'] ?? ''),
+                'budget_analysis' => $sanitize($parsed['budget_analysis'] ?? ''),
+                'performance_analysis' => $sanitize($parsed['performance_analysis'] ?? ''),
+                'trend_analysis' => $sanitize($parsed['trend_analysis'] ?? ''),
+                'conclusion_paragraphs' => [],
+            ];
+
+            if (is_array($parsed['conclusion_paragraphs'] ?? null)) {
+                foreach ($parsed['conclusion_paragraphs'] as $p) {
+                    $cleanP = $sanitize($p);
+                    if ($cleanP !== '') {
+                        $result['conclusion_paragraphs'][] = $cleanP;
+                    }
+                }
+            } elseif (is_string($parsed['conclusion_paragraphs'] ?? null)) {
+                $cleanP = $sanitize($parsed['conclusion_paragraphs']);
+                if ($cleanP !== '') {
+                    $result['conclusion_paragraphs'][] = $cleanP;
+                }
+            }
+
+            // Pastikan minimal executive_summary & conclusion_paragraphs benar-benar terisi
+            if ($result['executive_summary'] === '' || empty($result['conclusion_paragraphs'])) {
+                return null;
+            }
+
+            return $result;
+        } catch (\Throwable $e) {
+            Log::warning('Executive PDF LLM narrative synthesis failed, using deterministic fallback: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /**

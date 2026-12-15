@@ -94,7 +94,53 @@ class LlmExecutivePdfReportTest extends TestCase
             ->assertOk()
             ->assertSee('Export Executive Report (PDF)');
 
-        // 2. Ekspor PDF Bahasa Indonesia
+        // Mock LLM agar pengujian cepat, terisolasi, dan memverifikasi pencatatan log pembuatan laporan
+        $mockLlm = \Mockery::mock(GeminiClient::class);
+        $mockLlm->shouldReceive('activeProvider')->andReturn('openai');
+        $mockLlm->shouldReceive('activeModel')->andReturn('gpt-4o-mini');
+        $mockLlm->shouldReceive('chat')
+            ->twice()
+            ->andReturnUsing(function (array $messages) {
+                LlmUsageLog::safeRecord([
+                    'provider' => 'openai',
+                    'model' => 'gpt-4o-mini',
+                    'request_type' => LlmUsageLog::TYPE_CHAT,
+                    'status' => LlmUsageLog::STATUS_SUCCESS,
+                    'http_status' => 200,
+                    'prompt_tokens' => 900,
+                    'completion_tokens' => 350,
+                    'total_tokens' => 1250,
+                    'latency_ms' => 1100,
+                ]);
+
+                $isEnPrompt = str_contains($messages[0]['content'] ?? '', 'Principal AI Infrastructure');
+
+                return json_encode($isEnPrompt ? [
+                    'executive_summary' => 'AI-synthesized English executive summary grounded in verified CORA telemetry.',
+                    'executive_takeaway' => 'Chat and Embedding workloads operate smoothly within budget.',
+                    'budget_analysis' => 'Unit economics remain highly efficient with ample remaining credit.',
+                    'performance_analysis' => 'Latency percentiles remain well within operational targets.',
+                    'trend_analysis' => 'Activity spikes align with scheduled evaluation sessions.',
+                    'conclusion_paragraphs' => [
+                        'In conclusion, CORA LLM API operations remain reliable and cost-effective.',
+                        'All keys stay masked and no private transcripts are stored in usage logs.',
+                    ],
+                ] : [
+                    'executive_summary' => 'Ringkasan eksekutif hasil sintesis AI berbasis telemetri CORA terverifikasi.',
+                    'executive_takeaway' => 'Beban kerja Chat dan Embedding berjalan efisien dalam batas anggaran.',
+                    'budget_analysis' => 'Ekonomi unit sangat hemat dengan sisa kuota kredit yang luas.',
+                    'performance_analysis' => 'Distribusi persentil latensi berada pada batas operasional yang sehat.',
+                    'trend_analysis' => 'Lonjakan aktivitas selaras dengan sesi evaluasi terjadwal.',
+                    'conclusion_paragraphs' => [
+                        'Secara keseluruhan, operasional API LLM CORA berjalan andal dan efisien.',
+                        'Seluruh API key tetap tersamar tanpa menyimpan percakapan pribadi pada log.',
+                    ],
+                ]);
+            });
+        $this->app->instance(GeminiClient::class, $mockLlm);
+
+        // 2. Ekspor PDF Bahasa Indonesia -> panggilan LLM pembuatan laporan langsung ikut tercatat (+1 log)
+        $countBeforeId = LlmUsageLog::count();
         $idResponse = $this->actingAs($admin)
             ->withSession(['locale' => 'id'])
             ->get(route('admin.monitoring.llm_usage.export_pdf'));
@@ -106,8 +152,10 @@ class LlmExecutivePdfReportTest extends TestCase
             (string) $idResponse->headers->get('content-disposition')
         );
         $this->assertStringStartsWith('%PDF-', (string) $idResponse->getContent());
+        $this->assertEquals($countBeforeId + 1, LlmUsageLog::count());
 
-        // 3. Ekspor PDF Bahasa Inggris
+        // 3. Ekspor PDF Bahasa Inggris -> panggilan LLM pembuatan laporan langsung ikut tercatat (+1 log)
+        $countBeforeEn = LlmUsageLog::count();
         $enResponse = $this->actingAs($admin)
             ->withSession(['locale' => 'en'])
             ->get(route('admin.monitoring.llm_usage.export_pdf'));
@@ -119,6 +167,7 @@ class LlmExecutivePdfReportTest extends TestCase
             (string) $enResponse->headers->get('content-disposition')
         );
         $this->assertStringStartsWith('%PDF-', (string) $enResponse->getContent());
+        $this->assertEquals($countBeforeEn + 1, LlmUsageLog::count());
 
         // 4. Verifikasi isi narasi deskriptif mendalam, deep analytics (P50/P95, sampel In/Out, simulasi biaya)
         //    serta masking API key (tidak pernah bocor)
@@ -126,7 +175,7 @@ class LlmExecutivePdfReportTest extends TestCase
         $metrics = $controller->collectUsageMetrics(app(GeminiClient::class));
         $deep = $controller->collectDeepAnalytics($metrics);
 
-        $this->assertEquals(2, $deep['type_stats']['chat']['requests']);
+        $this->assertEquals(4, $deep['type_stats']['chat']['requests']);
         $this->assertEquals(1, $deep['type_stats']['embedding']['requests']);
         $this->assertNotEmpty($deep['sample_requests']);
         $this->assertNotNull($deep['worked_cost']);
@@ -136,7 +185,7 @@ class LlmExecutivePdfReportTest extends TestCase
 
         $narrativeId = $controller->buildExecutiveNarrative($metrics, false, $deep);
         $this->assertStringContainsString('Platform CORA beroperasi aktif', $narrativeId['executive_summary']);
-        $this->assertStringContainsString('2,000 token', $narrativeId['executive_summary']);
+        $this->assertStringContainsString('4,500 token', $narrativeId['executive_summary']);
         $this->assertStringContainsString('Sorotan Operasional', $narrativeId['executive_takeaway']);
         $this->assertStringContainsString('llm_usage_logs', $narrativeId['sample_explanation']);
         $this->assertStringNotContainsString('SECRETRAWKEY1234567890', $narrativeId['executive_summary']);
@@ -145,7 +194,7 @@ class LlmExecutivePdfReportTest extends TestCase
 
         $narrativeEn = $controller->buildExecutiveNarrative($metrics, true, $deep);
         $this->assertStringContainsString('CORA is actively operating', $narrativeEn['executive_summary']);
-        $this->assertStringContainsString('2,000 tokens', $narrativeEn['executive_summary']);
+        $this->assertStringContainsString('4,500 tokens', $narrativeEn['executive_summary']);
         $this->assertStringContainsString('Operational Highlights', $narrativeEn['executive_takeaway']);
         $this->assertStringContainsString('llm_usage_logs', $narrativeEn['sample_explanation']);
         $this->assertStringNotContainsString('SECRETRAWKEY1234567890', $narrativeEn['executive_summary']);
@@ -163,7 +212,13 @@ class LlmExecutivePdfReportTest extends TestCase
             ->get(route('admin.monitoring.llm_usage.export_pdf'))
             ->assertStatus(403);
 
-        // 2. Database log kosong (0 request) tetap menghasilkan PDF valid tanpa division-by-zero (ID & EN)
+        // 2. Database log kosong (0 request) dan LLM gagal/offline tetap fallback aman tanpa error (ID & EN)
+        $failingLlm = \Mockery::mock(GeminiClient::class);
+        $failingLlm->shouldReceive('activeProvider')->andReturn('openai');
+        $failingLlm->shouldReceive('activeModel')->andReturn('gpt-4o-mini');
+        $failingLlm->shouldReceive('chat')->andThrow(new \RuntimeException('Simulated offline API'));
+        $this->app->instance(GeminiClient::class, $failingLlm);
+
         $this->actingAs($admin)
             ->withSession(['locale' => 'id'])
             ->get(route('admin.monitoring.llm_usage.export_pdf'))

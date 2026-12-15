@@ -425,8 +425,17 @@
         <tr>
             <td class="meta-lbl">{{ $isEn ? 'CORA Workload Scope' : 'Cakupan Beban CORA' }}</td>
             <td class="meta-val">{{ number_format($platCtx['projects']) }} {{ $isEn ? 'Projects' : 'Proyek' }} • {{ number_format($platCtx['sessions']) }} {{ $isEn ? 'Sessions' : 'Sesi' }} • {{ number_format($platCtx['messages']) }} {{ $isEn ? 'Messages' : 'Pesan' }}</td>
-            <td class="meta-lbl">{{ $isEn ? 'Report Language' : 'Bahasa Laporan' }}</td>
-            <td class="meta-val">{{ $isEn ? 'English (EN) — Synced Dev & Production Ledger' : 'Bahasa Indonesia (ID) — Log Sinkron Lokal & Produksi' }}</td>
+            <td class="meta-lbl">{{ $isEn ? 'Narrative Engine' : 'Mesin Analisis' }}</td>
+            <td class="meta-val">
+                @if (($narrativeSource ?? 'deterministic') === 'llm')
+                    <strong>{{ $isEn ? 'AI LLM Synthesis' : 'Sintesis AI LLM' }}</strong> ({{ $activeModel }})
+                    @if (!empty($reportGenLog))
+                        <br><span class="mono">{{ $isEn ? 'Logged as #' . $reportGenLog->id . ' (' . number_format($reportGenLog->prompt_tokens) . ' In / ' . number_format($reportGenLog->completion_tokens) . ' Out, $' . number_format((float) $reportGenLog->estimated_cost_usd, 6) . ') — included in totals' : 'Tercatat Log #' . $reportGenLog->id . ' (' . number_format($reportGenLog->prompt_tokens) . ' In / ' . number_format($reportGenLog->completion_tokens) . ' Out, $' . number_format((float) $reportGenLog->estimated_cost_usd, 6) . ') — ikut terhitung' }}</span>
+                    @endif
+                @else
+                    {{ $isEn ? 'Deterministic Analytics Engine (Fallback)' : 'Mesin Analitik Deterministik (Fallback)' }}
+                @endif
+            </td>
         </tr>
     </table>
 
