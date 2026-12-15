@@ -120,19 +120,33 @@ class LlmExecutivePdfReportTest extends TestCase
         );
         $this->assertStringStartsWith('%PDF-', (string) $enResponse->getContent());
 
-        // 4. Verifikasi isi narasi deskriptif (ID & EN) serta masking API key (tidak pernah bocor)
+        // 4. Verifikasi isi narasi deskriptif mendalam, deep analytics (P50/P95, sampel In/Out, simulasi biaya)
+        //    serta masking API key (tidak pernah bocor)
         $controller = app(LlmMonitoringController::class);
         $metrics = $controller->collectUsageMetrics(app(GeminiClient::class));
+        $deep = $controller->collectDeepAnalytics($metrics);
 
-        $narrativeId = $controller->buildExecutiveNarrative($metrics, false);
+        $this->assertEquals(2, $deep['type_stats']['chat']['requests']);
+        $this->assertEquals(1, $deep['type_stats']['embedding']['requests']);
+        $this->assertNotEmpty($deep['sample_requests']);
+        $this->assertNotNull($deep['worked_cost']);
+        $this->assertEquals(1500, $deep['worked_cost']['total_tokens']);
+        $this->assertGreaterThan(0, $deep['overall_latency']['p50']);
+        $this->assertGreaterThanOrEqual($deep['overall_latency']['p50'], $deep['overall_latency']['p95']);
+
+        $narrativeId = $controller->buildExecutiveNarrative($metrics, false, $deep);
         $this->assertStringContainsString('Platform CORA beroperasi aktif', $narrativeId['executive_summary']);
         $this->assertStringContainsString('2,000 token', $narrativeId['executive_summary']);
+        $this->assertStringContainsString('Sorotan Operasional', $narrativeId['executive_takeaway']);
+        $this->assertStringContainsString('llm_usage_logs', $narrativeId['sample_explanation']);
         $this->assertStringNotContainsString('SECRETRAWKEY1234567890', $narrativeId['executive_summary']);
         $this->assertNotEmpty($narrativeId['recommendations']);
 
-        $narrativeEn = $controller->buildExecutiveNarrative($metrics, true);
+        $narrativeEn = $controller->buildExecutiveNarrative($metrics, true, $deep);
         $this->assertStringContainsString('CORA is actively operating', $narrativeEn['executive_summary']);
         $this->assertStringContainsString('2,000 tokens', $narrativeEn['executive_summary']);
+        $this->assertStringContainsString('Operational Highlights', $narrativeEn['executive_takeaway']);
+        $this->assertStringContainsString('llm_usage_logs', $narrativeEn['sample_explanation']);
         $this->assertStringNotContainsString('SECRETRAWKEY1234567890', $narrativeEn['executive_summary']);
         $this->assertNotEmpty($narrativeEn['recommendations']);
     }

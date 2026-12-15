@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\InterviewSession;
 use App\Models\LlmUsageLog;
+use App\Models\Message;
+use App\Models\Project;
 use App\Models\Setting;
 use App\Services\GeminiClient;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -11,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class LlmMonitoringController extends Controller
 {
@@ -45,7 +49,7 @@ class LlmMonitoringController extends Controller
 
     /**
      * GET /admin/monitoring/llm-usage/export-pdf
-     * Ekspor Laporan Eksekutif Pemakaian API Key LLM dalam format PDF sesuai preferensi bahasa (ID / EN).
+     * Ekspor Laporan Eksekutif Mendalam Pemakaian API Key LLM (PDF) sesuai preferensi bahasa (ID / EN).
      */
     public function exportExecutivePdf(Request $request, GeminiClient $llm)
     {
@@ -56,7 +60,8 @@ class LlmMonitoringController extends Controller
         $isEn = $locale === 'en';
 
         $metrics = $this->collectUsageMetrics($llm);
-        $narrative = $this->buildExecutiveNarrative($metrics, $isEn);
+        $deepAnalytics = $this->collectDeepAnalytics($metrics);
+        $narrative = $this->buildExecutiveNarrative($metrics, $isEn, $deepAnalytics);
 
         $recentErrors = LlmUsageLog::where('status', LlmUsageLog::STATUS_ERROR)
             ->latest('created_at')
@@ -71,6 +76,7 @@ class LlmMonitoringController extends Controller
         $pdf = Pdf::loadView('admin.monitoring.llm_usage_executive_pdf', array_merge($metrics, [
             'isEn' => $isEn,
             'locale' => $locale,
+            'deep' => $deepAnalytics,
             'narrative' => $narrative,
             'recentErrors' => $recentErrors,
             'firstLogAt' => $firstLogAt ? Carbon::parse($firstLogAt)->timezone('Asia/Jakarta') : null,
@@ -228,11 +234,324 @@ class LlmMonitoringController extends Controller
     }
 
     /**
-     * Susun analisis deskriptif laporan eksekutif secara dinamis berdasarkan data aktual
+     * Kumpulkan statistik distribusi mendalam: Chat vs Embedding, persentil latensi (Min/P50/P95/Max),
+     * statistik token, korelasi beban operasional CORA, tarif referensi, dan contoh sampel Request In/Out aktual.
+     */
+    public function collectDeepAnalytics(array $metrics): array
+    {
+        $totalReq = max(0, (int) ($metrics['totalRequests'] ?? 0));
+        $totalTokens = max(0, (int) ($metrics['totalTokens'] ?? 0));
+        $totalCost = (float) ($metrics['totalCostUsd'] ?? 0);
+        $remainingUsd = (float) ($metrics['remainingUsd'] ?? 0);
+
+        // 1. Distribusi Chat vs Embedding + Min/P50/P95/Max Latency & Token Stats
+        $typeStats = [];
+        foreach ([LlmUsageLog::TYPE_CHAT, LlmUsageLog::TYPE_EMBEDDING] as $type) {
+            $agg = LlmUsageLog::where('request_type', $type)
+                ->selectRaw('
+                    COUNT(*) as req_count,
+                    SUM(CASE WHEN status = "success" THEN 1 ELSE 0 END) as success_count,
+                    SUM(CASE WHEN status = "error" THEN 1 ELSE 0 END) as error_count,
+                    COALESCE(SUM(prompt_tokens), 0) as prompt_tokens,
+                    COALESCE(SUM(completion_tokens), 0) as completion_tokens,
+                    COALESCE(SUM(total_tokens), 0) as total_tokens,
+                    COALESCE(AVG(prompt_tokens), 0) as avg_prompt_tokens,
+                    COALESCE(AVG(completion_tokens), 0) as avg_completion_tokens,
+                    COALESCE(AVG(total_tokens), 0) as avg_total_tokens,
+                    COALESCE(MAX(total_tokens), 0) as max_total_tokens,
+                    COALESCE(SUM(estimated_cost_usd), 0) as cost_usd,
+                    COALESCE(MIN(latency_ms), 0) as min_latency_ms,
+                    COALESCE(AVG(latency_ms), 0) as avg_latency_ms,
+                    COALESCE(MAX(latency_ms), 0) as max_latency_ms
+                ')->first();
+
+            $latencies = LlmUsageLog::where('request_type', $type)
+                ->whereNotNull('latency_ms')
+                ->orderBy('latency_ms')
+                ->pluck('latency_ms')
+                ->map(fn ($v) => (int) $v)
+                ->values()
+                ->all();
+
+            $reqCount = (int) ($agg->req_count ?? 0);
+            $costUsd = (float) ($agg->cost_usd ?? 0);
+            $totTok = (int) ($agg->total_tokens ?? 0);
+
+            $typeStats[$type] = [
+                'requests' => $reqCount,
+                'req_share_pct' => $totalReq > 0 ? round(($reqCount / $totalReq) * 100, 1) : 0.0,
+                'success_count' => (int) ($agg->success_count ?? 0),
+                'error_count' => (int) ($agg->error_count ?? 0),
+                'prompt_tokens' => (int) ($agg->prompt_tokens ?? 0),
+                'completion_tokens' => (int) ($agg->completion_tokens ?? 0),
+                'total_tokens' => $totTok,
+                'token_share_pct' => $totalTokens > 0 ? round(($totTok / $totalTokens) * 100, 1) : 0.0,
+                'avg_prompt_tokens' => (int) round((float) ($agg->avg_prompt_tokens ?? 0)),
+                'avg_completion_tokens' => (int) round((float) ($agg->avg_completion_tokens ?? 0)),
+                'avg_total_tokens' => (int) round((float) ($agg->avg_total_tokens ?? 0)),
+                'max_total_tokens' => (int) ($agg->max_total_tokens ?? 0),
+                'cost_usd' => $costUsd,
+                'cost_share_pct' => $totalCost > 0 ? round(($costUsd / $totalCost) * 100, 2) : 0.0,
+                'avg_cost_per_req' => $reqCount > 0 ? ($costUsd / $reqCount) : 0.0,
+                'min_latency_ms' => (int) ($agg->min_latency_ms ?? 0),
+                'p50_latency_ms' => $this->percentile($latencies, 50),
+                'avg_latency_ms' => (int) round((float) ($agg->avg_latency_ms ?? 0)),
+                'p95_latency_ms' => $this->percentile($latencies, 95),
+                'max_latency_ms' => (int) ($agg->max_latency_ms ?? 0),
+            ];
+        }
+
+        // Overall latency percentiles
+        $allLatencies = LlmUsageLog::whereNotNull('latency_ms')
+            ->orderBy('latency_ms')
+            ->pluck('latency_ms')
+            ->map(fn ($v) => (int) $v)
+            ->values()
+            ->all();
+
+        $overallLatency = [
+            'min' => ! empty($allLatencies) ? $allLatencies[0] : 0,
+            'p50' => $this->percentile($allLatencies, 50),
+            'avg' => (int) ($metrics['avgLatencyMs'] ?? 0),
+            'p95' => $this->percentile($allLatencies, 95),
+            'max' => ! empty($allLatencies) ? $allLatencies[count($allLatencies) - 1] : 0,
+        ];
+
+        // 2. Konteks Beban Operasional CORA & Proyeksi Kapasitas Sisa Kredit
+        $projectCount = Schema::hasTable('projects') ? Project::count() : 0;
+        $sessionCount = Schema::hasTable('interview_sessions') ? InterviewSession::count() : 0;
+        $messageCount = Schema::hasTable('messages') ? Message::count() : 0;
+
+        $avgCostPerRequest = $totalReq > 0 ? ($totalCost / $totalReq) : 0.0;
+        // Asumsi 1 sesi wawancara penuh rata-rata ~18 chat + ~18 embedding = ~36 request LLM (atau menggunakan rasio aktual bila sesi > 0)
+        $estCostPerFullInterview = $typeStats['chat']['requests'] > 0
+            ? (($typeStats['chat']['avg_cost_per_req'] * 18) + ($typeStats['embedding']['avg_cost_per_req'] * 18))
+            : ($avgCostPerRequest * 36);
+
+        $projectedRemainingRequests = $avgCostPerRequest > 0 ? (int) floor($remainingUsd / $avgCostPerRequest) : 0;
+        $projectedRemainingInterviews = $estCostPerFullInterview > 0 ? (int) floor($remainingUsd / $estCostPerFullInterview) : 0;
+
+        // 3. Tarif Referensi Model yang Digunakan
+        $pricingTable = collect($metrics['modelBreakdown'] ?? [])
+            ->map(function ($row) {
+                [$inRate, $outRate] = LlmUsageLog::modelRatesPerMillion((string) $row->model);
+
+                return [
+                    'provider' => strtoupper((string) $row->provider),
+                    'model' => (string) $row->model,
+                    'request_type' => strtoupper((string) $row->request_type),
+                    'input_rate_per_1m' => $inRate,
+                    'output_rate_per_1m' => $outRate,
+                    'prompt_tokens' => (int) $row->prompt_tokens,
+                    'completion_tokens' => (int) $row->completion_tokens,
+                    'input_cost_usd' => round(((int) $row->prompt_tokens / 1_000_000) * $inRate, 6),
+                    'output_cost_usd' => round(((int) $row->completion_tokens / 1_000_000) * $outRate, 6),
+                    'total_cost_usd' => (float) $row->cost_usd,
+                ];
+            })
+            ->values()
+            ->all();
+
+        // 4. Contoh Sampel Request In/Out Aktual dari Log (Representatif & Bebas Isi Percakapan Pribadi)
+        $sampleRequests = $this->collectRepresentativeSamples();
+
+        // Ambil 1 contoh transaksi Chat aktual untuk simulasi langkah perhitungan biaya transparan
+        $workedExample = LlmUsageLog::where('request_type', LlmUsageLog::TYPE_CHAT)
+            ->where('status', LlmUsageLog::STATUS_SUCCESS)
+            ->where('total_tokens', '>', 0)
+            ->orderByDesc('total_tokens')
+            ->first();
+
+        $workedCost = null;
+        if ($workedExample) {
+            [$wInRate, $wOutRate] = LlmUsageLog::modelRatesPerMillion((string) $workedExample->model);
+            $wInCost = ((int) $workedExample->prompt_tokens / 1_000_000) * $wInRate;
+            $wOutCost = ((int) $workedExample->completion_tokens / 1_000_000) * $wOutRate;
+
+            $workedCost = [
+                'id' => $workedExample->id,
+                'timestamp' => $workedExample->created_at
+                    ? $workedExample->created_at->timezone('Asia/Jakarta')->format('d M Y H:i:s') . ' WIB'
+                    : '-',
+                'provider' => strtoupper((string) $workedExample->provider),
+                'model' => (string) $workedExample->model,
+                'prompt_tokens' => (int) $workedExample->prompt_tokens,
+                'completion_tokens' => (int) $workedExample->completion_tokens,
+                'total_tokens' => (int) $workedExample->total_tokens,
+                'input_rate' => $wInRate,
+                'output_rate' => $wOutRate,
+                'input_cost' => round($wInCost, 6),
+                'output_cost' => round($wOutCost, 6),
+                'total_cost' => round($wInCost + $wOutCost, 6),
+                'latency_ms' => (int) ($workedExample->latency_ms ?? 0),
+            ];
+        }
+
+        // 5. Input-to-Output Ratio (Chat)
+        $chatPrompt = $typeStats['chat']['prompt_tokens'];
+        $chatCompletion = $typeStats['chat']['completion_tokens'];
+        $chatInOutRatio = $chatCompletion > 0 ? round($chatPrompt / $chatCompletion, 1) : 0.0;
+
+        return [
+            'type_stats' => $typeStats,
+            'overall_latency' => $overallLatency,
+            'chat_in_out_ratio' => $chatInOutRatio,
+            'platform_context' => [
+                'projects' => $projectCount,
+                'sessions' => $sessionCount,
+                'messages' => $messageCount,
+                'avg_cost_per_req' => $avgCostPerRequest,
+                'est_cost_per_interview' => $estCostPerFullInterview,
+                'projected_remaining_requests' => $projectedRemainingRequests,
+                'projected_remaining_interviews' => $projectedRemainingInterviews,
+            ],
+            'pricing_table' => $pricingTable,
+            'sample_requests' => $sampleRequests,
+            'worked_cost' => $workedCost,
+        ];
+    }
+
+    /**
+     * Ambil sampel representatif Request In/Out aktual dari llm_usage_logs:
+     * Peak Chat, Typical Chat, Fast Chat, Peak Embedding, Typical Embedding, & Latest Request.
+     */
+    protected function collectRepresentativeSamples(): array
+    {
+        $samples = [];
+        $usedIds = [];
+
+        $pushSample = function (string $categoryKey, ?LlmUsageLog $log) use (&$samples, &$usedIds) {
+            if (! $log || in_array($log->id, $usedIds, true)) {
+                return;
+            }
+            $usedIds[] = $log->id;
+            $samples[] = [
+                'category_key' => $categoryKey,
+                'id' => $log->id,
+                'timestamp' => $log->created_at
+                    ? $log->created_at->timezone('Asia/Jakarta')->format('d M Y H:i:s')
+                    : '-',
+                'provider' => strtoupper((string) $log->provider),
+                'model' => (string) $log->model,
+                'request_type' => strtoupper((string) $log->request_type),
+                'status' => (string) $log->status,
+                'http_status' => $log->http_status ?? '-',
+                'prompt_tokens' => (int) $log->prompt_tokens,
+                'completion_tokens' => (int) $log->completion_tokens,
+                'total_tokens' => (int) $log->total_tokens,
+                'latency_ms' => (int) ($log->latency_ms ?? 0),
+                'estimated_cost_usd' => (float) $log->estimated_cost_usd,
+            ];
+        };
+
+        // 1. Chat dengan token tertinggi (mis. sintesis ringkasan / konteks panjang)
+        $pushSample(
+            'chat_peak',
+            LlmUsageLog::where('request_type', LlmUsageLog::TYPE_CHAT)
+                ->where('status', LlmUsageLog::STATUS_SUCCESS)
+                ->orderByDesc('total_tokens')
+                ->first()
+        );
+
+        // 2. Chat tipikal (sekitar median token)
+        $chatCount = LlmUsageLog::where('request_type', LlmUsageLog::TYPE_CHAT)
+            ->where('status', LlmUsageLog::STATUS_SUCCESS)
+            ->count();
+        if ($chatCount > 0) {
+            $pushSample(
+                'chat_typical',
+                LlmUsageLog::where('request_type', LlmUsageLog::TYPE_CHAT)
+                    ->where('status', LlmUsageLog::STATUS_SUCCESS)
+                    ->orderBy('total_tokens')
+                    ->skip((int) floor($chatCount / 2))
+                    ->first()
+            );
+        }
+
+        // 3. Chat respons tercepat (latensi minimum)
+        $pushSample(
+            'chat_fastest',
+            LlmUsageLog::where('request_type', LlmUsageLog::TYPE_CHAT)
+                ->where('status', LlmUsageLog::STATUS_SUCCESS)
+                ->whereNotNull('latency_ms')
+                ->orderBy('latency_ms')
+                ->first()
+        );
+
+        // 4. Embedding dengan token tertinggi (RAG / knowledge indexing)
+        $pushSample(
+            'embedding_peak',
+            LlmUsageLog::where('request_type', LlmUsageLog::TYPE_EMBEDDING)
+                ->where('status', LlmUsageLog::STATUS_SUCCESS)
+                ->orderByDesc('total_tokens')
+                ->first()
+        );
+
+        // 5. Embedding tipikal (sekitar median token)
+        $embCount = LlmUsageLog::where('request_type', LlmUsageLog::TYPE_EMBEDDING)
+            ->where('status', LlmUsageLog::STATUS_SUCCESS)
+            ->count();
+        if ($embCount > 0) {
+            $pushSample(
+                'embedding_typical',
+                LlmUsageLog::where('request_type', LlmUsageLog::TYPE_EMBEDDING)
+                    ->where('status', LlmUsageLog::STATUS_SUCCESS)
+                    ->orderBy('total_tokens')
+                    ->skip((int) floor($embCount / 2))
+                    ->first()
+            );
+        }
+
+        // 6. Transaksi terbaru yang tercatat
+        $pushSample(
+            'latest_call',
+            LlmUsageLog::latest('created_at')->latest('id')->first()
+        );
+
+        // Lengkapi hingga maksimal 6 sampel terbaru jika kategori di atas sedikit (mis. hanya 1 tipe)
+        if (count($samples) < 6) {
+            $extras = LlmUsageLog::whereNotIn('id', $usedIds)
+                ->latest('created_at')
+                ->limit(6 - count($samples))
+                ->get();
+            foreach ($extras as $extra) {
+                $pushSample('recent_call', $extra);
+            }
+        }
+
+        return $samples;
+    }
+
+    protected function percentile(array $sortedValues, float $percentile): int
+    {
+        $count = count($sortedValues);
+        if ($count === 0) {
+            return 0;
+        }
+        if ($count === 1) {
+            return (int) $sortedValues[0];
+        }
+
+        $rank = ($percentile / 100.0) * ($count - 1);
+        $low = (int) floor($rank);
+        $high = (int) ceil($rank);
+        if ($low === $high) {
+            return (int) $sortedValues[$low];
+        }
+
+        $fraction = $rank - $low;
+
+        return (int) round($sortedValues[$low] + ($sortedValues[$high] - $sortedValues[$low]) * $fraction);
+    }
+
+    /**
+     * Susun analisis deskriptif laporan eksekutif secara mendalam dan dinamis berdasarkan data aktual
      * dalam Bahasa Indonesia (id) atau Bahasa Inggris (en).
      */
-    public function buildExecutiveNarrative(array $m, bool $isEn): array
+    public function buildExecutiveNarrative(array $m, bool $isEn, ?array $deep = null): array
     {
+        $deep = $deep ?? $this->collectDeepAnalytics($m);
+
         $providerUpper = strtoupper((string) $m['activeProvider']);
         $totalReq = (int) $m['totalRequests'];
         $successReq = (int) $m['successRequests'];
@@ -256,6 +575,12 @@ class LlmMonitoringController extends Controller
         $costPer1kReq = $totalReq > 0 ? ($totalCost / $totalReq) * 1000 : 0.0;
         $promptSharePct = $totalTokens > 0 ? round(($promptTokens / $totalTokens) * 100, 1) : 0.0;
         $completionSharePct = $totalTokens > 0 ? round(($completionTokens / $totalTokens) * 100, 1) : 0.0;
+
+        $chatStats = $deep['type_stats'][LlmUsageLog::TYPE_CHAT];
+        $embStats = $deep['type_stats'][LlmUsageLog::TYPE_EMBEDDING];
+        $overallLat = $deep['overall_latency'];
+        $platCtx = $deep['platform_context'];
+        $chatRatio = $deep['chat_in_out_ratio'];
 
         // 14-day window analytics
         $daily = collect($m['dailyChart'] ?? []);
@@ -309,53 +634,79 @@ class LlmMonitoringController extends Controller
                 : 'with no expiration date configured';
 
             if ($totalReq === 0) {
-                $executiveSummary = "CORA is currently configured to use {$providerUpper} with chat model {$m['activeModel']} and embedding model {$m['activeEmbeddingModel']}. "
+                $executiveSummary = "CORA is currently configured to operate on {$providerUpper} using chat model {$m['activeModel']} and embedding model {$m['activeEmbeddingModel']}. "
                     . ($m['activeKeyConfigured']
-                        ? "The active API key ({$m['activeKeyMasked']}) is properly registered in the server environment, and no API calls have been logged yet."
+                        ? "The active API key ({$m['activeKeyMasked']}) is properly installed in server-side environment variables, and no API calls have been logged yet."
                         : 'No active API key is currently configured in the server environment; please configure a valid API key before starting live interviews.')
-                    . ' The allocated credit allowance is US$' . number_format($budgetUsd, 2) . " ({$expiryPhrase}), leaving 100% of the quota available for upcoming requirements elicitation sessions.";
+                    . ' The allocated credit allowance stands at US$' . number_format($budgetUsd, 2) . " ({$expiryPhrase}), leaving 100% of the credit available for upcoming elicitation waves.";
+                $executiveTakeaway = 'The platform is provisioned and ready for initial connection testing. Once stakeholder interviews and AI-Consent draft extractions commence, full token telemetry and unit economics will automatically populate this report.';
             } else {
-                $executiveSummary = "CORA is actively operating on {$providerUpper} using chat model {$m['activeModel']} and embedding model {$m['activeEmbeddingModel']} (masked key: {$m['activeKeyMasked']}). "
-                    . 'Across the monitored period, the platform processed ' . number_format($totalReq) . ' total API requests ('
-                    . number_format($successReq) . ' succeeded and ' . number_format($errorReq) . " failed, achieving a {$successRate}% reliability rate), consuming "
+                $executiveSummary = "CORA is actively operating on {$providerUpper} with chat model {$m['activeModel']} and semantic embedding model {$m['activeEmbeddingModel']} (masked key: {$m['activeKeyMasked']}). "
+                    . 'Across both development and live evaluation usage recorded in the synchronized log database, the platform processed ' . number_format($totalReq) . ' total API calls ('
+                    . number_format($successReq) . ' succeeded and ' . number_format($errorReq) . " failed — {$successRate}% operational reliability), consuming "
                     . number_format($totalTokens) . ' tokens (' . number_format($promptTokens) . " input / {$promptSharePct}% and "
                     . number_format($completionTokens) . " output / {$completionSharePct}%). "
-                    . 'Cumulative estimated expenditure stands at US$' . number_format($totalCost, 4)
-                    . ' (' . number_format($budgetUsedPct, 2) . '% of the US$' . number_format($budgetUsd, 2) . ' credit allowance), leaving an estimated balance of US$'
+                    . 'Cumulative estimated expenditure is US$' . number_format($totalCost, 4)
+                    . ' (' . number_format($budgetUsedPct, 2) . '% of the US$' . number_format($budgetUsd, 2) . ' allowance), preserving an estimated remaining balance of US$'
                     . number_format($remainingUsd, 4) . " ({$expiryPhrase}).";
+
+                $executiveTakeaway = sprintf(
+                    'Operational Highlights: Chat completions accounted for %s requests (%.1f%% of volume) and %.2f%% of total spend (US$%s), whereas vector embeddings accounted for %s requests (%.1f%% of volume) at only %.2f%% of total spend (US$%s). '
+                    . 'With an estimated average cost of US$%s per 36-call full interview session, the remaining US$%s credit allowance provides substantial headroom for approximately %s additional full-length interviews.',
+                    number_format($chatStats['requests']),
+                    $chatStats['req_share_pct'],
+                    $chatStats['cost_share_pct'],
+                    number_format($chatStats['cost_usd'], 4),
+                    number_format($embStats['requests']),
+                    $embStats['req_share_pct'],
+                    $embStats['cost_share_pct'],
+                    number_format($embStats['cost_usd'], 4),
+                    number_format($platCtx['est_cost_per_interview'], 4),
+                    number_format($remainingUsd, 2),
+                    number_format($platCtx['projected_remaining_interviews'])
+                );
             }
 
-            $budgetAnalysis = 'Based on token accounting recorded inside CORA, cumulative estimated API spend is US$' . number_format($totalCost, 4)
-                . ', with current-month activity accounting for ' . number_format($monthReq) . ' requests and US$' . number_format($monthCost, 4) . '. ';
+            $budgetAnalysis = 'Based on granular per-request token accounting logged inside CORA, cumulative estimated spend stands at US$' . number_format($totalCost, 4)
+                . ', with current-month activity contributing ' . number_format($monthReq) . ' requests and US$' . number_format($monthCost, 4) . '. ';
             if ($totalReq > 0) {
-                $budgetAnalysis .= 'The observed average cost is US$' . number_format($costPer1kReq, 4) . ' per 1,000 requests (average ' . number_format($avgTokensPerReq) . ' tokens per request). ';
+                $budgetAnalysis .= 'Observed unit economics average US$' . number_format($costPer1kReq, 4) . ' per 1,000 API calls ('
+                    . number_format($avgTokensPerReq) . ' tokens per call; US$' . number_format($platCtx['est_cost_per_interview'], 4) . ' estimated per standard 18-turn interview combining chat and RAG embeddings). ';
+                $budgetAnalysis .= 'At this cost profile, the remaining US$' . number_format($remainingUsd, 4) . ' credit supports roughly '
+                    . number_format($platCtx['projected_remaining_requests']) . ' additional API requests (approximately '
+                    . number_format($platCtx['projected_remaining_interviews']) . ' full stakeholder interviews). ';
             }
             if ($avgDailyCostActive > 0) {
                 $estActiveDaysLeft = (int) floor($remainingUsd / $avgDailyCostActive);
-                $budgetAnalysis .= 'Across the ' . $activeDayCount . ' active day(s) in the last 14 days, the average daily spend was US$' . number_format($avgDailyCostActive, 4)
-                    . ', which projects a runway of approximately ' . number_format($estActiveDaysLeft) . ' active operating days under current usage intensity. ';
+                $budgetAnalysis .= 'Across the ' . $activeDayCount . ' active day(s) in the last 14 days, daily burn averaged US$' . number_format($avgDailyCostActive, 4)
+                    . ', projecting approximately ' . number_format($estActiveDaysLeft) . ' active operating days of runway. ';
             }
-            $budgetAnalysis .= 'Budget status is classified as "' . $budgetStatusLabel . '" against the configured ' . $alertPct . '% alert threshold. '
-                . 'Because internal token pricing is an estimate, administrators should periodically reconcile totals against the official provider billing dashboard (OpenAI Analytics -> Spend).';
+            $budgetAnalysis .= 'Overall budget governance status is "' . $budgetStatusLabel . '" against the ' . $alertPct . '% alert threshold. '
+                . 'Because internal calculations rely on reference per-million-token pricing, administrators should routinely reconcile totals against the official provider billing portal (OpenAI Analytics -> Spend).';
 
             if ($totalReq === 0) {
-                $performanceAnalysis = 'No chat or embedding requests have been recorded yet. Once stakeholders begin interviews or administrators run AI-Consent draft extractions, latency, model distribution, and success rates will automatically populate here.';
+                $performanceAnalysis = 'No chat or embedding requests have been recorded yet. Latency percentiles (Min, P50, P95, Max), token efficiency ratios, and model distribution will appear automatically once API traffic begins.';
             } else {
                 $topModelText = $topModel
                     ? sprintf(
-                        'The primary workload is driven by %s / %s (%s), accounting for %s requests (%.1f%% of total volume) and US$%s in estimated spend.',
+                        'The highest-volume model is %s / %s (%s) with %s requests (%.1f%% of total volume), consuming %s tokens at an estimated cost of US$%s.',
                         strtoupper((string) $topModel->provider),
                         (string) $topModel->model,
                         strtoupper((string) $topModel->request_type),
                         number_format((int) $topModel->requests_count),
                         $totalReq > 0 ? (((int) $topModel->requests_count / $totalReq) * 100) : 0,
+                        number_format((int) $topModel->total_tokens),
                         number_format((float) $topModel->cost_usd, 4)
                     )
                     : '';
 
-                $performanceAnalysis = "API service reliability is rated \"{$reliabilityLabel}\" at {$successRate}% ({$errorReq} error(s) out of {$totalReq} total requests), with an overall average response latency of "
-                    . number_format($avgLatency) . " ms ({$latencyLabel}). "
-                    . "Input tokens represent {$promptSharePct}% of total token volume while output tokens account for {$completionSharePct}%, reflecting structured system prompts and concise stakeholder interview turns. "
+                $performanceAnalysis = "Service reliability is classified as \"{$reliabilityLabel}\" at {$successRate}% ({$errorReq} failed call(s) out of {$totalReq} total). "
+                    . 'Combined response latency spans Min ' . number_format($overallLat['min']) . ' ms, Median (P50) ' . number_format($overallLat['p50'])
+                    . ' ms, Mean ' . number_format($overallLat['avg']) . ' ms, P95 ' . number_format($overallLat['p95']) . ' ms, and Max ' . number_format($overallLat['max']) . ' ms. '
+                    . 'Separating by workload type clarifies system behavior: Chat completions average ' . number_format($chatStats['avg_latency_ms'])
+                    . ' ms (P50 ' . number_format($chatStats['p50_latency_ms']) . ' ms, P95 ' . number_format($chatStats['p95_latency_ms']) . ' ms) with an input-to-output token ratio of '
+                    . $chatRatio . ':1 (reflecting structured AI-Consent guardrails, proto-persona context, and multi-turn conversation history), while RAG embedding calls average just '
+                    . number_format($embStats['avg_latency_ms']) . ' ms (P95 ' . number_format($embStats['p95_latency_ms']) . ' ms). '
                     . $topModelText;
             }
 
@@ -363,34 +714,39 @@ class LlmMonitoringController extends Controller
                 $trendAnalysis = 'No API requests were logged during the most recent 14-day observation window.';
             } else {
                 $peakPhrase = $peakDay
-                    ? "Peak usage occurred on {$peakDay['label']} ({$peakDay['date']}) with " . number_format((int) $peakDay['requests']) . ' requests, '
+                    ? "Peak load occurred on {$peakDay['label']} ({$peakDay['date']}) with " . number_format((int) $peakDay['requests']) . ' requests, '
                         . number_format((int) $peakDay['tokens']) . ' tokens, and US$' . number_format((float) $peakDay['cost_usd'], 4) . ' estimated spend.'
                     : '';
-                $trendAnalysis = "During the last 14 days, CORA recorded activity on {$activeDayCount} day(s), totaling "
+                $trendAnalysis = "Over the last 14 days, CORA logged activity across {$activeDayCount} active day(s), totaling "
                     . number_format($totalReq14) . ' requests, ' . number_format($totalTokens14) . ' tokens, and US$'
-                    . number_format($totalCost14, 4) . " in estimated cost (averaging "
-                    . number_format($totalReq14 / $activeDayCount, 1) . " requests per active day). {$peakPhrase}";
+                    . number_format($totalCost14, 4) . ' in estimated spend (averaging '
+                    . number_format($totalReq14 / $activeDayCount, 1) . " requests per active day). {$peakPhrase} "
+                    . 'Burst spikes typically correspond to synchronous multi-group evaluation waves where multiple stakeholders conduct interviews and administrators run summary generation.';
             }
+
+            $sampleExplanation = 'To ensure audit transparency without exposing confidential stakeholder dialogue, the table below presents actual representative API transactions recorded in llm_usage_logs (covering peak token usage, median chat turns, fastest responses, and RAG embedding queries), followed by a sanitized JSON Request (IN) / Response (OUT) schema example and a worked cost formula check.';
 
             $recommendations = [];
             if (! $m['activeKeyConfigured']) {
-                $recommendations[] = 'Configure a valid active LLM API key in the server environment (.env) and run "Test API Connection Now" before conducting stakeholder interviews.';
+                $recommendations[] = 'Configure a valid active LLM API key in server environment variables (.env) and verify connectivity using "Test API Connection Now" before starting evaluation sessions.';
             }
             if ($budgetUsedPct >= $alertPct) {
-                $recommendations[] = "Estimated spend ({$budgetUsedPct}%) has reached or exceeded the {$alertPct}% alert threshold. Verify real-time spend on the provider dashboard and consider pausing non-essential batch runs or increasing the credit allowance.";
+                $recommendations[] = "Estimated spend ({$budgetUsedPct}%) has reached or exceeded the {$alertPct}% threshold. Reconcile real-time billing immediately and adjust allowance limits before scheduling additional waves.";
             } else {
-                $recommendations[] = 'Maintain routine billing reconciliation between CORA token estimates and the official OpenAI/Gemini billing console after each evaluation wave.';
+                $recommendations[] = 'Maintain bidirectional usage log synchronization (php artisan llm:usage-sync) on every production push so combined development and evaluation spend remains auditable in one ledger, and reconcile periodically with OpenAI Analytics -> Spend.';
             }
             if ($errorReq > 0) {
-                $recommendations[] = "Inspect the {$errorReq} failed API call(s) logged in the monitoring history to verify whether errors stemmed from rate limits, transient timeouts, or quota exhaustion.";
+                $recommendations[] = "Review the {$errorReq} failed API call(s) in Section 7 to distinguish transient network timeouts from provider rate limits (HTTP 429) or invalid parameters.";
+            } else {
+                $recommendations[] = 'Zero API errors were recorded across the entire monitored window (100% success rate). Retain current retry/backoff settings and monitor P95 chat latency during simultaneous multi-group evaluations.';
             }
-            if ($avgLatency > 3000) {
-                $recommendations[] = 'Average latency exceeds 3,000 ms. Review system prompt size, conversation context window, and network timeout settings to preserve interview responsiveness.';
+            if ($chatStats['p95_latency_ms'] > 6000) {
+                $recommendations[] = 'Chat P95 latency (' . number_format($chatStats['p95_latency_ms']) . ' ms) reflects longer synthesis/summary turns with larger prompt context (>3,500 input tokens). Keep summary/resume requests on dedicated timeouts while preserving snappy turns for interactive Q&A.';
             }
             if ($daysUntilExpiry !== null && $daysUntilExpiry <= 30) {
-                $recommendations[] = "The tracked credit allowance expires within {$daysUntilExpiry} day(s). Coordinate credit renewal or key rotation prior to expiration to avoid service disruption.";
+                $recommendations[] = "Credit allowance expires in {$daysUntilExpiry} day(s). Coordinate credit renewal or API key rotation ahead of expiration to prevent unplanned interruption.";
             }
-            $recommendations[] = 'Keep raw API keys strictly restricted to server-side environment variables; this report intentionally masks all credentials and excludes private conversation text.';
+            $recommendations[] = 'Preserve strict AI-Consent privacy hygiene: API keys remain masked in all logs and reports, and raw stakeholder interview text is never persisted inside llm_usage_logs.';
 
             return [
                 'budget_status_code' => $budgetStatusCode,
@@ -409,9 +765,11 @@ class LlmMonitoringController extends Controller
                 'total_cost_14' => $totalCost14,
                 'peak_day' => $peakDay,
                 'executive_summary' => $executiveSummary,
+                'executive_takeaway' => $executiveTakeaway,
                 'budget_analysis' => $budgetAnalysis,
                 'performance_analysis' => $performanceAnalysis,
                 'trend_analysis' => $trendAnalysis,
+                'sample_explanation' => $sampleExplanation,
                 'recommendations' => $recommendations,
             ];
         }
@@ -444,51 +802,77 @@ class LlmMonitoringController extends Controller
         if ($totalReq === 0) {
             $executiveSummary = "Platform CORA saat ini terkonfigurasi menggunakan provider {$providerUpper} dengan model chat {$m['activeModel']} serta model embedding {$m['activeEmbeddingModel']}. "
                 . ($m['activeKeyConfigured']
-                    ? "API key aktif ({$m['activeKeyMasked']}) telah terpasang dengan aman di konfigurasi server, dan hingga saat laporan ini dicetak belum terdapat transaksi pemanggilan API yang tercatat."
+                    ? "API key aktif ({$m['activeKeyMasked']}) telah terpasang dengan aman di environment server, dan hingga laporan ini dicetak belum terdapat transaksi pemanggilan API yang tercatat."
                     : 'Belum terdapat API key aktif yang terkonfigurasi pada environment server; mohon lengkapi API key sebelum memulai sesi wawancara.')
                 . ' Total batas kuota kredit yang dialokasikan sebesar US$' . number_format($budgetUsd, 2) . " ({$expiryPhrase}), sehingga seluruh 100% kuota masih tersedia untuk mendukung pelaksanaan evaluasi dan elisitasi kebutuhan.";
+            $executiveTakeaway = 'Infrastruktur telah siap digunakan untuk uji koneksi awal. Setelah wawancara stakeholder dan ekstraksi draf AI-Consent berjalan, seluruh metrik konsumsi token, distribusi latensi, dan ekonomi unit akan terisi otomatis pada laporan ini.';
         } else {
-            $executiveSummary = "Platform CORA beroperasi aktif menggunakan provider {$providerUpper} dengan model chat {$m['activeModel']} dan model embedding {$m['activeEmbeddingModel']} (API key tersamar: {$m['activeKeyMasked']}). "
-                . 'Sepanjang periode pemantauan, sistem telah memproses total ' . number_format($totalReq) . ' permintaan API ('
-                . number_format($successReq) . ' berhasil dan ' . number_format($errorReq) . " gagal dengan tingkat keandalan {$successRate}%), dengan total konsumsi "
+            $executiveSummary = "Platform CORA beroperasi aktif menggunakan provider {$providerUpper} dengan model chat {$m['activeModel']} dan model semantic embedding {$m['activeEmbeddingModel']} (API key tersamar: {$m['activeKeyMasked']}). "
+                . 'Berdasarkan gabungan log pemakaian tahap pengembangan dan pengujian live yang telah tersinkronisasi, sistem telah memproses total ' . number_format($totalReq) . ' permintaan API ('
+                . number_format($successReq) . ' berhasil dan ' . number_format($errorReq) . " gagal — tingkat keandalan operasional {$successRate}%), dengan total konsumsi "
                 . number_format($totalTokens) . ' token (' . number_format($promptTokens) . " token input / {$promptSharePct}% dan "
                 . number_format($completionTokens) . " token output / {$completionSharePct}%). "
-                . 'Akumulasi estimasi biaya pemakaian mencapai US$' . number_format($totalCost, 4)
+                . 'Akumulasi estimasi biaya mencapai US$' . number_format($totalCost, 4)
                 . ' (' . number_format($budgetUsedPct, 2) . '% dari total kuota kredit US$' . number_format($budgetUsd, 2) . '), menyisakan estimasi saldo sebesar US$'
                 . number_format($remainingUsd, 4) . " ({$expiryPhrase}).";
+
+            $executiveTakeaway = sprintf(
+                'Sorotan Operasional: Pemanggilan Chat Completion menyumbang %s permintaan (%.1f%% volume) dan %.2f%% dari total biaya (US$%s), sedangkan pemanggilan Vector Embedding menyumbang %s permintaan (%.1f%% volume) namun hanya menyerap %.2f%% dari total biaya (US$%s). '
+                . 'Dengan estimasi biaya rata-rata US$%s per 1 sesi wawancara penuh (estimasi 36 panggilan gabungan chat + embedding), sisa saldo US$%s diperkirakan masih mencukupi untuk sekitar %s sesi wawancara penuh berikutnya.',
+                number_format($chatStats['requests']),
+                $chatStats['req_share_pct'],
+                $chatStats['cost_share_pct'],
+                number_format($chatStats['cost_usd'], 4),
+                number_format($embStats['requests']),
+                $embStats['req_share_pct'],
+                $embStats['cost_share_pct'],
+                number_format($embStats['cost_usd'], 4),
+                number_format($platCtx['est_cost_per_interview'], 4),
+                number_format($remainingUsd, 2),
+                number_format($platCtx['projected_remaining_interviews'])
+            );
         }
 
-        $budgetAnalysis = 'Berdasarkan pencatatan token internal CORA, total estimasi biaya kumulatif sebesar US$' . number_format($totalCost, 4)
-            . ', dengan aktivitas bulan berjalan sebesar ' . number_format($monthReq) . ' permintaan dan estimasi biaya US$' . number_format($monthCost, 4) . '. ';
+        $budgetAnalysis = 'Berdasarkan pencatatan token per transaksi di internal CORA, total estimasi biaya kumulatif sebesar US$' . number_format($totalCost, 4)
+            . ', dengan aktivitas bulan berjalan mencapai ' . number_format($monthReq) . ' permintaan dan estimasi biaya US$' . number_format($monthCost, 4) . '. ';
         if ($totalReq > 0) {
-            $budgetAnalysis .= 'Rata-rata biaya terukur adalah US$' . number_format($costPer1kReq, 4) . ' per 1.000 permintaan (rata-rata ' . number_format($avgTokensPerReq) . ' token per permintaan). ';
+            $budgetAnalysis .= 'Ekonomi unit terukur menunjukkan rata-rata US$' . number_format($costPer1kReq, 4) . ' per 1.000 permintaan API ('
+                . number_format($avgTokensPerReq) . ' token per permintaan; estimasi US$' . number_format($platCtx['est_cost_per_interview'], 4) . ' per sesi wawancara standar 18 putaran gabungan chat dan RAG embedding). ';
+            $budgetAnalysis .= 'Pada profil biaya tersebut, sisa saldo US$' . number_format($remainingUsd, 4) . ' mampu menopang sekitar '
+                . number_format($platCtx['projected_remaining_requests']) . ' permintaan API tambahan (setara sekitar '
+                . number_format($platCtx['projected_remaining_interviews']) . ' sesi wawancara stakeholder penuh). ';
         }
         if ($avgDailyCostActive > 0) {
             $estActiveDaysLeft = (int) floor($remainingUsd / $avgDailyCostActive);
-            $budgetAnalysis .= 'Pada ' . $activeDayCount . ' hari aktif dalam 14 hari terakhir, rata-rata pengeluaran harian tercatat sebesar US$' . number_format($avgDailyCostActive, 4)
-                . ', yang memproyeksikan ketahanan kuota sekitar ' . number_format($estActiveDaysLeft) . ' hari operasional aktif pada intensitas penggunaan saat ini. ';
+            $budgetAnalysis .= 'Pada ' . $activeDayCount . ' hari aktif dalam 14 hari terakhir, rata-rata pengeluaran harian sebesar US$' . number_format($avgDailyCostActive, 4)
+                . ', memproyeksikan ketahanan kuota sekitar ' . number_format($estActiveDaysLeft) . ' hari operasional aktif pada intensitas penggunaan saat ini. ';
         }
         $budgetAnalysis .= 'Status pengendalian anggaran berada pada kategori "' . $budgetStatusLabel . '" terhadap ambang peringatan ' . $alertPct . '%. '
-            . 'Mengingat angka biaya di CORA merupakan estimasi berbasis token tercatat, administrator disarankan melakukan rekonsiliasi berkala dengan dashboard penagihan resmi penyedia API (OpenAI Analytics -> Spend).';
+            . 'Karena perhitungan internal menggunakan tarif referensi per 1 juta token, administrator tetap disarankan melakukan rekonsiliasi berkala dengan dashboard penagihan resmi penyedia API (OpenAI Analytics -> Spend).';
 
         if ($totalReq === 0) {
-            $performanceAnalysis = 'Belum terdapat permintaan chat maupun embedding yang tercatat. Setelah stakeholder mulai menjalani wawancara atau elicitor menjalankan ekstraksi draf AI-Consent, statistik performa latensi, distribusi model, dan tingkat keberhasilan akan tampil otomatis pada bagian ini.';
+            $performanceAnalysis = 'Belum terdapat permintaan chat maupun embedding yang tercatat. Persentil latensi (Min, P50, P95, Max), rasio efisiensi token, serta distribusi model akan terisi otomatis setelah aktivitas API dimulai.';
         } else {
             $topModelText = $topModel
                 ? sprintf(
-                    'Beban kerja utama berasal dari %s / %s (%s) sebanyak %s permintaan (%.1f%% dari total volume) dengan estimasi biaya US$%s.',
+                    'Model dengan beban kerja terbesar adalah %s / %s (%s) sebanyak %s permintaan (%.1f%% dari total volume) dengan konsumsi %s token dan estimasi biaya US$%s.',
                     strtoupper((string) $topModel->provider),
                     (string) $topModel->model,
                     strtoupper((string) $topModel->request_type),
                     number_format((int) $topModel->requests_count),
                     $totalReq > 0 ? (((int) $topModel->requests_count / $totalReq) * 100) : 0,
+                    number_format((int) $topModel->total_tokens),
                     number_format((float) $topModel->cost_usd, 4)
                 )
                 : '';
 
-            $performanceAnalysis = "Keandalan layanan API berada pada kategori \"{$reliabilityLabel}\" sebesar {$successRate}% ({$errorReq} kegagalan dari {$totalReq} total permintaan), dengan rata-rata latensi respons "
-                . number_format($avgLatency) . " ms ({$latencyLabel}). "
-                . "Proporsi token input mencapai {$promptSharePct}% sedangkan token output sebesar {$completionSharePct}%, mencerminkan penggunaan prompt sistem terstruktur serta jawaban wawancara yang ringkas dan terarah. "
+            $performanceAnalysis = "Keandalan layanan API berada pada kategori \"{$reliabilityLabel}\" sebesar {$successRate}% ({$errorReq} kegagalan dari {$totalReq} total permintaan). "
+                . 'Distribusi latensi gabungan berada pada rentang Min ' . number_format($overallLat['min']) . ' ms, Median (P50) ' . number_format($overallLat['p50'])
+                . ' ms, Rata-rata ' . number_format($overallLat['avg']) . ' ms, P95 ' . number_format($overallLat['p95']) . ' ms, dan Maksimum ' . number_format($overallLat['max']) . ' ms. '
+                . 'Pemisahan per jenis beban kerja memperlihatkan karakteristik yang sangat jelas: Chat Completion mencatat rata-rata ' . number_format($chatStats['avg_latency_ms'])
+                . ' ms (P50 ' . number_format($chatStats['p50_latency_ms']) . ' ms, P95 ' . number_format($chatStats['p95_latency_ms']) . ' ms) dengan rasio token Input terhadap Output sebesar '
+                . $chatRatio . ':1 (mencerminkan pengiriman guardrail AI-Consent, konteks proto-persona, dan riwayat percakapan multi-putaran pada input), sedangkan permintaan RAG Embedding rata-rata hanya membutuhkan '
+                . number_format($embStats['avg_latency_ms']) . ' ms (P95 ' . number_format($embStats['p95_latency_ms']) . ' ms). '
                 . $topModelText;
         }
 
@@ -496,34 +880,39 @@ class LlmMonitoringController extends Controller
             $trendAnalysis = 'Tidak terdapat aktivitas pemanggilan API LLM selama jendela pengamatan 14 hari terakhir.';
         } else {
             $peakPhrase = $peakDay
-                ? "Puncak aktivitas terjadi pada tanggal {$peakDay['label']} ({$peakDay['date']}) dengan " . number_format((int) $peakDay['requests']) . ' permintaan, '
+                ? "Puncak beban terjadi pada {$peakDay['label']} ({$peakDay['date']}) sebanyak " . number_format((int) $peakDay['requests']) . ' permintaan, '
                     . number_format((int) $peakDay['tokens']) . ' token, dan estimasi biaya US$' . number_format((float) $peakDay['cost_usd'], 4) . '.'
                 : '';
             $trendAnalysis = "Selama 14 hari terakhir, CORA mencatat aktivitas pada {$activeDayCount} hari aktif dengan total "
                 . number_format($totalReq14) . ' permintaan, ' . number_format($totalTokens14) . ' token, dan estimasi biaya US$'
                 . number_format($totalCost14, 4) . ' (rata-rata '
-                . number_format($totalReq14 / $activeDayCount, 1) . " permintaan per hari aktif). {$peakPhrase}";
+                . number_format($totalReq14 / $activeDayCount, 1) . " permintaan per hari aktif). {$peakPhrase} "
+                . 'Lonjakan harian umumnya bertepatan dengan gelombang evaluasi multi-kelompok secara paralel ketika beberapa stakeholder menjalani wawancara bersamaan dengan pembuatan ringkasan kebutuhan.';
         }
+
+        $sampleExplanation = 'Untuk memastikan transparansi audit tanpa membocorkan percakapan pribadi stakeholder, tabel berikut menyajikan contoh sampel transaksi API aktual dari tabel llm_usage_logs (mencakup beban token puncak, chat tipikal/median, respons tercepat, dan query embedding RAG), dilengkapi contoh anatomi Request Input (IN) / Response Output (OUT) yang disanitasi serta simulasi perhitungan biaya satu transaksi nyata.';
 
         $recommendations = [];
         if (! $m['activeKeyConfigured']) {
             $recommendations[] = 'Segera pasang API key LLM yang valid pada konfigurasi server (.env) lalu jalankan tombol "Uji Koneksi API Sekarang" sebelum sesi wawancara dimulai.';
         }
         if ($budgetUsedPct >= $alertPct) {
-            $recommendations[] = "Estimasi pemakaian ({$budgetUsedPct}%) telah mencapai atau melewati ambang peringatan {$alertPct}%. Lakukan pengecekan real-time di dashboard penyedia API dan pertimbangkan penyesuaian kuota kredit atau pembatasan proses non-esensial.";
+            $recommendations[] = "Estimasi pemakaian ({$budgetUsedPct}%) telah mencapai atau melewati ambang peringatan {$alertPct}%. Segera verifikasi tagihan real-time di dashboard penyedia API dan sesuaikan batas kuota sebelum gelombang evaluasi berikutnya.";
         } else {
-            $recommendations[] = 'Lakukan rekonsiliasi berkala antara estimasi token di CORA dengan halaman tagihan resmi OpenAI/Gemini setelah setiap gelombang evaluasi selesai.';
+            $recommendations[] = 'Pertahankan sinkronisasi dua arah log pemakaian (php artisan llm:usage-sync) pada setiap push produksi agar seluruh pemakaian pengembangan dan pengujian terhitung utuh, serta lakukan rekonsiliasi berkala dengan OpenAI Analytics -> Spend.';
         }
         if ($errorReq > 0) {
-            $recommendations[] = "Tinjau {$errorReq} permintaan API yang gagal pada tabel log error untuk memastikan apakah penyebabnya berasal dari rate limit, timeout jaringan, atau batas kuota.";
+            $recommendations[] = "Tinjau {$errorReq} permintaan API gagal pada Bagian 7 untuk membedakan penyebab antara timeout jaringan sementara, batas kecepatan (HTTP 429), atau kesalahan parameter.";
+        } else {
+            $recommendations[] = 'Tidak ditemukan kegagalan API sepanjang periode pantauan (keberhasilan 100%). Pertahankan konfigurasi retry/backoff saat ini dan terus pantau latensi P95 chat saat evaluasi multi-kelompok paralel.';
         }
-        if ($avgLatency > 3000) {
-            $recommendations[] = 'Rata-rata latensi melebihi 3.000 ms. Evaluasi panjang prompt sistem, jendela konteks percakapan, serta konfigurasi timeout agar kenyamanan wawancara tetap terjaga.';
+        if ($chatStats['p95_latency_ms'] > 6000) {
+            $recommendations[] = 'Latensi P95 Chat (' . number_format($chatStats['p95_latency_ms']) . ' ms) dipengaruhi oleh panggilan sintesis ringkasan/resume dengan konteks input besar (>3.500 token). Pertahankan timeout memadai untuk generasi resume sekaligus menjaga respons cepat pada sesi tanya jawab.';
         }
         if ($daysUntilExpiry !== null && $daysUntilExpiry <= 30) {
             $recommendations[] = "Masa berlaku kredit tersisa {$daysUntilExpiry} hari lagi. Jadwalkan perpanjangan kuota atau rotasi API key sebelum tanggal kedaluwarsa agar operasional tidak terganggu.";
         }
-        $recommendations[] = 'Pertahankan kerahasiaan kredensial API hanya di sisi server (.env); laporan ini menyamarkan seluruh API key dan tidak memuat isi percakapan pribadi stakeholder.';
+        $recommendations[] = 'Jaga kepatuhan keamanan & privasi AI-Consent: seluruh API key disamarkan pada laporan/log, dan isi teks percakapan pribadi stakeholder tidak pernah disimpan di tabel llm_usage_logs.';
 
         return [
             'budget_status_code' => $budgetStatusCode,
@@ -542,9 +931,11 @@ class LlmMonitoringController extends Controller
             'total_cost_14' => $totalCost14,
             'peak_day' => $peakDay,
             'executive_summary' => $executiveSummary,
+            'executive_takeaway' => $executiveTakeaway,
             'budget_analysis' => $budgetAnalysis,
             'performance_analysis' => $performanceAnalysis,
             'trend_analysis' => $trendAnalysis,
+            'sample_explanation' => $sampleExplanation,
             'recommendations' => $recommendations,
         ];
     }
