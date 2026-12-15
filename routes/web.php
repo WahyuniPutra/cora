@@ -224,6 +224,7 @@ Route::middleware(['auth', 'isAdmin'])
         Route::get('monitoring/rag-personas/{id}/download-pdf', [MonitoringController::class, 'downloadRagPersonaPdf'])->name('monitoring.rag_personas.download_pdf');
         Route::get('monitoring/rag-personas/{id}', [MonitoringController::class, 'showRagPersona'])->name('monitoring.rag_personas.show');
         Route::get('monitoring/llm-usage', [LlmMonitoringController::class, 'index'])->name('monitoring.llm_usage');
+        Route::get('monitoring/llm-usage/export-pdf', [LlmMonitoringController::class, 'exportExecutivePdf'])->name('monitoring.llm_usage.export_pdf');
         Route::post('monitoring/llm-usage/test', [LlmMonitoringController::class, 'testConnection'])->name('monitoring.llm_usage.test');
         Route::post('monitoring/llm-usage/budget', [LlmMonitoringController::class, 'updateBudget'])->name('monitoring.llm_usage.budget');
         Route::get('monitoring/{session}', [MonitoringController::class, 'show'])->name('monitoring.show');
