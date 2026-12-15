@@ -748,6 +748,15 @@ class LlmMonitoringController extends Controller
             }
             $recommendations[] = 'Preserve strict AI-Consent privacy hygiene: API keys remain masked in all logs and reports, and raw stakeholder interview text is never persisted inside llm_usage_logs.';
 
+            $conclusionParagraphs = [];
+            if ($totalReq === 0) {
+                $conclusionParagraphs[] = "In conclusion, CORA's LLM infrastructure is configured on {$providerUpper} ({$m['activeModel']} / {$m['activeEmbeddingModel']}) with a full US$" . number_format($budgetUsd, 2) . " credit allowance ({$expiryPhrase}) ready for upcoming evaluation sessions.";
+                $conclusionParagraphs[] = 'All API credentials remain masked in reports and logs, and private stakeholder dialogue is never persisted inside API usage logs.';
+            } else {
+                $conclusionParagraphs[] = "In conclusion, the {$providerUpper} API key operating on CORA ({$m['activeModel']} and {$m['activeEmbeddingModel']}) has demonstrated {$successRate}% operational reliability across " . number_format($totalReq) . ' synchronized API requests (' . number_format($totalTokens) . ' total tokens) spanning both development and live evaluation activities, with ' . number_format($errorReq) . ' recorded failure(s).';
+                $conclusionParagraphs[] = 'From a cost-efficiency standpoint, cumulative estimated expenditure stands at US$' . number_format($totalCost, 4) . ' (' . number_format($budgetUsedPct, 2) . '% of the US$' . number_format($budgetUsd, 2) . ' credit allowance), leaving US$' . number_format($remainingUsd, 4) . ' available—sufficient for approximately ' . number_format($platCtx['projected_remaining_interviews']) . ' additional full-length interviews—while keeping all API keys masked and excluding private stakeholder transcripts from usage telemetry.';
+            }
+
             return [
                 'budget_status_code' => $budgetStatusCode,
                 'budget_status_label' => $budgetStatusLabel,
@@ -770,6 +779,7 @@ class LlmMonitoringController extends Controller
                 'performance_analysis' => $performanceAnalysis,
                 'trend_analysis' => $trendAnalysis,
                 'sample_explanation' => $sampleExplanation,
+                'conclusion_paragraphs' => $conclusionParagraphs,
                 'recommendations' => $recommendations,
             ];
         }
@@ -914,6 +924,15 @@ class LlmMonitoringController extends Controller
         }
         $recommendations[] = 'Jaga kepatuhan keamanan & privasi AI-Consent: seluruh API key disamarkan pada laporan/log, dan isi teks percakapan pribadi stakeholder tidak pernah disimpan di tabel llm_usage_logs.';
 
+        $conclusionParagraphs = [];
+        if ($totalReq === 0) {
+            $conclusionParagraphs[] = "Secara keseluruhan, infrastruktur LLM CORA telah terkonfigurasi menggunakan {$providerUpper} ({$m['activeModel']} / {$m['activeEmbeddingModel']}) dengan kuota kredit penuh sebesar US$" . number_format($budgetUsd, 2) . " ({$expiryPhrase}) dan siap mendukung pelaksanaan evaluasi.";
+            $conclusionParagraphs[] = 'Seluruh kredensial API key disamarkan secara aman pada laporan maupun log, serta tidak memuat isi percakapan pribadi stakeholder.';
+        } else {
+            $conclusionParagraphs[] = "Secara keseluruhan, pemakaian API key {$providerUpper} pada platform CORA ({$m['activeModel']} dan {$m['activeEmbeddingModel']}) berjalan sangat andal dengan tingkat keberhasilan {$successRate}% dari total " . number_format($totalReq) . ' permintaan tersinkronisasi (' . number_format($totalTokens) . ' token) yang mencakup seluruh aktivitas pengembangan maupun pengujian live, dengan ' . number_format($errorReq) . ' kegagalan tercatat.';
+            $conclusionParagraphs[] = 'Dari sisi efisiensi biaya, total estimasi pengeluaran kumulatif baru mencapai US$' . number_format($totalCost, 4) . ' (' . number_format($budgetUsedPct, 2) . '% dari kuota US$' . number_format($budgetUsd, 2) . '), sehingga sisa saldo US$' . number_format($remainingUsd, 4) . ' (' . $expiryPhrase . ') masih sangat memadai untuk menopang sekitar ' . number_format($platCtx['projected_remaining_interviews']) . ' sesi wawancara penuh berikutnya, dengan tata kelola keamanan API key tersamar dan kepatuhan privasi AI-Consent tetap terjaga.';
+        }
+
         return [
             'budget_status_code' => $budgetStatusCode,
             'budget_status_label' => $budgetStatusLabel,
@@ -936,6 +955,7 @@ class LlmMonitoringController extends Controller
             'performance_analysis' => $performanceAnalysis,
             'trend_analysis' => $trendAnalysis,
             'sample_explanation' => $sampleExplanation,
+            'conclusion_paragraphs' => $conclusionParagraphs,
             'recommendations' => $recommendations,
         ];
     }

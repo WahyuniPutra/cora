@@ -140,7 +140,8 @@ class LlmExecutivePdfReportTest extends TestCase
         $this->assertStringContainsString('Sorotan Operasional', $narrativeId['executive_takeaway']);
         $this->assertStringContainsString('llm_usage_logs', $narrativeId['sample_explanation']);
         $this->assertStringNotContainsString('SECRETRAWKEY1234567890', $narrativeId['executive_summary']);
-        $this->assertNotEmpty($narrativeId['recommendations']);
+        $this->assertNotEmpty($narrativeId['conclusion_paragraphs']);
+        $this->assertStringContainsString('Secara keseluruhan', $narrativeId['conclusion_paragraphs'][0]);
 
         $narrativeEn = $controller->buildExecutiveNarrative($metrics, true, $deep);
         $this->assertStringContainsString('CORA is actively operating', $narrativeEn['executive_summary']);
@@ -148,7 +149,8 @@ class LlmExecutivePdfReportTest extends TestCase
         $this->assertStringContainsString('Operational Highlights', $narrativeEn['executive_takeaway']);
         $this->assertStringContainsString('llm_usage_logs', $narrativeEn['sample_explanation']);
         $this->assertStringNotContainsString('SECRETRAWKEY1234567890', $narrativeEn['executive_summary']);
-        $this->assertNotEmpty($narrativeEn['recommendations']);
+        $this->assertNotEmpty($narrativeEn['conclusion_paragraphs']);
+        $this->assertStringContainsString('In conclusion', $narrativeEn['conclusion_paragraphs'][0]);
     }
 
     public function test_executive_pdf_renders_cleanly_with_zero_logs_and_blocks_non_admin(): void

@@ -844,17 +844,15 @@
         @endif
     </div>
 
-    {{-- Section 8: Strategic Recommendations & Governance --}}
+    {{-- Section 8: Conclusion --}}
     <div class="section avoid-break">
         <div class="section-title">
-            {{ $isEn ? '8. Strategic Recommendations, AI-Consent Privacy & Security Governance' : '8. Rekomendasi Strategis, Privasi AI-Consent & Tata Kelola Keamanan' }}
+            {{ $isEn ? '8. Conclusion' : '8. Kesimpulan' }}
         </div>
         <div class="narrative-box">
-            <ul class="rec-list">
-                @foreach ($narrative['recommendations'] as $rec)
-                    <li>{{ $rec }}</li>
-                @endforeach
-            </ul>
+            @foreach ($narrative['conclusion_paragraphs'] as $paragraph)
+                <p>{{ $paragraph }}</p>
+            @endforeach
         </div>
     </div>
 
